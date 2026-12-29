@@ -50,18 +50,19 @@ is open.
 A crossing is a pair of triangles of which one goes through the other, though no seam joins them. They are red on the
 cloth, and the line where they cross is drawn over all.
 
-An answer's points are 100 × 0.5^(how far off / what earns half): twice as far off is a quarter, and far off is 0. Score 4.0 is the geometric mean of what a set-up asks. An answer that should be 0 (cloth through
+An answer's points are 100 × 0.5^(how far off / what earns half): twice as far off is a quarter, and far off is 0. In Score 5.0 a set-up is as right as its worst answer. An answer that should be 0 (cloth through
 cloth, an open seam, cloth that still moves) counts only when it is failed: cloth that fell away has none of these faults either. A set-up that asks nothing else has 100 while none is failed. All groups weigh the same. Where a place of the cloth stops being a number, the cloth is lost and the
 set-up has 0 points. Only how a set-up ends counts: crossings while pieces are being sewn are listed and do not lower it.
 
 ### Adding a set-up
 
 
-- Set-ups that ask for what the program does not do yet are "Next milestone", in the list `next` in `physics.html`. They have a score
+- Set-ups that ask for what the program does not do yet are "Next milestone": `.nextMilestone` of the set-up. They have a score
   of their own and count in no other.
 - A set-up names its group in `.group`, one of the list `groups` there. A set-up is renamed only when its shape changes, as
   its history goes by its name.
-- The list `entries` there puts it beside those that ask the same question. One that is not in it has a picture of its own.
+- Its `.title` puts it beside those that ask the same question, and its `.label` tells it from them. The page shows what the program
+  gives it and files nothing itself.
 - `added` has the day and time, the same for all of one pull request.
 
 ## On GitHub
@@ -105,7 +106,6 @@ It becomes a set-up when its turn comes, and its line then goes.
 | Clean topology: the mesh of a sewn garment, where three and four panels meet too, as another program reads it | one point where seams meet, no gap, no edge on more than two faces, no face without area, triangles near equal | the owner, 22 December 2026 |
 | Two halves that start up to 7 cm inside an arm and are sewn there, on arms of 1.5, 3 and 5 cm | they come out whole; today 5 of 18 stay caught with a corner on the arm's other side | planes against the avatar, 22 December 2026 |
 | A sheet that starts crumpled through itself, held at its upper edge | it hangs down with no cloth through cloth; today 1 of 24 particle distances ends so. Where the line along which it crosses itself ends in a fold, no part of the sheet is the one on the wrong side | crossed cloth, 24 December 2026 |
-| A round tube whose hem is turned up by a crease of 180 degrees from hanging straight | the hem lies on the outside all round; today it jams and crumples in the first tenth of a second, as cloth that turns over all round at once would have to get nearly twice as long round on the way | crossed cloth, 24 December 2026 |
 | The same tube with its hem laid up already, 4 cm narrower at the hem than at the top | the hem stays outside and the tube lies in small folds under it; today 9 of 24 particle distances | crossed cloth, 24 December 2026 |
 | A shirt laid into a trunk with arms | sewn round it, with nothing through itself; the trouser leg that starts in a thigh asks a part of this | cloth out of the body, 25 December 2026 |
 | A sheet of 0.5 mm on one of 0.5 mm, with a sheet of 4 mm elsewhere in the scene | the thin two lie as near as they are thin; tried, the thick sheet makes no difference today | layering, 22 December 2026 |

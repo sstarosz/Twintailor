@@ -63,6 +63,9 @@ constexpr double kept = 100.0;  // places are kept for the page in tenths of a m
 // The time of what never came about: it is worth no points, and the page says "never".
 constexpr double never = std::numeric_limits<double>::infinity();
 
+// In mm. A seam that is shut is one cloth: it has no opening, whatever pulls at it.
+constexpr double openStitch = 0.1;
+
 struct Asked {
     std::string what;
     double right = 0.0, got = 0.0, halfAt = 1.0;
@@ -108,7 +111,10 @@ struct Moment {
 struct Case {
     std::string test;   // the kind of scene, which the page takes its camera from
     std::string group;  // the group it is in on the page
+    std::string title;  // of the test on the page, which the set-ups that ask one question share
+    std::string label;  // what tells it from the others of its test
     std::string name;
+    bool nextMilestone = false;  // asks for what the program does not do yet: in a score of its own, and in no other
     double particles = 0.0;
     Properties properties{};
     std::string added{};  // when it came into the rating, as 2026-12-22 23:00, one time for all that came together; none for the first ones
@@ -621,6 +627,8 @@ Case fold(double angle,
           double particles) {
     Case made{.test = "fold",
               .group = "folds",
+              .title = crease ? "Crease folds to its angle" : "Seam folds to its angle",
+              .label = words(stiff ? "card %.0f°" : "cotton %.0f°", angle),
               .name = stiff ? words(crease ? "a crease of %.0f degrees" : "a seam that folds %.0f degrees", angle) + ", stiff as card"
                             : words(crease ? "a flap of cotton on a crease of %.0f degrees"
                                            : "a flap of cotton on a seam that folds %.0f degrees",
@@ -710,6 +718,8 @@ Case pleated(double angle,
     Case made{
         .test = "fold",
         .group = "folds",
+        .title = "Knife pleats stay folded",
+        .label = words("%.0f°", angle),
         .name = words("two knife pleats with creases of %.0f degrees, hung", angle),
         .particles = particles,
         .properties = {Property::Fold, Property::OnItself, Property::Rest},
@@ -769,6 +779,8 @@ Case lying(double thickness,
            double particles) {
     Case made{.test = "layers",
               .group = "layers",
+              .title = "Sheets lie on each other",
+              .label = "2 sheets",
               .name = words("lying, %.0f mm thick", thickness * 10.0),
               .particles = particles,
               .properties = {Property::OnCloth}};
@@ -825,6 +837,8 @@ Case pushing(double speed,
              double particles) {
     Case made{.test = "layers",
               .group = "layers",
+              .title = "Curtain pushed into a curtain",
+              .label = words("%.0f cm/s", speed),
               .name = words("a curtain pushed into another at %.0f cm/s", speed),
               .particles = particles,
               .properties = {Property::OnCloth, Property::Hand}};
@@ -861,6 +875,8 @@ Case turnedBack(double speed,
     Case made{
         .test = "layers",
         .group = "layers",
+        .title = "Sheet folded over itself by a hand",
+        .label = words("%.0f cm/s", speed),
         .name = words("a sheet folded over itself by a hand at %.0f cm/s", speed),
         .particles = particles,
         .properties = {Property::OnItself, Property::Hand},
@@ -901,6 +917,8 @@ Case drawnAlong(bool overCloth,
                 double particles) {
     Case made{.test = "layers",
               .group = "layers",
+              .title = "Sleeve drawn along an arm",
+              .label = (overCloth ? "over a sleeve, " : "bare arm, ") + words("%.0f cm/s", speed),
               .name = std::string("a close sleeve drawn along ") + (overCloth ? "the outside of another on an arm" : "a bare arm") +
                       words(" at %.0f cm/s", speed),
               .particles = particles,
@@ -977,7 +995,7 @@ void askSewnOver(Case& made,
         }
     }
     made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
-    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     askCrossings(made, bench);
 }
 
@@ -990,6 +1008,7 @@ Case drawnDownOver(double speed,
                    double particles) {
     Case made{.test = "over",
               .group = "layers",
+              .title = "Sheet sewn down over a sheet",
               .name = words("a sheet drawn by its seams down over one held higher than they are, at %.0f cm/s", speed),
               .particles = particles,
               .properties = {Property::OnCloth, Property::Seam},
@@ -1088,6 +1107,8 @@ Case twoSleeves(double spare,
     Case made{
         .test = "over",
         .group = "layers",
+        .title = "Jacket sleeve shut over a shirt's",
+        .label = words("%.0f mm to spare", spare * 10.0),
         .name = words("a jacket's sleeve drawn shut over a shirt's that has %.1f cm to spare", spare),
         .particles = particles,
         .properties = {Property::OnCloth, Property::OnBody, Property::Seam},
@@ -1113,6 +1134,7 @@ Case sleeveOverDraped(double clear,
     constexpr double spare = 1.0;
     Case made{.test = "over",
               .group = "layers",
+              .title = "Sleeve put on over a draped one",
               .name = words("a sleeve put on over a draped one, laid %.1f cm off the arm", clear),
               .particles = particles,
               .properties = {Property::OnCloth, Property::OnBody, Property::Seam},
@@ -1142,6 +1164,8 @@ Case armhole(bool overSleeve,
     Case made{
         .test = "over",
         .group = "layers",
+        .title = "Sleeve sewn to an armhole",
+        .label = overSleeve ? "over a shirt's" : "bare arm",
         .name = std::string("a sleeve sewn to an armhole and shut, ") + (overSleeve ? "over a shirt's sleeve" : "on a bare arm"),
         .particles = particles,
         .properties =
@@ -1200,6 +1224,8 @@ Case twoBodies(double spare,
     Case made{
         .test = "over",
         .group = "layers",
+        .title = "Jacket body sewn round a shirt's",
+        .label = words("%.0f mm to spare", spare * 10.0),
         .name = words("a jacket's body sewn round a shirt's with %.1f cm to spare", spare),
         .particles = particles,
         .properties = {Property::OnCloth, Property::OnBody, Property::Seam},
@@ -1268,6 +1294,8 @@ Case sloping(double degreesDown,
              double particles) {
     Case made{.test = "slope",
               .group = "slides",
+              .title = onCloth ? "Holds or slides on cloth" : "Holds or slides on a body",
+              .label = words("%.0f°, ", degreesDown) + words("friction %.2f", friction),
               .name = words("%.0f degrees, ", degreesDown) + (onCloth ? "on cloth" : "on a body") + words(", friction %.2f", friction),
               .particles = particles,
               .properties = onCloth ? Properties{Property::Friction, Property::OnCloth} : Properties{Property::Friction, Property::OnBody}};
@@ -1309,6 +1337,7 @@ Case sloping(double degreesDown,
 Case fallingWhileSewing(double particles) {
     Case made{.test = "seam",
               .group = "falls",
+              .title = "Falls while a seam closes elsewhere",
               .name = "a loose sheet falls while a seam closes",
               .particles = particles,
               .properties = {Property::Weight, Property::Seam}};
@@ -1341,6 +1370,8 @@ Case lifting(double gap,
     Case made{
         .test = "seam",
         .group = "seams",
+        .title = "Seam lifts a sheet",
+        .label = words("%.0f g/m²", weight) + (turned != 0.0 ? words(", fold %.0f°", turned) : std::string()),
         .name = words("a seam lifts a sheet of %.0f g/m² ", weight) + words("by %.0f cm", gap) +
                 (turned != 0.0 ? words(", with a fold of %.0f degrees", turned) : std::string()),
         .particles = particles,
@@ -1373,7 +1404,7 @@ Case lifting(double gap,
         }
     }
     made.asked.push_back({"seconds until it is shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
-    made.asked.push_back({"widest stitch with the weight on it", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch with the weight on it", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     if (turned == 0.0) {
         made.asked.push_back({"farthest from its right place", 0,
                               farthestFrom(bench, {flatAt(setup.laid[0]), flatAt({{0, 140, 0}, start.across, start.up})}), 1, "cm"});
@@ -1406,6 +1437,8 @@ Case hanging(bool alongWarp,
              double particles) {
     Case made{.test = "stretch",
               .group = "stretch",
+              .title = "Strip gets longer by its weight",
+              .label = alongWarp ? "warp" : "weft",
               .name = words("a strip that gives %.0f %%, hung along its ", stretch) + (alongWarp ? "warp" : "weft"),
               .particles = particles,
               .properties = {Property::Stretch}};
@@ -1448,8 +1481,13 @@ Case onBody(bool arm,
             double particles) {
     Case made{.test = "body",
               .group = "body",
+              .title = rises > 0.0 ? "Sheet on an arm that rises" : "Sheet hung over a shape",
+              .label = rises > 0.0 ? words("in %.1f s", rises)
+                       : arm       ? "arm"
+                                   : "ball",
               .name = std::string(arm ? "a sheet hung over an arm" : "a sheet hung over a ball") +
                       (rises > 0.0 ? words(" that rises in %.1f s", rises) : std::string()),
+              .nextMilestone = rises > 0.0,
               .particles = particles,
               .properties = {Property::OnBody, Property::Rest},
               .added = "2026-12-23 11:30",
@@ -1520,6 +1558,8 @@ Case overATip(double radius,
               double particles) {
     Case made{.test = "body",
               .group = "body",
+              .title = "Sheet hung over a shape",
+              .label = words("tip %.0f cm", radius),
               .name = words("a sheet hung over a tip of %.1f cm", radius),
               .particles = particles,
               .properties = {Property::OnBody},
@@ -1563,6 +1603,8 @@ Case pile(int sheets,
           double particles) {
     Case made{.test = "layers",
               .group = "layers",
+              .title = "Sheets lie on each other",
+              .label = std::to_string(sheets) + " sheets",
               .name = "a pile of " + std::to_string(sheets) + " sheets, 1 mm thick",
               .particles = particles,
               .properties = {Property::OnCloth, Property::Rest}};
@@ -1593,6 +1635,8 @@ Case drooping(double stiffness,
     Case made{
         .test = "stiffness",
         .group = "bends",
+        .title = "Strip bends over an edge",
+        .label = words("%.0f, ", stiffness) + words("%.0f cm", length),
         .name = words("a strip of stiffness %.0f, ", stiffness) + words("%.0f cm over an edge", length),
         .particles = particles,
         .properties = {Property::Stiffness},
@@ -1640,6 +1684,11 @@ Case meeting(bool band,
     Case made{
         .test = "meeting",
         .group = "seams",
+        .title = band ? "Band across a seam" : "Four corners meet, hung",
+        .label = folded != 0.0    ? words("fold %.0f°", folded)
+                 : mixedFabrics   ? "2 fabrics"
+                 : mixedParticles ? "2 particle sizes"
+                                  : "alike",
         .name = std::string(band ? "two pieces sewn to a band and to each other" : "four pieces sewn round one middle") +
                 (mixedParticles ? ", particles of two sizes" : "") + (mixedFabrics ? ", stretchy sewn to stiff" : "") +
                 (folded != 0.0 ? words(", the seam under it folds %.0f degrees", folded) : std::string()),
@@ -1728,7 +1777,7 @@ Case meeting(bool band,
         }
     }
     made.asked.push_back({"hole where the corners meet", 0, hole * 10.0, 1, "mm"});
-    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     if (folded == 0.0) {
         made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, shape), 1, "cm"});
     } else {
@@ -1761,6 +1810,8 @@ Case fourApart(double gap,
                double particles) {
     Case made{.test = "meeting",
               .group = "seams",
+              .title = "Four corners meet on the floor",
+              .label = mixedParticles ? "2 particle sizes" : "alike",
               .name = words("four pieces on the floor, all %.1f cm apart", gap) + (mixedParticles ? ", particles of two sizes" : ""),
               .particles = particles,
               .properties = {Property::Seam}};
@@ -1820,7 +1871,7 @@ Case fourApart(double gap,
         }
     }
     made.asked.push_back({"hole where the corners meet", 0, hole * 10.0, 1, "mm"});
-    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
     // Pulled together evenly from all sides, the whole has no reason to go anywhere or to turn.
     const Vec3 centre = (bench.middleOf(0) + bench.middleOf(1) + bench.middleOf(2) + bench.middleOf(3)) * 0.25;
@@ -1852,7 +1903,7 @@ void sewnTogether(const Setup& setup,
     }
     made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, shape), 1, "cm"});
     made.asked.push_back({"seconds until all seams are shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
-    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     askCrossings(made, bench);
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
 }
@@ -1863,6 +1914,8 @@ Case square(bool allSides,
             double particles) {
     Case made{.test = "several",
               .group = "seams",
+              .title = "Square held by its seams",
+              .label = allSides ? "4 sides" : "pulled tight",
               .name = allSides ? "a square sewn on four sides" : "a square pulled tight between two seams",
               .particles = particles,
               .properties = {Property::Seam}};
@@ -1908,6 +1961,7 @@ Case square(bool allSides,
 Case row(double particles) {
     Case made{.test = "several",
               .group = "seams",
+              .title = "Three pieces hang in a row",
               .name = "three pieces in a row, hanging",
               .particles = particles,
               .properties = {Property::Seam}};
@@ -1945,6 +1999,8 @@ Case box(bool standing,
     Case made{
         .test = "several",
         .group = "seams",
+        .title = "Box sewn from flat walls",
+        .label = std::string(standing ? "card" : "cotton") + (flat ? ", flat" : ", half way"),
         .name = std::string(standing ? "a standing box of card" : "a hanging box of cotton") + ", its corners folded 90, its base too" +
                 (flat ? ", from flat" : ", from half way"),
         .particles = particles,
@@ -2001,6 +2057,7 @@ Case box(bool standing,
 Case tube(double particles) {
     Case made{.test = "several",
               .group = "seams",
+              .title = "Tube sewn to a ring",
               .name = "a tube sewn to itself and to a ring",
               .particles = particles,
               .properties = {Property::Seam}};
@@ -2047,6 +2104,9 @@ Case band(double narrowing,
           double particles) {
     Case made{.test = "band",
               .group = "slides",
+              .title = "Band stays up on a post",
+              .label =
+                  (narrowing == 0.0 ? std::string("straight") : words("narrows %.0f°", narrowing)) + (size < 1.0 ? ", tight" : ", loose"),
               .name = (narrowing == 0.0 ? std::string("straight post, ") : words("narrowing by %.0f degrees, ", narrowing)) +
                       (size < 1.0 ? "a band 5 % tight sewn round it" : "a band 10 % loose sewn round it"),
               .particles = particles,
@@ -2143,6 +2203,8 @@ Case pushedTogether(double part,
     Case made{
         .test = "wrinkles",
         .group = "wrinkles",
+        .title = "Strip pushed together",
+        .label = words("by %.0f %%", part * 100.0),
         .name = words("a strip pushed together by %.0f %%", part * 100.0),
         .particles = particles,
         .properties = {Property::Stretch, Property::Weight},
@@ -2196,6 +2258,8 @@ Case pulledTight(double stiffness,
     Case made{
         .test = "wrinkles",
         .group = "wrinkles",
+        .title = "Folds in a tight sheet",
+        .label = words("stiffness %.0f", stiffness),
         .name = words("folds in a sheet pulled tight and pushed together, stiffness %.0f", stiffness),
         .particles = particles,
         .properties = {Property::Stiffness, Property::Stretch},
@@ -2280,6 +2344,8 @@ Case ruffle(double times,
     Case made{
         .test = "wrinkles",
         .group = "wrinkles",
+        .title = "Ruffle",
+        .label = words("× %.0f", times),
         .name = words("a ruffle %.0f times as long as its seam", times),
         .particles = particles,
         .properties = {Property::Seam, Property::OnItself},
@@ -2303,7 +2369,7 @@ Case ruffle(double times,
     setup.document.add(Seam::between({a, held.bottom()}, {b, hung.top()}));
     Bench bench(setup, made, 360);
     bench.step(360);
-    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     // Along its free edge: at the seam it cannot fold finer than its particles are.
     std::vector<std::pair<double, uint32_t>> edge;
     for (uint32_t i = 0; i < bench.at(1).size(); ++i) {
@@ -2332,6 +2398,7 @@ Case pushedUp(double particles) {
     Case made{
         .test = "wrinkles",
         .group = "wrinkles",
+        .title = "Sleeve pushed up an arm",
         .name = "a sleeve pushed up an arm by 20 %",
         .particles = particles,
         .properties = {Property::OnItself, Property::OnBody},
@@ -2372,6 +2439,7 @@ Case flatLoop(double particles) {
     Case made{
         .test = "layers",
         .group = "layers",
+        .title = "Loop dropped on the floor",
         .name = "a loop of cloth dropped on the floor",
         .particles = particles,
         .properties = {Property::OnItself},
@@ -2392,7 +2460,7 @@ Case flatLoop(double particles) {
     setup.document.add(Seam::between({panel, rect.right()}, {panel, rect.left()}));
     Bench bench(setup, made, 300, 2 * framesShown);
     bench.step(300);
-    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     // The upper and the lower half as they started, over the middle of the loop: which one lies on the other now.
     double upper = 0.0;
     double lower = 0.0;
@@ -2420,6 +2488,8 @@ Case bandOver(double spare,
     Case made{
         .test = "over",
         .group = "layers",
+        .title = "Tight band over a loose tube",
+        .label = words("%.0f cm to spare", spare),
         .name = words("a tight band drawn shut over a tube with %.0f cm to spare", spare),
         .particles = particles,
         .properties = {Property::OnCloth, Property::OnBody, Property::Seam},
@@ -2457,13 +2527,7 @@ Case bandOver(double spare,
     for (Asked& each : made.asked) {
         each.onTheWay = true;
     }
-    // The looser the tube, the more of it may lie in folds under the seam and hold it a little open.
-    made.asked.push_back({.what = "widest gap in the band's seam",
-                          .right = 0,
-                          .got = bench.widestStitch() * 10.0,
-                          .halfAt = 2,
-                          .unit = "mm",
-                          .within = 1.5 * spare});
+    made.asked.push_back({"widest gap in the band's seam", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     // A band that has gone through the tube whole crosses nothing any more: so it is looked at from outside.
     askCovered(made, bench, "part of the band that is under the tube", {1}, {0},
                [](Vec3 place) { return normalized(Vec3{place.x, 0, place.z}); });
@@ -2477,6 +2541,8 @@ Case fallingFar(int sheets,
     Case made{
         .test = "fast",
         .group = "falls",
+        .title = "Sheets fall 2 m",
+        .label = sheets == 1 ? "1 sheet" : std::to_string(sheets) + " sheets",
         .name = sheets == 1 ? "a sheet falls 2 m" : std::to_string(sheets) + " sheets 5 mm apart fall 2 m",
         .particles = particles,
         .properties = sheets == 1 ? Properties{Property::Weight} : Properties{Property::Weight, Property::OnCloth},
@@ -2528,6 +2594,8 @@ Case drawnOver(double speed,
     Case made{
         .test = "fast",
         .group = "layers",
+        .title = "Sheet drawn over cloth",
+        .label = words("%.0f cm/s", speed),
         .name = words("a sheet drawn over cloth at %.0f cm/s", speed),
         .particles = particles,
         .properties = {Property::Hand, Property::Stretch, Property::OnCloth},
@@ -2597,6 +2665,8 @@ Case atRest(Elsewhere what,
     const std::string happens = what == Elsewhere::SeamsGivenUp ? "a seam elsewhere is given up" : "a hand elsewhere lets go";
     Case made{.test = "rest",
               .group = "rest",
+              .title = "Lies still while others move",
+              .label = what == Elsewhere::SeamsGivenUp ? "seam given up" : "hand lets go",
               .name = "a sheet at rest on a ball while " + happens,
               .particles = particles,
               .properties = {Property::Rest, Property::OnBody},
@@ -2715,6 +2785,8 @@ Case bentFar(double stiffness,
     Case made{
         .test = sewn ? "joined" : "stiffness",
         .group = "bends",
+        .title = sewn ? "Sewn strip bends as one" : "Strip bends over an edge",
+        .label = sewn ? std::string() : words("%.0f, ", stiffness) + words("%.1f cm", length),
         .name = words(sewn ? "%.1f cm over an edge, a seam half way" : "%.1f cm over an edge, bent far", length) +
                 words(", stiffness %.0f", stiffness),
         .particles = particles,
@@ -2782,6 +2854,7 @@ Case bothWays(double particles) {
     Case made{
         .test = "stiffness",
         .group = "bends",
+        .title = "Stiff one way, soft the other",
         .name = "one cloth cut along its warp and along its weft",
         .particles = particles,
         .properties = {Property::Stiffness},
@@ -2837,6 +2910,8 @@ Case standing(double times,
     Case made{
         .test = "stiffness",
         .group = "bends",
+        .title = "Card stands on its edge",
+        .label = words("%.1f cm high", tall),
         .name = words("a strip of card %.1f cm high, held at its foot", tall),
         .particles = particles,
         .properties = stands ? Properties{Property::Stiffness} : Properties{Property::Stiffness, Property::Damping},
@@ -2896,6 +2971,8 @@ Case ringOf(int pieces,
     Case made{
         .test = "joined",
         .group = "bends",
+        .title = "Ring of card is round",
+        .label = pieces == 1 ? "1 seam" : "2 seams",
         .name = pieces == 1 ? "a strip of card sewn into a ring" : "two strips of card sewn into a ring",
         .particles = particles,
         .properties = {Property::Stiffness, Property::Seam},
@@ -2947,7 +3024,7 @@ Case ringOf(int pieces,
     }
     made.asked.push_back({"how wide it is where it is widest", 2.0 * radius, widest, 1, "cm"});
     made.asked.push_back({"how wide it is where it is narrowest", 2.0 * radius, narrowest, 1, "cm"});
-    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     askAtRest(made, bench);
     std::vector<Vec3>& ring = made.right.emplace_back();
     for (int i = 0; i <= 72; ++i) {
@@ -2964,6 +3041,8 @@ Case letGo(bool onFloor,
     Case made{
         .test = "fast",
         .group = "falls",
+        .title = onFloor ? "Sheet let go on a floor" : "Sheet let go in the air",
+        .label = words("%.0f cm/s", speed),
         .name = words(onFloor ? "a sheet let go on a floor at %.0f cm/s" : "a sheet thrown at %.0f cm/s", speed),
         .particles = particles,
         .properties = onFloor ? Properties{Property::Hand, Property::Friction} : Properties{Property::Hand, Property::Weight},
@@ -3054,6 +3133,8 @@ Case tangledFall(double particles) {
     Case made{
         .test = "fast",
         .group = "falls",
+        .title = "Two sheets start through each other",
+        .label = "falling",
         .name = "two sheets that start through each other fall",
         .particles = particles,
         .properties = {Property::Weight, Property::OnCloth},
@@ -3097,6 +3178,8 @@ Case carriedAlong(bool gently,
     Case made{
         .test = "slope",
         .group = "slides",
+        .title = "Goes along with the cloth below",
+        .label = gently ? "pulled gently" : "pulled hard",
         .name = words(gently ? "a cloth on another that is pulled gently, to %.0f cm/s"
                              : "a cloth on another that is pulled hard, to %.0f cm/s",
                       speed),
@@ -3156,6 +3239,7 @@ Case carrying(double heavy,
     Case made{
         .test = "stretch",
         .group = "stretch",
+        .title = "Light cloth carries heavy",
         .name = words("cloth of 60 g/m² carries 60 cm of %.0f g/m²", heavy),
         .particles = particles,
         .properties = {Property::Stretch, Property::Seam},
@@ -3190,7 +3274,7 @@ Case carrying(double heavy,
     }
     const double top = 100.0 + tall / 2.0;
     made.asked.push_back({"length of the light cloth", right, top - seam / on, 0.01 * tall, "cm"});
-    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     askAtRest(made, bench);
     made.right.push_back({{-wide / 2.0 - 1.0, top - right, 0}, {wide / 2.0 + 1.0, top - right, 0}});
     return made;
@@ -3207,6 +3291,8 @@ Case swinging(double damping,
     constexpr double aside = 3.0;
     Case made{.test = "stiffness",
               .group = "bends",
+              .title = "Card swings and rests",
+              .label = words("damping %.0f %%", damping),
               .name = words("a strip of card swings, damping %.0f %%", damping),
               .particles = particles,
               .properties = {Property::Stiffness, Property::Damping},
@@ -3312,6 +3398,7 @@ Case squeezed(double room,
               double particles) {
     Case made{.test = "body",
               .group = "body",
+              .title = "Sheet between two arms",
               .name = words("a sheet hung between two arms %.0f mm apart", room * 10.0),
               .particles = particles,
               .properties = {Property::OnBody, Property::Rest},
@@ -3362,6 +3449,8 @@ Case squeezedLayers(double room,
     Case made{
         .test = "body",
         .group = "layers",
+        .title = "Three sheets between two arms",
+        .label = words("%.0f mm apart", room * 10.0),
         .name = words("three sheets hung between two arms %.0f mm apart", room * 10.0),
         .particles = particles,
         .properties = {Property::OnCloth, Property::OnBody, Property::Rest},
@@ -3414,6 +3503,7 @@ Case armpit(double room,
     Case made{
         .test = "body",
         .group = "layers",
+        .title = "Jacket sleeve worn close to the side",
         .name = words("a jacket's sleeve over a shirt's, the arm %.0f mm from the side", room * 10.0),
         .particles = particles,
         .properties = {Property::OnCloth, Property::OnBody, Property::Rest},
@@ -3441,6 +3531,8 @@ Case onARod(double radius,
     Case made{
         .test = "body",
         .group = "body",
+        .title = "Sheet hung over a shape",
+        .label = words("rod %.0f cm", 2.0 * radius),
         .name = words("a sheet falls on a rod %.0f cm thick", 2.0 * radius),
         .particles = particles,
         .properties = {Property::OnBody, Property::Rest},
@@ -3506,6 +3598,8 @@ Case hungInABall(double deep,
     Case made{
         .test = "body",
         .group = "repairs",
+        .title = "Starts deep in a body",
+        .label = words("ball, %.0f cm", deep),
         .name = words("a hung sheet that starts %.0f cm deep in a ball", deep),
         .particles = particles,
         .properties = {Property::OnBody, Property::Rest},
@@ -3560,6 +3654,8 @@ Case halvesInside(bool thigh,
     const std::string limb = thigh ? "a thigh" : "an arm";
     Case made{.test = "body",
               .group = "repairs",
+              .title = "Starts deep in a body",
+              .label = (thigh ? "thigh" : "arm") + words(", %.0f cm", deep),
               .name = (thigh ? "a trouser leg" : "a sleeve") + words(" of two halves that starts %.0f cm deep in ", deep) + limb,
               .particles = particles,
               .properties = {Property::OnBody, Property::Seam, Property::Rest},
@@ -3599,7 +3695,7 @@ Case halvesInside(bool thigh,
     setup.document.add(Seam::between({b, other.right()}, {a, one.left()}));
     Bench bench(setup, made, 240, 2 * framesShown);
     askCameOut(made, bench, deep, 240);
-    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, 1, "mm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     // Where its upper and its lower edge are along the limb: on average, and where they come nearest to each other.
     double upper = 0.0;
     double lower = 0.0;
@@ -3661,6 +3757,8 @@ Case turnedDown(double particles) {
     Case made{
         .test = "turned",
         .group = "folds",
+        .title = "Flap lies flat when turned over",
+        .label = "by a crease",
         .name = "a flap pressed down by a crease",
         .particles = particles,
         .properties = {Property::Fold, Property::OnItself},
@@ -3715,6 +3813,8 @@ Case sewnOnFromBehind(double particles) {
     Case made{
         .test = "turned",
         .group = "folds",
+        .title = "Flap lies flat when turned over",
+        .label = "sewn on",
         .name = "a flap sewn on from behind",
         .particles = particles,
         .properties = {Property::Fold, Property::Seam, Property::OnCloth},
@@ -3755,7 +3855,7 @@ Case sewnOnFromBehind(double particles) {
                           100.0 * static_cast<double>(std::min(front, back)) / static_cast<double>(bench.at(1).size()), 5, "%"});
     made.asked.push_back({"furthest it stands off the cloth it lies on", Fabric{}.thickness * 10.0, most * 10.0, 3, "mm"});
     askCrossings(made, bench);
-    made.asked.push_back({"widest gap at the seam", 0, bench.widestStitch() * 10.0, 2, "mm"});
+    made.asked.push_back({"widest gap at the seam", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
     askAtRest(made, bench);
     return made;
 }
@@ -3766,6 +3866,7 @@ Case rolledUp(double particles) {
     Case made{
         .test = "turned",
         .group = "folds",
+        .title = "Edge rolled up twice",
         .name = "an edge rolled up twice",
         .particles = particles,
         .properties = {Property::Fold, Property::OnItself},
@@ -3830,6 +3931,8 @@ Case turnedByHand(double particles) {
     Case made{
         .test = "turned",
         .group = "folds",
+        .title = "Flap lies flat when turned over",
+        .label = "by a hand",
         .name = "a flap a hand turns over to the other side",
         .particles = particles,
         .properties = {Property::Hand, Property::OnItself, Property::Stiffness},
@@ -3904,6 +4007,7 @@ Case besideFiner(double particles) {
     Case made{
         .test = "rest",
         .group = "rest",
+        .title = "Same drape with finer cloth beside",
         .name = "a sheet hung by its four corners, finer cloth beside it",
         .particles = particles,
         .properties = {Property::Rest},
@@ -4045,6 +4149,8 @@ Case curtainLetGo(double particles) {
     Case made{
         .test = "rest",
         .group = "rest",
+        .title = "Comes to rest after a pull",
+        .label = "curtain",
         .name = "a curtain pulled aside by a corner and let go",
         .particles = particles,
         .properties = {Property::Hand, Property::Rest, Property::Weight},
@@ -4074,6 +4180,8 @@ Case sleeveLetGo(double particles) {
     Case made{
         .test = "rest",
         .group = "rest",
+        .title = "Comes to rest after a pull",
+        .label = "worn sleeve",
         .name = "a worn sleeve pulled at its hem and let go",
         .particles = particles,
         .properties = {Property::Hand, Property::Rest, Property::OnBody},
@@ -4113,7 +4221,8 @@ void askAgain(Case& made,
 // The solver has no chance in it: a drape that is made again is the same drape.
 Case twice(const std::function<Case()>& setup) {
     Case made = setup();
-    made.test = "rest", made.group = "rest", made.name += ", done twice", made.properties = {Property::Rest}, made.added = squeezeAdded;
+    made.test = "rest", made.group = "rest", made.label = made.title, made.title = "Same start, same drape", made.name += ", done twice",
+    made.properties = {Property::Rest}, made.added = squeezeAdded;
     made.says =
         "The same thing is done two times from the same start, and only the first is shown. Every place of the cloth should be the same both times at every moment, to the last digit.";
     made.asked.clear();
@@ -4146,7 +4255,10 @@ Case beltOver(double times,
     Case made{
         .test = "over",
         .group = "layers",
+        .title = "Belt over a wider tube",
+        .label = words("× %.2f wide", times),
         .name = words("a belt sewn shut over a hanging tube %.2f times as wide", times),
+        .nextMilestone = true,
         .particles = particles,
         .properties = {Property::OnCloth, Property::OnItself, Property::OnBody, Property::Seam},
         .added = "2026-12-24 02:30",
@@ -4216,7 +4328,10 @@ Case linedBand(double times,
     Case made{
         .test = "over",
         .group = "layers",
+        .title = "Skirt and lining in one band",
+        .label = words("× %.1f wide", times),
         .name = words("a tube and its lining, %.1f times as wide as the band both are sewn to", times),
+        .nextMilestone = true,
         .particles = particles,
         .properties = {Property::OnCloth, Property::OnItself, Property::Seam},
         .added = "2026-12-24 02:30",
@@ -4268,7 +4383,9 @@ Case turnedOver(double particles) {
     Case made{
         .test = "over",
         .group = "layers",
+        .title = "Narrow band folded over an edge",
         .name = "a narrow band folded over the edge of a tube, both drawn tight by their seams",
+        .nextMilestone = true,
         .particles = particles,
         .properties = {Property::OnCloth, Property::OnItself, Property::OnBody, Property::Seam},
         .added = "2026-12-24 04:30",
@@ -4408,6 +4525,10 @@ Case hungCrossed(Through what,
     Case made{
         .test = "tangled",
         .group = "repairs",
+        .title = "Hung sheet starts through another",
+        .label = what == Through::Corner   ? "corner"
+                 : what == Through::Middle ? "middle"
+                                           : "lower part",
         .name = what == Through::Corner   ? "a corner of a hung sheet is through the sheet behind it"
                 : what == Through::Middle ? "the middle of a hung sheet bulges through the sheet behind it"
                                           : "the lower part of a hung sheet is through the sheet behind it",
@@ -4438,6 +4559,8 @@ Case crossedOnTheFloor(double particles) {
     Case made{
         .test = "tangled",
         .group = "repairs",
+        .title = "Two sheets start through each other",
+        .label = "on the floor",
         .name = "two sheets that lie through each other on the floor",
         .particles = particles,
         .properties = {Property::OnCloth},
@@ -4469,6 +4592,8 @@ Case crossedOnTheFloor(double particles) {
         }
         return 100.0 * std::min(over, under) / std::max(over + under, 1.0);
     });
+    made.asked.push_back({"distance between the two sheets", Fabric{}.thickness * 10.0,
+                          std::abs(bench.middleOf(1).y - bench.middleOf(0).y) * 10.0, 0.25, "mm"});
     return made;
 }
 
@@ -4476,6 +4601,7 @@ Case loopThroughItself(double particles) {
     Case made{
         .test = "tangled",
         .group = "repairs",
+        .title = "Lower edge gone through itself",
         .name = "a hung sheet whose lower edge has gone round and through itself",
         .particles = particles,
         .properties = {Property::OnItself},
@@ -4521,6 +4647,7 @@ Case pleatCaught(double particles) {
     Case made{
         .test = "tangled",
         .group = "repairs",
+        .title = "Pleat caught on the wrong side",
         .name = "a pressed pleat whose lower half is caught on the wrong side",
         .particles = particles,
         .properties = {Property::OnItself, Property::Fold},
@@ -4574,37 +4701,36 @@ Case pleatCaught(double particles) {
     return made;
 }
 
-// Nothing goes through anything when it starts.
-Case hemLaidUp(double particles) {
+// As a sleeve or a trouser leg is turned up: the tube starts straight, and its crease alone brings the hem up. On its way
+// over, the hem has to be nearly twice as long round as it is cut, so cloth that gives little cannot do it at once.
+Case hemTurnedUp(double particles) {
     Case made{
-        .test = "tangled",
-        .group = "repairs",
-        .name = "a tube whose hem is turned up already",
+        .test = "turned",
+        .group = "folds",
+        .title = "Tube's hem turned up by a crease",
+        .name = "a hanging tube whose hem a crease turns up",
+        .nextMilestone = true,
         .particles = particles,
         .properties = {Property::OnItself, Property::Fold, Property::Seam},
-        .added = tangledSince,
+        .added = "2026-12-29 15:10",
         .says =
-            "A tube hangs from its upper edge. Its lowest 6 cm are turned up on the outside, along a pressed crease, and start there, clear of the tube. The hem should stay outside all the way round."};
+            "A tube hangs straight from its upper edge. A crease of 170 degrees, 6 cm above its lower edge, turns the hem up on the outside. The hem should end lying on the tube all the way round, its edge 6 cm above the fold, and none of it inside."};
     constexpr double around = 40.0;
     constexpr double tall = 30.0;
     constexpr double hem = 6.0;
     constexpr double middle = 100.0;
-    constexpr double round = around / (2.0 * pi) + 0.15;
-    constexpr double clear = 0.35;
-    constexpr double foldHeight = 0.6;
+    constexpr double round = around / (2.0 * pi);
     Setup setup;
     OpRef<Rect> rect;
     const PanelId tube = setup.sheet(around, tall, setup.document.add(Fabric{}), particles, {}, &rect);
     setup.bent.back() = [=](Vec2 at) {
-        const double past = std::max(0.0, hem - tall / 2.0 - at.y);
-        const double out = round + clear * std::min(1.0, past / foldHeight);
         const double angle = at.x / around * 2.0 * pi;
-        return Vec3{out * std::sin(angle), middle + at.y + 2.0 * past, out * std::cos(angle)};
+        return Vec3{round * std::sin(angle), middle + at.y, round * std::cos(angle)};
     };
     const OpRef<LineBetween> line = setup.document.add(
         tube,
         LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, Expr(hem)}, .to = rect.bottomRight(), .toOffset = {0_cm, Expr(hem)}});
-    setup.document.add(tube, Crease{.line = line.line(), .angle = 180.0});
+    setup.document.add(tube, Crease{.line = line.line(), .angle = 170.0});
     setup.document.add(Seam::between({tube, rect.left()}, {tube, rect.right()}));
     Bench bench(setup, made, 240, 2 * framesShown);
     for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
@@ -4612,19 +4738,31 @@ Case hemLaidUp(double particles) {
             bench.pin(0, i);
         }
     }
-    untangle(made, bench, "part of the hem that is inside the tube", [&] {
-        double inside = 0.0;
-        double all = 0.0;
-        for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
-            if (bench.flat()[0][i].y > hem - tall / 2.0 - 1.0) {
-                continue;
-            }
-            const Vec3 place = bench.at(0)[i];
+    bench.step(240);
+    const double fold = middle + hem - tall / 2.0;
+    double edge = 0.0;
+    double edges = 0.0;
+    double off = 0.0;
+    double inside = 0.0;
+    double all = 0.0;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        const double cut = bench.flat()[0][i].y + tall / 2.0;  // above the lower edge, as it was cut
+        const Vec3 place = bench.at(0)[i];
+        if (cut < 0.01) {
+            edge += place.y - fold, edges += 1.0;
+        }
+        if (cut < hem - 1.0) {
             const Vec3 out = normalized(Vec3{place.x, 0, place.z});
+            off = std::max(off, std::abs(std::hypot(place.x, place.z) - round));
             all += 1.0, inside += coveredBy(bench, 0, place + out * 0.02, out) ? 1.0 : 0.0;
         }
-        return 100.0 * inside / all;
-    });
+    }
+    made.asked.push_back({"edge of the hem above the fold", hem, edge / edges, 1, "cm"});
+    made.asked.push_back({"furthest the hem stands off the tube", Fabric{}.thickness * 10.0, off * 10.0, 3, "mm"});
+    made.asked.push_back({"part of the hem that is inside the tube", 0, 100.0 * inside / all, 10, "%"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
+    askCrossings(made, bench);
+    askAtRest(made, bench);
     return made;
 }
 
@@ -4708,7 +4846,8 @@ void writeJson(std::ostream& out,
     const auto corners = [&](const auto& t) { out << t[0] << ',' << t[1] << ',' << t[2]; };
     out << "{\"name\":\"" << name << "\",\"timed\":" << (timed ? "true" : "false") << ",\"cases\":";
     each(cases, [&](const Case& c) {
-        out << "{\"test\":\"" << c.test << "\",\"group\":\"" << c.group << "\",\"name\":\"" << c.name << "\",\"particles\":" << c.particles
+        out << "{\"test\":\"" << c.test << "\",\"group\":\"" << c.group << "\",\"title\":\"" << c.title << "\",\"label\":\"" << c.label
+            << "\",\"next\":" << (c.nextMilestone ? "true" : "false") << ",\"name\":\"" << c.name << "\",\"particles\":" << c.particles
             << ",\"properties\":";
         each(c.properties, [&](Property p) { out << '"' << nameOf(p) << '"'; });
         out << ",\"added\":\"" << c.added << "\",\"says\":\"" << c.says << "\",\"ms\":" << c.milliseconds << ",\"asked\":";
@@ -4844,6 +4983,7 @@ int main(int argc,
                 ask([=] { return turnedDown(particles); });
                 ask([=] { return sewnOnFromBehind(particles); });
                 ask([=] { return rolledUp(particles); });
+                ask([=] { return hemTurnedUp(particles); });
                 ask([=] { return turnedByHand(particles); });
             }
             if (wanted("layers")) {
@@ -5026,7 +5166,6 @@ int main(int argc,
                 ask([=] { return crossedOnTheFloor(particles); });
                 ask([=] { return loopThroughItself(particles); });
                 ask([=] { return pleatCaught(particles); });
-                ask([=] { return hemLaidUp(particles); }, true);
             }
             if (wanted("rest")) {
                 for (const Elsewhere what : {Elsewhere::SeamsGivenUp, Elsewhere::HandLetsGo}) {

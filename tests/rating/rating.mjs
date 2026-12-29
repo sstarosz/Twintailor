@@ -61,10 +61,10 @@ function averages(was, now) {
 
 export function pageOf(runs) {
     const films = [], was = runs[0], now = runs.at(-1);
-    const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, group, name, particles, properties, added, says, ms, asked, fabrics, ...film}, i) => {
+    const heads = runs.map((run, r) => ({...run, cases: run.cases.map(({test, group, title, label, next, name, particles, properties, added, says, ms, asked, fabrics, ...film}, i) => {
         const id = `film-${r}-${i}`, mine = twin(now, {test, name, particles});
         films.push({id, first: mine && !later(mine) && moved(was, mine, -1).length > 0, packed: gzipSync(JSON.stringify(film)).toString("base64")});
-        return {test, group, name, particles, properties, added, says, ms, asked, fabrics, film: id};
+        return {test, group, title, label, next, name, particles, properties, added, says, ms, asked, fabrics, film: id};
     })}));
     films.sort((x, y) => y.first - x.first);
     const answers = heads.map(h => JSON.stringify(h).replaceAll("<", "\\u003c")).join(",");
@@ -169,7 +169,7 @@ export function trend(runs) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="system-ui, sans-serif"><rect width="${w}" height="${h}" rx="8" fill="#fcfcfb"/>${charts.join("")}<text x="16" y="${h - 12}" fill="#52514e" font-size="12">Score, 0 to 100. ${span}</text></svg>\n`;
 }
 
-const answersOf = ({name, cases}) => ({name, cases: cases.map(({test, group, name, particles, asked}) => ({test, group, name, particles, asked}))});
+const answersOf = ({name, cases}) => ({name, cases: cases.map(({test, group, title, label, next, name, particles, asked}) => ({test, group, title, label, next, name, particles, asked}))});
 
 // Puts a run into the folder and makes its page anew. A commit that is rated again takes the place of its first rating.
 export function keep(run, folder, {commit, date, title}, repository) {

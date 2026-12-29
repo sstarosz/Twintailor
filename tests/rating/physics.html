@@ -48,7 +48,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <div id="status"></div><div id="stage"></div>
 <script id="score">
 // How answers become a score, and when a set-up ends worse. rating.mjs reads this block too: GitHub judges as this page does.
-const grade=p=>p>=80?"yes":p>=45?"half":"no",mean=a=>a.reduce((x,y)=>x+y,0)/a.length,log=p=>Math.log(Math.max(p,1));
+const grade=p=>p>=80?"yes":p>=45?"half":"no",mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
 // What happens before the cloth is sewn and at rest is shown, and does not lower the points of how it ends.
 const counted=c=>c.asked.filter(a=>!a.onTheWay);
 // An answer that should be 0 measures a fault (cloth through cloth, a seam open, still moving, skin showing). With no fault it is
@@ -56,15 +56,12 @@ const counted=c=>c.asked.filter(a=>!a.onTheWay);
 // else has 100 while none is failed.
 const check=a=>a.right===0;
 const asks=c=>{const all=counted(c),own=all.filter(a=>!check(a));return[...own,...all.filter(a=>check(a)&&a.points<80)]};
-// How a set-up ends, without the time: the geometric mean, in which a low answer weighs more than a high one.
-const geometric=answers=>Math.exp(mean(answers.map(a=>log(a.points)))),ends=c=>asks(c).length?geometric(asks(c)):100;
+// How a set-up ends, without the time: it is as right as its worst answer.
+const ends=c=>Math.min(100,...asks(c).map(a=>a.points));
 const worstOf=c=>(asks(c).length?asks(c):counted(c)).toSorted((x,y)=>x.points-y.points)[0];
 const noticed=5,investigated=10; // points an answer, and all answers of a set-up, must lose
 const twin=(run,c)=>run.cases.find(o=>o.test===c.test&&o.name===c.name&&o.particles===c.particles);
-// Set-ups for the next milestone: the test, and what its name has in it. They have a score of their own and are in no
-// other. An old run is grouped by this too, as it keeps names alone; to take a set-up into the score, take its line out.
-const next=[["body"," that rises in "],["over","a belt sewn shut over "],["over","a tube and its lining"],["over","a narrow band folded over the edge"]];
-const later=c=>next.some(([test,named])=>c.test===test&&c.name.includes(named));
+const later=c=>c.next;
 // The groups, by what they ask of the cloth. Each set-up names its own.
 const groups=[
 ["repairs","Repairs","Not physics: cloth that is through cloth or inside a body cannot be, after a bad start or a hand of the user. The solver should bring it out and go on."],
@@ -88,7 +85,6 @@ const chance=[
 ["body","a sheet hung over an arm that rises in 0.6 s",1,90],
 ["tangled","the lower part of a hung sheet is through the sheet behind it",14,100],
 ["over","a tight band drawn shut over a tube with 3 cm to spare",18,98],
-["tangled","a tube whose hem is turned up already",33,100],
 ["over","a tube and its lining, 1.3 times as wide as the band both are sewn to",31,98],
 ["layers","a sheet folded over itself by a hand at 25 cm/s",17,82],
 ["fast","a sheet drawn over cloth at 50 cm/s",42,100],
@@ -231,75 +227,6 @@ function solid(data,w,h,deep){const k=gl.canvas;if(k.width!==w||k.height!==h){k.
  gl.uniform3f(gl.getUniformLocation(program,"size"),w,h,deep);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/9);return k}
 </script>
 <script id="entries">
-// The set-ups that ask one question of several fabrics, speeds or shapes are one entry of the page:
-// [its title, test, what its name has, what tells it from the others]. A set-up that is not here is an entry of its own.
-const entries=[
-["Curtain pushed into a curtain","layers",/^a curtain pushed into another at (\d+) cm/,m=>m[1]+" cm/s"],
-["Sheet folded over itself by a hand","layers",/^a sheet folded over itself by a hand at (\d+) cm/,m=>m[1]+" cm/s"],
-["Sleeve drawn along an arm","layers",/^a close sleeve drawn along (a bare arm|the outside of another on an arm) at (\d+)/,m=>(m[1]=="a bare arm"?"bare arm, ":"over a sleeve, ")+m[2]+" cm/s"],
-["Sheets lie on each other","layers",/^(lying|a pile of 5 sheets), 1 mm/,m=>m[1]=="lying"?"2 sheets":"5 sheets"],
-["Loop dropped on the floor","layers",/^a loop/,()=>""],
-["Sheet sewn down over a sheet","over",/^a sheet drawn by its seams/,()=>""],
-["Jacket sleeve shut over a shirt's","over",/^a jacket's sleeve drawn shut over a shirt's that has ([\d.]+) cm/,m=>+m[1]*10+" mm to spare"],
-["Jacket body sewn round a shirt's","over",/^a jacket's body sewn round a shirt's with ([\d.]+) cm/,m=>+m[1]*10+" mm to spare"],
-["Sleeve sewn to an armhole","over",/^a sleeve sewn to an armhole and shut, (on a bare arm|over)/,m=>m[1]=="over"?"over a shirt's":"bare arm"],
-["Sleeve put on over a draped one","over",/^a sleeve put on over/,()=>""],
-["Tight band over a loose tube","over",/^a tight band drawn shut over a tube with (\d) cm/,m=>m[1]+" cm to spare"],
-["Belt over a wider tube","over",/^a belt sewn shut over a hanging tube ([\d.]+) times/,m=>"× "+m[1]+" wide"],
-["Skirt and lining in one band","over",/^a tube and its lining, ([\d.]+) times/,m=>"× "+m[1]+" wide"],
-["Narrow band folded over an edge","over",/^a narrow band/,()=>""],
-["Sheet drawn over cloth","fast",/^a sheet drawn over cloth at (\d+)/,m=>m[1]+" cm/s"],
-["Three sheets between two arms","body",/^three sheets hung between two arms (\d) mm/,m=>m[1]+" mm apart"],
-["Jacket sleeve worn close to the side","body",/^a jacket's sleeve over/,()=>""],
-["Hung sheet starts through another","tangled",/^(a corner|the middle|the lower part) of a hung sheet/,m=>m[1].replace(/^(a|the) /,"")],
-["Two sheets start through each other","tangled",/^two sheets that lie/,()=>"on the floor"],
-["Two sheets start through each other","fast",/^two sheets that start/,()=>"falling"],
-["Lower edge gone through itself","tangled",/^a hung sheet whose/,()=>""],
-["Pleat caught on the wrong side","tangled",/^a pressed pleat/,()=>""],
-["Tube with its hem turned up","tangled",/^a tube whose/,()=>""],
-["Sheet hung over a shape","body",/^a sheet (?:hung over (?:a|an) (ball|arm|tip of [\d.]+ cm)$|falls on a (rod 1 cm) thick)/,m=>(m[1]??m[2]).replace(/tip of (\d)\.0/,"tip $1")],
-["Sheet on an arm that rises","body",/^a sheet hung over an arm that rises in ([\d.]+) s/,m=>"in "+m[1]+" s"],
-["Starts deep in a body","body",/^a (hung sheet|sleeve|trouser leg).* starts (\d+) cm deep in an? (\w+)/,m=>m[3]+", "+m[2]+" cm"],
-["Sheet between two arms","body",/^a sheet hung between/,()=>""],
-["Holds or slides on a body","slope",/^(\d+) degrees, on a body, friction ([\d.]+)/,m=>m[1]+"°, friction "+m[2]],
-["Holds or slides on cloth","slope",/^(\d+) degrees, on cloth, friction ([\d.]+)/,m=>m[1]+"°, friction "+m[2]],
-["Goes along with the cloth below","slope",/^a cloth on another that is pulled (gently|hard)/,m=>"pulled "+m[1]],
-["Band stays up on a post","band",/^(straight post|narrowing by (\d+) degrees), a band \d+ % (tight|loose)/,m=>(m[2]?"narrows "+m[2]+"°":"straight")+", "+m[3]],
-["Sheets fall 2 m","fast",/^(a sheet|5 sheets).* falls? 2 m/,m=>m[1]=="a sheet"?"1 sheet":"5 sheets"],
-["Sheet let go in the air","fast",/^a sheet thrown at (\d+)/,m=>m[1]+" cm/s"],
-["Sheet let go on a floor","fast",/^a sheet let go on a floor at (\d+)/,m=>m[1]+" cm/s"],
-["Falls while a seam closes elsewhere","seam",/^a loose sheet/,()=>""],
-["Strip bends over an edge","stiffness",/^(?:a strip of stiffness (\d+), ([\d.]+) cm|(7\.8) cm over an edge, bent far, stiffness (\d+))/,m=>(m[1]??m[4])+", "+(m[2]??m[3])+" cm"],
-["Stiff one way, soft the other","stiffness",/^one cloth cut/,()=>""],
-["Card stands on its edge","stiffness",/^a strip of card ([\d.]+) cm high/,m=>m[1]+" cm high"],
-["Card swings and rests","stiffness",/^a strip of card swings, damping (\d+)/,m=>"damping "+m[1]+" %"],
-["Sewn strip bends as one","joined",/^10\.7/,()=>""],
-["Ring of card is round","joined",/^(a|two) strips? of card sewn into a ring/,m=>m[1]=="a"?"1 seam":"2 seams"],
-["Strip gets longer by its weight","stretch",/^a strip that gives 100 %, hung along its (warp|weft)/,m=>m[1]],
-["Light cloth carries heavy","stretch",/^cloth of 60/,()=>""],
-["Seam folds to its angle","fold",/^(a flap of cotton on )?a seam that folds (\d+) degrees/,m=>(m[1]?"cotton ":"card ")+m[2]+"°"],
-["Crease folds to its angle","fold",/^(a flap of cotton on )?a crease of (\d+) degrees/,m=>(m[1]?"cotton ":"card ")+m[2]+"°"],
-["Knife pleats stay folded","fold",/^two knife pleats with creases of (\d+)/,m=>m[1]+"°"],
-["Flap lies flat when turned over","turned",/^a flap (pressed down by a crease|sewn on from behind|a hand turns)/,m=>({p:"by a crease",s:"sewn on",a:"by a hand"})[m[1][0]]],
-["Edge rolled up twice","turned",/^an edge/,()=>""],
-["Strip pushed together","wrinkles",/^a strip pushed/,()=>""],
-["Folds in a tight sheet","wrinkles",/^folds in a sheet.*stiffness (\d+)/,m=>"stiffness "+m[1]],
-["Ruffle","wrinkles",/^a ruffle (\d) times/,m=>"× "+m[1]],
-["Sleeve pushed up an arm","wrinkles",/^a sleeve pushed/,()=>""],
-["Seam lifts a sheet","seam",/^a seam lifts a sheet of (\d+) g\/m² by 20 cm(, with a fold)?/,m=>m[1]+" g/m²"+(m[2]?", fold 90°":"")],
-["Square held by its seams","several",/^a square (sewn on four|pulled tight)/,m=>m[1][0]=="s"?"4 sides":"pulled tight"],
-["Three pieces hang in a row","several",/^three pieces/,()=>""],
-["Box sewn from flat walls","several",/^a (standing|hanging) box of (card|cotton).*from (flat|half way)/,m=>m[2]+", "+m[3]],
-["Tube sewn to a ring","several",/^a tube sewn/,()=>""],
-["Four corners meet on the floor","meeting",/^four pieces on the floor, all 5.0 cm apart(, particles)?/,m=>m[1]?"2 particle sizes":"alike"],
-["Four corners meet, hung","meeting",/^four pieces sewn round one middle(, particles)?/,m=>m[1]?"2 fabrics":"alike"],
-["Band across a seam","meeting",/^two pieces sewn to a band and to each other(, particles)?(?:, the seam under it folds (\d+))?/,m=>m[2]?"fold "+m[2]+"°":m[1]?"2 fabrics":"alike"],
-["Lies still while others move","rest",/^a sheet at rest on a ball while a (seam|hand)/,m=>m[1]=="seam"?"seam given up":"hand lets go"],
-["Same drape with finer cloth beside","rest",/^a sheet hung by its four/,()=>""],
-["Comes to rest after a pull","rest",/^a (curtain|worn sleeve) pulled/,m=>m[1]],
-["Same start, same drape","rest",/^a (jacket's sleeve|sheet).*done twice/,m=>m[1]=="sheet"?"sheet":"sleeve"]];
-function entryOf(c){for(const [order,[title,test,named,label]] of entries.entries()){const m=test===c.test&&named.exec(c.name);if(m)return{title,label:label(m),order}}
- return{title:c.name[0].toUpperCase()+c.name.slice(1),label:"",order:entries.length}}
 // A drawing for each group: gold and blue cloth, a grey body, pink seams, as in the films.
 const G="#f0b948",B="#66a5ee",P="#c08ae4",Y="#7a8494",W="#fff",R="#ff5a4a",K="#ff78c8",T="#39c5bb";
 const l=(d,c,w=8,x="")=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`,f=(d,c)=>`<path d="${d}" fill="${c}"/>`,arrow=(x,y,X,Y)=>{const t=Math.atan2(Y-y,X-x),e=a=>`M${X} ${Y}L${(X+10*Math.cos(t+a)).toFixed(1)} ${(Y+10*Math.sin(t+a)).toFixed(1)}`;return l(`M${x} ${y}L${X} ${Y}${e(2.5)}${e(-2.5)}`,W,4)};
@@ -325,14 +252,14 @@ const esc = s => String(s).replace(/[&<>"]/g, x => ({"&": "&amp;", "<": "&lt;", 
 const mine = runs.at(-1), was = runs.length > 1 ? runs[0] : null;
 const shortName = run => run.name.replace(/ at [0-9a-f]{7}$/, "").replace(/^pull request /, "PR ").replace(/^main$/, "Main");
 
-// ---- What is shown: the set-ups that ask one question are the kinds of one entry, in the order of `entries`.
+// ---- What is shown: the set-ups that ask one question are the kinds of one entry, in the order the program lists them.
 
 const sizes = [...new Set(mine.cases.map(c => c.particles))].sort((a, b) => b - a);
 const few = sizes.length > 3 ? [sizes[0], sizes[sizes.length >> 1], sizes.at(-1)] : sizes; // the ones a picture has room for
 const nextMilestone = "next";
 const all = new Map();
 for (const same of Map.groupBy(mine.cases, c => c.test + " " + c.name).values()) {
-    const c = same[0], group = later(c) ? nextMilestone : groupOf(c), {title, label, order} = entryOf(c), key = group + " " + title;
+    const c = same[0], group = later(c) ? nextMilestone : groupOf(c), {title, label} = c, order = all.size, key = group + " " + title;
     if (!all.has(key)) all.set(key, {group, title, order, kinds: []});
     const now = new Map(same.map(o => [o.particles, o])), before = new Map(same.map(o => [o.particles, was && twin(was, o)]).filter(([, o]) => o));
     const chanceAlone = byChance(c) && !same.some(o => before.has(o.particles) && lower(was, o));
