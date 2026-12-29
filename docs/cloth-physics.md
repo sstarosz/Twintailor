@@ -144,7 +144,7 @@ It becomes a set-up when its turn comes, and its line then goes.
 ## What it does not say
 
 - It rates and never fails a build. What earns half of the points is a choice, not a measurement.
-- Moving sheets are compared with the solver's own air drag, not with real air. Sheets that fall do so edge on, as real air hardly slows them so.
+- A flat sheet in the air is compared with still air that pushes the same on all of it. Real air also turns and flutters a falling sheet; that is not asked.
 - The time of a step is that of the computer it ran on: compare runs of one computer only.
 - Garments and repeated timings are not in it. On GitHub the time of a step is not rated at all, as its computers differ.
 - The history on GitHub is of answers from there. A run of your own machine is compared with another of your own.

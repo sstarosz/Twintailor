@@ -50,15 +50,15 @@ using namespace twintailor;
 
 namespace {
 
-constexpr double gravity = 981.0;                                  // cm/s²
-constexpr double airDrag = cloth::Environment{}.airDragPerSecond;  // what the solver takes of a speed each second
-constexpr const char* usualSizes = "2,1";                          // cm between particles
-constexpr double seamGathers = 1000.0;                             // cm/s²: how fast a closing seam gathers speed (seamPull in the solver)
-constexpr double drawnIn = 25.0;      // cm/s: how fast a seam closes at least, a rule of ours, to be a setting of the solver
-constexpr int framesShown = 30;       // of cloth that moves slowly; more are kept while it moves fast
-constexpr double movesAFrame = 1.0;   // cm: the way of any particle after which the next frame is kept
-constexpr double hardlyMoves = 0.05;  // cm: cloth that has moved less than this shows nothing new
-constexpr double kept = 100.0;        // places are kept for the page in tenths of a mm: layers lie half a mm apart
+constexpr double gravity = 981.0;          // cm/s²
+constexpr cloth::Air air{};                // the still air cloth moves in
+constexpr const char* usualSizes = "2,1";  // cm between particles
+constexpr double seamGathers = 1000.0;     // cm/s²: how fast a closing seam gathers speed (seamPull in the solver)
+constexpr double drawnIn = 25.0;           // cm/s: how fast a seam closes at least, a rule of ours, to be a setting of the solver
+constexpr int framesShown = 30;            // of cloth that moves slowly; more are kept while it moves fast
+constexpr double movesAFrame = 1.0;        // cm: the way of any particle after which the next frame is kept
+constexpr double hardlyMoves = 0.05;       // cm: cloth that has moved less than this shows nothing new
+constexpr double kept = 100.0;             // places are kept for the page in tenths of a mm: layers lie half a mm apart
 
 // One question: the right answer, what the solver gave, and how far off still earns half of the points.
 // The time of what never came about: it is worth no points, and the page says "never".
@@ -441,10 +441,65 @@ void askCrossings(Case& made,
     made.asked.push_back({"most crossings on the way", 0, static_cast<double>(bench.mostCrossings()), 5, "", false, true});
 }
 
-// How far something goes from rest in `t` seconds with this acceleration, in the solver's air.
+// cm/s² that still air takes from a flat piece of cloth of `weight` g/m² that faces `normal` and moves at `speed`: half
+// the air's density, the drag coefficient, the area and the square of the speed, over its mass. Much through its face,
+// little along it.
+Vec3 airSlows(Vec3 speed,
+              Vec3 normal,
+              double weight = Fabric{}.weight) {
+    const double throughFace = dot(speed, normal);
+    const Vec3 along = speed - normal * throughFace;
+    return (normal * (air.dragOnFace * std::abs(throughFace) * throughFace) + along * (air.dragAlongCloth * length(along))) *
+           (0.5 * air.density / (weight * 1e-4));
+}
+
+// The speed at which the air takes as much as `acceleration` gives.
+double balancedSpeed(double acceleration,
+                     double drag,
+                     double weight) {
+    return std::sqrt(2.0 * weight * 1e-4 * acceleration / (air.density * drag));
+}
+
+// How far cloth goes from rest in `t` seconds with this acceleration, straight, in still air: along itself, or with its
+// face first (`drag` is air.dragOnFace then).
 double wayOf(double acceleration,
-             double t) {
-    return acceleration / airDrag * (t - (1.0 - std::exp(-airDrag * t)) / airDrag);
+             double t,
+             double drag = air.dragAlongCloth,
+             double weight = Fabric{}.weight) {
+    if (acceleration <= 0.0) {
+        return 0.0;
+    }
+    const double most = balancedSpeed(acceleration, drag, weight);
+    return most * most / acceleration * std::log(std::cosh(acceleration * t / most));
+}
+
+// And how fast it is then.
+double speedOf(double acceleration,
+               double t,
+               double drag = air.dragAlongCloth,
+               double weight = Fabric{}.weight) {
+    const double most = balancedSpeed(acceleration, drag, weight);
+    return most * std::tanh(acceleration * t / most);
+}
+
+// A flat sheet that keeps facing `normal`, `seconds` after it had this speed with only its weight and the air on it:
+// how far it went and how fast it is. The equation of its middle, taken in parts of a hundred-thousandth of a second.
+struct Flight {
+    Vec3 gone, speed;
+};
+Flight flightOf(double seconds,
+                Vec3 speed,
+                Vec3 normal,
+                double weight = Fabric{}.weight) {
+    constexpr double part = 1e-5;
+    Flight flight{.gone = {}, .speed = speed};
+    const auto gains = [&](Vec3 at) { return Vec3{0, -gravity, 0} - airSlows(at, normal, weight); };
+    for (int i = 0; i < static_cast<int>(std::lround(seconds / part)); ++i) {
+        const Vec3 half = flight.speed + gains(flight.speed) * (part / 2.0);
+        flight.gone = flight.gone + half * part;
+        flight.speed = flight.speed + gains(half) * part;
+    }
+    return flight;
 }
 
 std::vector<Vec3> outline(const Laid& laid,
@@ -2649,7 +2704,7 @@ Case fallingFar(int sheets,
     const double before = bench.middleOf(inside).y;
     bench.step(6);
     made.asked.push_back({"way fallen in 0.75 s", way, from.y - bench.middleOf(inside).y, way * 0.01, "cm"});
-    const double speed = gravity / airDrag * (1.0 - std::exp(-airDrag * (seconds - 0.05)));
+    const double speed = speedOf(gravity, seconds - 0.05);
     made.asked.push_back({"speed at the end", speed, (before - bench.middleOf(inside).y) * 10.0, speed * 0.01, "cm/s"});
     askCrossings(made, bench);
     made.right.push_back(outline({from - Vec3{0, way, 0}, {1, 0, 0}, {0, 1, 0}}, side, side));
@@ -2860,7 +2915,8 @@ void askSwingOut(Case& made,
     constexpr std::size_t half = 30;  // steps
     const double often = 3.516 * std::sqrt(stiffness * 1e-6 / (Fabric{}.weight * 1e-3)) / (length * length * 1e-4) /
                          (2.0 * pi);  // swings a second, without its weight
-    const double fades = pi * Fabric{}.damping / 100.0 * often * often + airDrag / 2.0;
+    // TODO(refactor/solver): what the air takes of a swing is not in this answer yet. It only makes the swing smaller.
+    const double fades = pi * Fabric{}.damping / 100.0 * often * often;
     const std::size_t then = half * (1 + 2 * static_cast<std::size_t>(later));
     made.asked.push_back({words("how far its end goes to and fro from %.1f", static_cast<double>(then) / 60.0) +
                               words(" to %.1f s, at most", static_cast<double>(then + half) / 60.0),
@@ -3190,9 +3246,9 @@ Case letGo(bool onFloor,
         }
         const double h = 1.0 / (60.0 * parts);
         if (onFloor) {
-            goes = {std::max(0.0, goes.x - (goes.x * airDrag + Fabric{}.friction * gravity) * h), 0, 0};
+            goes = {std::max(0.0, goes.x - (airSlows(goes, {0, 1, 0}).x + Fabric{}.friction * gravity) * h), 0, 0};
         } else {
-            goes = goes - (goes * airDrag + Vec3{0, gravity, 0}) * h;
+            goes = goes - (airSlows(goes, {0, 1, 0}) + Vec3{0, gravity, 0}) * h;
         }
         place = place + goes * h;
     }
@@ -3258,7 +3314,7 @@ Case tangledFall(double particles) {
     const double before = level();
     bench.step(6);
     made.asked.push_back({"way fallen in 0.4 s", way, from - level(), way * 0.01, "cm"});
-    const double speed = gravity / airDrag * (1.0 - std::exp(-airDrag * (seconds - 0.05)));
+    const double speed = speedOf(gravity, seconds - 0.05);
     made.asked.push_back({"speed at the end", speed, (before - level()) * 10.0, speed * 0.01, "cm/s"});
     for (const Laid& each : starts) {
         made.right.push_back(outline({each.middle - Vec3{0, way, 0}, each.across, each.up}, side, side));
@@ -3312,7 +3368,7 @@ Case carriedAlong(bool gently,
         for (int k = 0; k < parts; ++k) {
             const double hand = speed * std::min(1.0, (i - 1 + (k + 0.5) / parts) / faster);
             const double h = 1.0 / (60.0 * parts);
-            goes = std::min(hand, goes + (Fabric{}.friction * gravity - goes * airDrag) * h);
+            goes = std::min(hand, goes + (Fabric{}.friction * gravity - airSlows({goes, 0, 0}, {0, 1, 0}).x) * h);
             led += hand * h, right += goes * h;
         }
         bench.lead(0, point, from + Vec3{led, 0, 0});
@@ -3457,8 +3513,8 @@ Case swinging(double damping,
     if (damping > 0.0) {
         made.asked.push_back({"how far it still swings after 1 s, at most", 0.1 * aside, left, 0.1 * aside, "cm", true});
     } else {
-        made.asked.push_back({"how far it still swings after 1 s", aside * std::exp(-airDrag / 2.0 * static_cast<double>(widest) / 60.0),
-                              left, 0.2 * aside, "cm"});
+        // TODO(refactor/solver): what the air takes of a swing in a second is not worked out yet: it may not grow.
+        made.asked.push_back({"how far it still swings after 1 s, at most", aside, left, 0.2 * aside, "cm", true});
     }
     made.right.push_back({{0, 100, wide / 2.0}, {0, 100.0 - tall, wide / 2.0}});
     return made;
@@ -4410,8 +4466,8 @@ Case onTheFloor(bool dropped,
 // How a falling sheet lies in the air.
 enum class Lies : uint8_t { EdgeFirst, Flat, Tilted };
 
-// A sheet that falls is still that sheet: no side of it gets longer, it does not turn and it goes nowhere but down,
-// whichever way it lies in the air.
+// A sheet that falls is still that sheet: no side of it gets longer and it does not turn. The air slows it by the way
+// it lies: hardly edge first, much when flat, and tilted it glides to the side its lower edge points to.
 Case fallingWhole(Lies how,
                   double particles) {
     Case made{
@@ -4429,16 +4485,16 @@ Case fallingWhole(Lies how,
         .added = fundamentalsAdded,
         .says =
             std::string("A sheet is let go in the air, ") +
-            (how == Lies::EdgeFirst ? "upright"
-             : how == Lies::Flat    ? "lying flat"
-                                    : "tilted by 30 degrees, so that one edge is 8 cm lower") +
-            ", and falls for 0.75 s with nothing in the way. It should be in the dashed square then: fallen as far as its weight and the air say, with no side longer or shorter, not turned and not gone to a side. The air of the solver slows every part of cloth alike, whichever way it faces."};
+            (how == Lies::EdgeFirst ? "upright, so that the air hardly slows it"
+             : how == Lies::Flat    ? "lying flat, so that the air slows it most"
+                                    : "tilted by 30 degrees, so that one edge is 8 cm lower and the air pushes it to that side") +
+            ", and falls for 0.75 s with nothing in the way. It should be in the dashed square then, with no side longer or shorter and not turned. The air pushes the same on all of a flat sheet, so it does not turn it."};
     constexpr double seconds = 0.75;
     constexpr double side = 16.0;
     constexpr int steps = 45;
     const double tilt = how == Lies::EdgeFirst ? pi / 2.0 : how == Lies::Flat ? 0.0 : pi / 6.0;
     const Laid laid{{0, 300, 0}, {1, 0, 0}, {0, std::sin(tilt), -std::cos(tilt)}};
-    const double way = wayOf(gravity, seconds);
+    const Flight flight = flightOf(seconds, {}, {0, std::cos(tilt), std::sin(tilt)});
     Setup setup;
     setup.sheet(side, side, setup.document.add(Fabric{}), particles, laid);
     Bench bench(setup, made, steps);
@@ -4455,43 +4511,50 @@ Case fallingWhole(Lies how,
         const double alike = dot(normalized(began[other] - began[one]), normalized(bench.at(0)[other] - bench.at(0)[one]));
         turned = std::max(turned, std::acos(std::clamp(alike, -1.0, 1.0)) * 180.0 / pi);
     }
-    made.asked.push_back({"way fallen in 0.75 s", way, from.y - now.y, way * 0.01, "cm"});
-    made.asked.push_back({"way it went to a side", 0, length(Vec3{now.x - from.x, 0, now.z - from.z}) * 10.0, 1, "mm"});
+    const double fallen = -flight.gone.y;
+    made.asked.push_back({"way fallen in 0.75 s", fallen, from.y - now.y, fallen * 0.01, "cm"});
+    if (how == Lies::Tilted) {
+        made.asked.push_back(
+            {"way it glided to the side of its lower edge", flight.gone.z, now.z - from.z, std::abs(flight.gone.z) * 0.01, "cm"});
+        made.asked.push_back({"way it went to the other side", 0, std::abs(now.x - from.x) * 10.0, 1, "mm"});
+    } else {
+        made.asked.push_back({"way it went to a side", 0, length(Vec3{now.x - from.x, 0, now.z - from.z}) * 10.0, 1, "mm"});
+    }
     made.asked.push_back({"angle it turned", 0, turned, 1, "degrees"});
     made.asked.push_back({"most a triangle's side is longer than it was cut", 0, longestSide(bench, 0), 1, "%"});
     askCrossings(made, bench);
-    made.right.push_back(outline({from - Vec3{0, way, 0}, laid.across, laid.up}, side, side));
+    made.right.push_back(outline({from + flight.gone, laid.across, laid.up}, side, side));
     return made;
 }
 
-// In the solver's air a heavy sheet and a light one fall alike: it takes of every speed the same part each second.
+// A heavy sheet falls faster than a light one: the air pushes on both alike, and the heavy one has more weight against it.
 Case fallingWeights(double particles) {
     Case made{
         .test = "fast",
         .group = "falls",
-        .title = "Light and heavy fall alike",
-        .name = "a light sheet and a heavy one fall side by side",
+        .title = "Heavy cloth falls faster than light",
+        .name = "a light sheet and a heavy one fall flat side by side",
         .particles = particles,
         .properties = {Property::Weight},
         .added = fundamentalsAdded,
         .says =
-            "A sheet of 60 g/m² (gold) and one of 600 g/m² (blue) are let go side by side, edge first, and fall for 0.75 s. Both should be in the dashed squares then, at the same height: the air of the solver slows every cloth alike, whatever it weighs."};
+            "A sheet of 60 g/m² (gold) and one of 600 g/m² (blue) are let go side by side, lying flat, and fall for 0.75 s. The air pushes on both alike, so the heavy one should fall much further. Each should be in its dashed square."};
     constexpr double seconds = 0.75;
     constexpr double side = 16.0;
     constexpr int steps = 45;
-    const double way = wayOf(gravity, seconds);
-    const std::array starts{Laid{{-12, 300, 0}, {1, 0, 0}, {0, 1, 0}}, Laid{{12, 300, 0}, {1, 0, 0}, {0, 1, 0}}};
+    constexpr std::array weights{60.0, 600.0};
+    const std::array starts{Laid{{-12, 300, 0}, {1, 0, 0}, {0, 0, -1}}, Laid{{12, 300, 0}, {1, 0, 0}, {0, 0, -1}}};
     Setup setup;
-    setup.sheet(side, side, setup.document.add(Fabric{.name = "light", .weight = 60.0}), particles, starts[0]);
-    setup.sheet(side, side, setup.document.add(Fabric{.name = "heavy", .weight = 600.0}), particles, starts[1]);
+    setup.sheet(side, side, setup.document.add(Fabric{.name = "light", .weight = weights[0]}), particles, starts[0]);
+    setup.sheet(side, side, setup.document.add(Fabric{.name = "heavy", .weight = weights[1]}), particles, starts[1]);
     Bench bench(setup, made, steps);
     const std::array from{bench.middleOf(0).y, bench.middleOf(1).y};
     bench.step(steps);
-    made.asked.push_back({"way the light one fell in 0.75 s", way, from[0] - bench.middleOf(0).y, way * 0.01, "cm"});
-    made.asked.push_back({"way the heavy one fell in 0.75 s", way, from[1] - bench.middleOf(1).y, way * 0.01, "cm"});
-    made.asked.push_back({"height between the two at the end", 0, std::abs(bench.middleOf(0).y - bench.middleOf(1).y) * 10.0, 1, "mm"});
-    for (const Laid& each : starts) {
-        made.right.push_back(outline({each.middle - Vec3{0, way, 0}, each.across, each.up}, side, side));
+    const std::array way{wayOf(gravity, seconds, air.dragOnFace, weights[0]), wayOf(gravity, seconds, air.dragOnFace, weights[1])};
+    made.asked.push_back({"way the light one fell in 0.75 s", way[0], from[0] - bench.middleOf(0).y, way[0] * 0.01, "cm"});
+    made.asked.push_back({"way the heavy one fell in 0.75 s", way[1], from[1] - bench.middleOf(1).y, way[1] * 0.01, "cm"});
+    for (std::size_t i = 0; i < starts.size(); ++i) {
+        made.right.push_back(outline({starts[i].middle - Vec3{0, way[i], 0}, starts[i].across, starts[i].up}, side, side));
     }
     return made;
 }
@@ -4502,33 +4565,34 @@ Case fallingLong(double particles) {
         .test = "fast",
         .group = "falls",
         .title = "Falling sheet reaches its highest speed",
-        .name = "a sheet falls for 4 s",
+        .name = "a sheet falls flat for 2 s",
         .particles = particles,
         .properties = {Property::Weight},
         .added = fundamentalsAdded,
         .says =
-            "A sheet is let go edge first and falls for 4 s with nothing in the way. It gets faster until the air takes as much speed as its weight gives, and falls at that speed from then on, no faster."};
-    constexpr double seconds = 4.0;
+            "A sheet is let go lying flat and falls for 2 s with nothing in the way. It gets faster until the air takes as much speed as its weight gives, about 1.6 m/s for this cotton, and falls at that speed from then on, no faster."};
+    constexpr double seconds = 2.0;
     constexpr double side = 16.0;
-    constexpr int steps = 240;
+    constexpr int steps = 120;
     Setup setup;
-    setup.sheet(side, side, setup.document.add(Fabric{}), particles, {{0, 300, 0}, {1, 0, 0}, {0, 1, 0}});
+    setup.sheet(side, side, setup.document.add(Fabric{}), particles, {{0, 300, 0}, {1, 0, 0}, {0, 0, -1}});
     Bench bench(setup, made, steps);
     const double from = bench.middleOf(0).y;
-    bench.step(steps - 66);
+    bench.step(steps - 36);
     const double early = bench.middleOf(0).y;
     bench.step(6);
     const double earlySpeed = (early - bench.middleOf(0).y) * 10.0;
-    bench.step(54);
+    bench.step(24);
     const double before = bench.middleOf(0).y;
     bench.step(6);
-    const auto speedAt = [](double t) { return gravity / airDrag * (1.0 - std::exp(-airDrag * t)); };
-    const double way = wayOf(gravity, seconds);
-    const double speed = speedAt(seconds - 0.05);
-    made.asked.push_back({"way fallen in 4 s", way, from - bench.middleOf(0).y, way * 0.01, "cm"});
+    const double way = wayOf(gravity, seconds, air.dragOnFace);
+    const double speed = speedOf(gravity, seconds - 0.05, air.dragOnFace);
+    made.asked.push_back({"way fallen in 2 s", way, from - bench.middleOf(0).y, way * 0.01, "cm"});
     made.asked.push_back({"speed at the end", speed, (before - bench.middleOf(0).y) * 10.0, speed * 0.01, "cm/s"});
-    made.asked.push_back({"speed it gained in the last second", speed - speedAt(seconds - 1.05),
+    made.asked.push_back({"speed it gained in the last half second", speed - speedOf(gravity, seconds - 0.55, air.dragOnFace),
                           (before - bench.middleOf(0).y) * 10.0 - earlySpeed, speed * 0.01, "cm/s"});
+    made.asked.push_back({"most a triangle's side is longer than it was cut", 0, longestSide(bench, 0), 1, "%"});
+    made.right.push_back(outline({Vec3{0, from - way, 0}, {1, 0, 0}, {0, 0, -1}}, side, side));
     return made;
 }
 
@@ -4556,7 +4620,7 @@ Case landing(double particles) {
     double high = 2.0;
     for (int i = 0; i < 60; ++i) {
         const double half = (low + high) / 2.0;
-        (wayOf(gravity, half) < above - lies ? low : high) = half;
+        (wayOf(gravity, half, air.dragOnFace) < above - lies ? low : high) = half;
     }
     double landed = never;
     double bounced = 0.0;

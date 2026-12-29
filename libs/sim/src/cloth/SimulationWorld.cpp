@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -16,80 +17,131 @@ namespace twintailor::cloth {
 
 namespace {
 
-bool isFinite(const ClothMotion& state) {
-    const auto finite = [](Vec3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); };
-    return std::ranges::all_of(state.panels, [&](const PanelMotion& panel) { return std::ranges::all_of(panel.positions, finite); });
-}
-
 bool sameParticles(const PanelMesh& a,
                    const PanelMesh& b) {
     return &a == &b || (a.triangles == b.triangles && a.points == b.points);
 }
 
-// Weight and air together, as only together they are exact for a particle with nothing else on it, whatever deltaTime is.
-// Weight alone would give it gravity * deltaTime more speed. The air alone would leave it `kept` of its speed. Together its
-// speed goes to the terminal velocity, where the two balance, and what it has above that fades by `kept`.
-void fallThroughAir(PanelMotion& panel,
-                    const Environment& environment,
-                    double deltaTime) {
-    const double drag = environment.airDragPerSecond;
-    if (drag <= 0.0) {
-        for (std::size_t k = 0; k < panel.positions.size(); ++k) {
-            panel.positions[k] = panel.positions[k] + panel.velocities[k] * deltaTime + environment.gravity * (deltaTime * deltaTime / 2.0);
-            panel.velocities[k] = panel.velocities[k] + environment.gravity * deltaTime;
-        }
-        return;
+// The push of still air on one triangle, in g cm/s²: by its area and the square of the speed it meets the air with. Much
+// where it meets the air with its face, little where the air runs along it.
+Vec3 airPushOn(Vec3 a,
+               Vec3 b,
+               Vec3 c,
+               Vec3 velocity,
+               const Air& air) {
+    const Vec3 twiceArea = cross(b - a, c - a);
+    const double twice = length(twiceArea);
+    if (twice <= 0.0) {
+        return {};
     }
-    const Vec3 terminalVelocity = environment.gravity * (1.0 / drag);  // weight against air
-    const double kept = std::exp(-drag * deltaTime);                   // air
-    for (std::size_t k = 0; k < panel.positions.size(); ++k) {
-        const Vec3 aboveTerminal = panel.velocities[k] - terminalVelocity;
-        panel.positions[k] = panel.positions[k] + terminalVelocity * deltaTime + aboveTerminal * ((1.0 - kept) / drag);
-        panel.velocities[k] = terminalVelocity + aboveTerminal * kept;
+    const Vec3 normal = twiceArea * (1.0 / twice);
+    const double throughFace = dot(velocity, normal);
+    const Vec3 alongCloth = velocity - normal * throughFace;
+    return (normal * (air.dragOnFace * std::abs(throughFace) * throughFace) + alongCloth * (air.dragAlongCloth * length(alongCloth))) *
+           (-0.25 * air.density * twice);
+}
+
+// O(particles + triangles), one pass over each: every particle gets a third of the air's push on each triangle it is a
+// corner of. The particles are gone over first only to start their sums at nothing.
+void gatherAirPushes(std::vector<Vec3>& pushes,
+                     std::span<const Vec3> positions,
+                     std::span<const Vec3> velocities,
+                     std::span<const std::array<uint32_t, 3>> triangles,
+                     const Air& air) {
+    std::ranges::fill(pushes, Vec3{});
+    for (const auto& [a, b, c] : triangles) {
+        const Vec3 third =
+            airPushOn(positions[a], positions[b], positions[c], (velocities[a] + velocities[b] + velocities[c]) * (1.0 / 3.0), air) *
+            (1.0 / 3.0);
+        pushes[a] = pushes[a] + third;
+        pushes[b] = pushes[b] + third;
+        pushes[c] = pushes[c] + third;
     }
+}
+
+// What a particle gains of speed each second: its weight gives every particle the same, the air by what it weighs.
+// A pinned particle (inverse mass 0) gains none.
+Vec3 accelerationOf(Vec3 gravity,
+                    Vec3 airPush,
+                    double inverseMass) {
+    return inverseMass > 0.0 ? gravity + airPush * inverseMass : Vec3{};
 }
 
 // TODO(refactor/solver): cloth that reaches the ground stops dead. Sliding comes with friction.
-void stayAboveGround(PanelMotion& panel,
-                     std::span<const Vec3> before,
-                     const Ground& ground) {
-    const double lowest = ground.height + ground.clearance;
-    for (std::size_t k = 0; k < panel.positions.size(); ++k) {
-        if (panel.positions[k].y < lowest) {
-            panel.positions[k].y = std::min(before[k].y, lowest);
-            panel.velocities[k] = {};
+void keepAboveGround(Vec3& position,
+                     Vec3& velocity,
+                     Vec3 before,
+                     double lowest) {
+    if (position.y < lowest) {
+        position.y = std::min(before.y, lowest);
+        velocity = {};
+    }
+}
+
+// In how many parts a step is taken, so that the air, which pushes harder the faster cloth is, takes of no speed more
+// than a part in one of them. O(1).
+int partsOfAStep(double fastestSpeed,
+                 double weight,
+                 const Environment& environment,
+                 double deltaTime) {
+    constexpr double gPerCm2 = 1e-4;  // of a g/m²
+    constexpr double mostTakenInAPart = 0.25;
+    constexpr int mostParts = 32;
+    const double fastest = fastestSpeed + length(environment.gravity) * deltaTime;
+    const double takenEachSecond = environment.air.density * environment.air.dragOnFace * fastest / (weight * gPerCm2);
+    return std::clamp(static_cast<int>(std::ceil(takenEachSecond * deltaTime / mostTakenInAPart)), 1, mostParts);
+}
+
+struct Moved {
+    double largestMove = 0.0_cm;
+    bool finite = true;
+};
+
+// Moves the particles of a panel as their speed, their weight and the air take them in deltaTime, and keeps them above
+// the ground. It reads where they were (`work.positionsBefore`) and writes where they are: nothing is copied.
+// By the midpoint rule: what works on them is looked at where they are half a part on, which is exact to a thousandth of
+// a fall. In each part of the step (one, unless cloth is very fast) it goes
+//   over the triangles twice: the air where the particles are, and where they are half a part on,
+//   over the particles twice: to half a part on, and to the end.
+Moved moveParticles(PanelMotion& motion,
+                    PanelWork& work,
+                    const PanelMesh& mesh,
+                    const Environment& environment,
+                    double deltaTime) {
+    const std::size_t count = motion.positions.size();
+    const int parts = partsOfAStep(work.fastestSpeed, mesh.weight, environment, deltaTime);
+    const double part = deltaTime / parts;
+    const double lowest =
+        environment.ground.enabled ? environment.ground.height + environment.ground.clearance : -std::numeric_limits<double>::infinity();
+    const Vec3 gravity = environment.gravity;
+    double fastestSquared = 0.0;
+    double largestSquared = 0.0;
+    double sum = 0.0;  // not finite if a position is not
+    for (int p = 0; p < parts; ++p) {
+        const std::span<const Vec3> from = p == 0 ? std::span<const Vec3>(work.positionsBefore) : std::span<const Vec3>(motion.positions);
+        gatherAirPushes(work.airPushes, from, motion.velocities, mesh.triangles, environment.air);
+        for (std::size_t k = 0; k < count; ++k) {
+            work.midVelocities[k] = motion.velocities[k] + accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k]) * (part / 2.0);
+            work.midPositions[k] = from[k] + motion.velocities[k] * (part / 2.0);
+        }
+        gatherAirPushes(work.airPushes, work.midPositions, work.midVelocities, mesh.triangles, environment.air);
+        const bool last = p + 1 == parts;
+        for (std::size_t k = 0; k < count; ++k) {
+            Vec3 position = from[k] + work.midVelocities[k] * part;
+            Vec3 velocity = motion.velocities[k] + accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k]) * part;
+            keepAboveGround(position, velocity, from[k], lowest);
+            motion.positions[k] = position;
+            motion.velocities[k] = velocity;
+            if (last) {
+                fastestSquared = std::max(fastestSquared, dot(velocity, velocity));
+                const Vec3 moved = position - work.positionsBefore[k];
+                largestSquared = std::max(largestSquared, dot(moved, moved));
+                sum += position.x + position.y + position.z;
+            }
         }
     }
-}
-
-void holdPins(PanelMotion& panel,
-              std::span<const Vec3> before,
-              std::span<const Pin> pins) {
-    for (const Pin& pin : pins) {
-        if (pin.panel == panel.id) {
-            panel.positions[pin.particle] = before[pin.particle];
-            panel.velocities[pin.particle] = {};
-        }
-    }
-}
-
-// The particle nearest to where the cloth was taken goes with the hand.
-void followGrab(PanelMotion& panel,
-                const PanelMesh& mesh,
-                const Grab& grab) {
-    const auto nearest = std::ranges::min_element(mesh.points, {}, [&](Vec2 point) { return length(point - grab.materialPoint); });
-    const auto particle = static_cast<std::size_t>(nearest - mesh.points.begin());
-    panel.positions[particle] = grab.target;
-    panel.velocities[particle] = {};
-}
-
-double largestMoveOf(const PanelMotion& panel,
-                     std::span<const Vec3> before) {
-    double largest = 0.0_cm;
-    for (std::size_t k = 0; k < before.size(); ++k) {
-        largest = std::max(largest, length(panel.positions[k] - before[k]));
-    }
-    return largest;
+    work.fastestSpeed = std::sqrt(fastestSquared);
+    return {.largestMove = std::sqrt(largestSquared), .finite = std::isfinite(sum)};
 }
 
 }  // namespace
@@ -275,8 +327,11 @@ void SimulationWorld::apply(Scene next) {
     if (next.restShape != m_scene.restShape) {
         m_motion = transferMotion(*m_scene.restShape, m_motion, *next.restShape);
         m_pins.clear();
+        m_scene = std::move(next);
+        prepare();
+    } else {
+        m_scene = std::move(next);
     }
-    m_scene = std::move(next);
     if (m_grab && !m_scene.restShape->find(m_grab->panel)) {
         m_grab.reset();
     }
@@ -292,12 +347,14 @@ void SimulationWorld::restore(Scene next,
         m_motion = source ? transferMotion(*source->restShape, source->motion, *next.restShape) : arranged(*next.restShape);
     }
     m_scene = std::move(next);
+    prepare();
 }
 
 void SimulationWorld::resetAll() {
     m_grab.reset();
     m_pins.clear();
     m_motion = arranged(*m_scene.restShape);
+    prepare();
 }
 
 void SimulationWorld::resetPanels(std::span<const PanelId> panels) {
@@ -310,8 +367,12 @@ void SimulationWorld::resetPanels(std::span<const PanelId> panels) {
 }
 
 void SimulationWorld::beginGrab(const Grab& grab) {
-    if (m_scene.restShape->find(grab.panel)) {
+    // The particle nearest to where the cloth was taken goes with the hand. Found once, here, not in every step.
+    if (const PanelRestShape* const panel = m_scene.restShape->find(grab.panel)) {
+        const auto nearest =
+            std::ranges::min_element(panel->mesh->points, {}, [&](Vec2 point) { return length(point - grab.materialPoint); });
         m_grab = grab;
+        m_grabbedParticle = static_cast<uint32_t>(nearest - panel->mesh->points.begin());
     }
 }
 
@@ -327,41 +388,79 @@ void SimulationWorld::pin(const Pin& pin) {
     const PanelRestShape* const panel = m_scene.restShape->find(pin.panel);
     if (panel && pin.particle < panel->mesh->points.size() && !std::ranges::contains(m_pins, pin)) {
         m_pins.push_back(pin);
+        // Nothing moves it from now on. O(1).
+        const auto index = static_cast<std::size_t>(panel - m_scene.restShape->panels.data());
+        m_work[index].inverseMasses[pin.particle] = 0.0;
+        m_motion.panels[index].velocities[pin.particle] = {};
     }
 }
 
-// TODO(refactor/solver): the parts of the solver come into step(), one function each, each with its physics rating. Until
-// then cloth only falls through the air to the ground: no stretch, no bend, no avatar, no seam.
+// What a step needs and does not make itself: the memory it works in, what each particle weighs, and which are pinned.
+// O(particles + triangles), when the cloth is another or is put back (apply, restore, resetAll), never in a step.
+void SimulationWorld::prepare() {
+    constexpr double gPerCm2 = 1e-4;  // of a g/m²
+    m_work.resize(m_motion.panels.size());
+    for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
+        const PanelMesh& mesh = *m_scene.restShape->panels[i].mesh;
+        PanelMotion& motion = m_motion.panels[i];
+        PanelWork& work = m_work[i];
+        const std::size_t count = motion.positions.size();
+        work.positionsBefore.resize(count);
+        work.midPositions.resize(count);
+        work.midVelocities.resize(count);
+        work.airPushes.resize(count);
+        // g of cloth at each particle: a third of every triangle it is a corner of.
+        work.inverseMasses.assign(count, 0.0);
+        for (const auto& [a, b, c] : mesh.triangles) {
+            const double third =
+                std::abs(cross(mesh.points[b] - mesh.points[a], mesh.points[c] - mesh.points[a])) / 6.0 * mesh.weight * gPerCm2;
+            work.inverseMasses[a] += third, work.inverseMasses[b] += third, work.inverseMasses[c] += third;
+        }
+        double fastestSquared = 0.0;
+        for (std::size_t k = 0; k < count; ++k) {
+            work.inverseMasses[k] = work.inverseMasses[k] > 0.0 ? 1.0 / work.inverseMasses[k] : 0.0;
+            fastestSquared = std::max(fastestSquared, dot(motion.velocities[k], motion.velocities[k]));
+        }
+        work.fastestSpeed = std::sqrt(fastestSquared);
+        for (const Pin& pin : m_pins) {
+            if (pin.panel == motion.id) {
+                work.inverseMasses[pin.particle] = 0.0;
+                motion.velocities[pin.particle] = {};
+            }
+        }
+    }
+}
+
+// TODO(refactor/solver): the parts of the solver come into step(), each with its physics rating. Until then cloth only
+// falls through the air to the ground: no stretch, no bend, no avatar, no seam.
+// O(particles + triangles) of the panels that move. It asks for no memory and copies no particle data.
 Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (empty()) {
         return {};
     }
     const auto began = std::chrono::steady_clock::now();
-    const Environment& environment = m_scene.environment;
-    double largestMove = 0.0_cm;
+    Diagnostics diagnostics;
     for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
         const PanelRestShape& restShape = m_scene.restShape->panels[i];
         if (restShape.mobility != Mobility::Dynamic) {
             continue;
         }
         PanelMotion& motion = m_motion.panels[i];
-        // Copied into memory that is kept from step to step.
-        m_positionsBefore = motion.positions;
-        const std::span<const Vec3> before = m_positionsBefore;
-        fallThroughAir(motion, environment, settings.deltaTime);
-        if (environment.ground.enabled) {
-            stayAboveGround(motion, before, environment.ground);
-        }
-        holdPins(motion, before, m_pins);
+        PanelWork& work = m_work[i];
+        std::swap(motion.positions, work.positionsBefore);  // no copy: where the particles are becomes where they were
+        const Moved moved = moveParticles(motion, work, *restShape.mesh, m_scene.environment, settings.deltaTime);
+        diagnostics.largestMove = std::max(diagnostics.largestMove, moved.largestMove);
+        diagnostics.finite = diagnostics.finite && moved.finite;
+        // The hand: the particle it took is where the hand is. O(1).
         if (m_grab && m_grab->panel == motion.id) {
-            followGrab(motion, *restShape.mesh, *m_grab);
+            diagnostics.largestMove = std::max(diagnostics.largestMove, length(m_grab->target - work.positionsBefore[*m_grabbedParticle]));
+            motion.positions[*m_grabbedParticle] = m_grab->target;
+            motion.velocities[*m_grabbedParticle] = {};
         }
-        largestMove = std::max(largestMove, largestMoveOf(motion, before));
     }
     m_motion.seconds += settings.deltaTime;
-    return {.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(),
-            .largestMove = largestMove,
-            .finite = isFinite(m_motion)};
+    diagnostics.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+    return diagnostics;
 }
 
 Shared<ClothSnapshot> SimulationWorld::snapshot() const {

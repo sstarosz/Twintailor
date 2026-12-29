@@ -57,10 +57,17 @@ struct Collider {
     double clearance = 0.3_cm;
 };
 
+// Still air. It pushes back on cloth by the square of the speed the cloth meets it with.
+struct Air {
+    double density = 0.001225_g_per_cm3;
+    double dragOnFace = 1.28;      // the drag coefficient of a flat plate that meets the air with its face
+    double dragAlongCloth = 0.02;  // and of air that runs along the cloth, over both its sides
+};
+
 struct Environment {
     Ground ground;
     Vec3 gravity{0.0, -981.0_cm_per_s2, 0.0};
-    double airDragPerSecond = 1.5;
+    Air air;
     std::vector<Collider> colliders;
 };
 

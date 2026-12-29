@@ -70,6 +70,15 @@ struct Diagnostics {
     bool finite = true;
 };
 
+// What a step works in for one panel. Made before the step (SimulationWorld::prepare), never inside it.
+struct PanelWork {
+    std::vector<Vec3> positionsBefore;  // swapped with the panel's positions as a step begins
+    std::vector<double> inverseMasses;  // 1/g; 0 for a pinned particle: nothing moves it
+    std::vector<Vec3> midPositions, midVelocities;
+    std::vector<Vec3> airPushes;         // g cm/s², on each particle
+    double fastestSpeed = 0.0_cm_per_s;  // of any particle, after the last step
+};
+
 class SimulationWorld {
 public:
     const Scene& scene() const { return m_scene; }
@@ -97,7 +106,10 @@ private:
     ClothMotion m_motion;
     std::optional<Grab> m_grab;
     std::vector<Pin> m_pins;
-    std::vector<Vec3> m_positionsBefore;  // of the panel in work, when the step began
+    std::optional<uint32_t> m_grabbedParticle;
+    std::vector<PanelWork> m_work;  // of each panel
+
+    void prepare();
 };
 
 }  // namespace twintailor::cloth

@@ -22,6 +22,7 @@ constexpr double operator""_s(long double v) { return static_cast<double>(v); }
 constexpr double operator""_cm_per_s(long double v) { return static_cast<double>(v); }
 constexpr double operator""_cm_per_s2(long double v) { return static_cast<double>(v); }
 constexpr double operator""_rad_per_s(long double v) { return static_cast<double>(v); }
+constexpr double operator""_g_per_cm3(long double v) { return static_cast<double>(v); }
 
 }  // namespace literals
 }  // namespace twintailor

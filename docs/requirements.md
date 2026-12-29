@@ -61,6 +61,9 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 - At rest no cloth goes through cloth, and no skin shows through. Crossings on the way there are not a fault.
 - A piece laid further out stays outside.
 - It is judged by physics with a known answer. Samples show faults, but do not decide what is better.
+- A step asks for no memory and copies no particle data. What it needs is made before, kept, and swapped.
+- A step goes over the same data once where once is enough. Each pass of it says in the code what it goes over and what it costs
+  (as O(particles), O(triangles)), and why a second one is needed where there is one.
 - A solver has its own place and knows of no other.
 
 ## Files and export
