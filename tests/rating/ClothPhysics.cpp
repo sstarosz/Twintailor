@@ -25,6 +25,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -342,6 +343,8 @@ public:
     bool sound() const { return m_last.finite; }
     // TODO(refactor/solver): the world does not say yet whether its seams are still closing.
     void hold(int point) { m_held = point; }  // of all points: a hand holds it; -1: none
+    // The drape as a file keeps it, given to the world anew.
+    void saveAndLoad() { place(m_now->state, {}); }
     double raised() const { return m_raised; }
     void raise(double by) { m_raised = by; }
 
@@ -4294,32 +4297,317 @@ Case sleeveLetGo(double particles) {
     return made;
 }
 
-// A set-up once more, and how much of its film is another one than the first time: to the last digit, at any moment.
-void askAgain(Case& made,
-              const std::function<Case()>& setup) {
-    const Case again = setup();
-    double farthest = made.lost || again.lost ? std::numeric_limits<double>::quiet_NaN() : 0.0;  // lost cloth is not the same cloth
-    const auto compare = [&](const Moment& one, const Moment& other) {
-        for (std::size_t i = 0; i < one.points.size(); ++i) {
-            farthest = std::max(farthest, length(one.points[i] - other.points[i]));
+constexpr const char* fundamentalsAdded = "2026-12-29 17:10";
+
+// How much of a set-up's film is another one when it is made again: to the last digit, at any moment.
+void askSameAs(Case& made,
+               const std::vector<Case>& others) {
+    double farthest = 0.0;
+    for (const Case& again : others) {
+        if (made.lost || again.lost) {
+            farthest = std::numeric_limits<double>::quiet_NaN();  // lost cloth is not the same cloth
+            break;
         }
-    };
-    for (std::size_t f = 0; f < std::min(made.film.size(), again.film.size()); ++f) {
-        compare(made.film[f], again.film[f]);
+        const auto compare = [&](const Moment& one, const Moment& other) {
+            for (std::size_t i = 0; i < one.points.size(); ++i) {
+                farthest = std::max(farthest, length(one.points[i] - other.points[i]));
+            }
+        };
+        for (std::size_t f = 0; f < std::min(made.film.size(), again.film.size()); ++f) {
+            compare(made.film[f], again.film[f]);
+        }
+        compare(made.film.back(), again.film.back());  // a film has more pictures where the cloth moves more
     }
-    compare(made.film.back(), again.film.back());  // a film has more pictures where the cloth moves more
     made.asked.push_back({"furthest a place is from where it was the first time, at any moment", 0, farthest * 10.0, 0.001, "mm"});
 }
 
-// The solver has no chance in it: a drape that is made again is the same drape.
-Case twice(const std::function<Case()>& setup) {
+// The solver has no chance in it: a drape that is made again is the same drape, one after the other or four at once on
+// four threads. It counts only for a drape that is right, so what the set-up asks itself is asked too.
+Case madeAgain(const std::function<Case()>& setup,
+               bool atOnce) {
+    std::vector<std::future<Case>> running;
+    for (int i = 0; atOnce && i < 3; ++i) {
+        running.push_back(std::async(std::launch::async, setup));
+    }
     Case made = setup();
-    made.test = "rest", made.group = "same", made.label = made.title, made.title = "Same start, same drape", made.name += ", done twice",
-    made.properties = {Property::Rest}, made.added = squeezeAdded;
+    std::vector<Case> others;
+    for (std::future<Case>& each : running) {
+        others.push_back(each.get());
+    }
+    if (!atOnce) {
+        others.push_back(setup());
+    }
+    made.test = "rest", made.group = "same", made.label = made.title,
+    made.title = atOnce ? "Same drape with four at once" : "Same start, same drape",
+    made.name += atOnce ? ", four at once" : ", done twice", made.properties = {Property::Rest},
+    made.added = atOnce ? fundamentalsAdded : squeezeAdded;
     made.says =
-        "The same thing is done two times from the same start, and only the first is shown. Every place of the cloth should be the same both times at every moment, to the last digit. It counts only for a drape that is right, so what the set-up asks itself is asked too.";
+        std::string(atOnce ? "The same thing is done four times at once, on four threads, and only the first is shown."
+                           : "The same thing is done two times from the same start, and only the first is shown.") +
+        " Every place of the cloth should be the same each time at every moment, to the last digit. It counts only for a drape that is right, so what the set-up asks itself is asked too.";
     std::erase_if(made.asked, [](const Asked& each) { return each.onTheWay; });
-    askAgain(made, setup);
+    askSameAs(made, others);
+    return made;
+}
+
+// What is done to a sheet on the floor before it is to lie still.
+enum class OnFloor : uint8_t { Laid, Dropped, Dragged };
+
+// A sheet on the floor has nothing that moves it: laid there it stays, dropped it lands and lies, and dragged by a hand
+// it stops by its friction when the hand lets go.
+Case onTheFloor(OnFloor what,
+                double particles) {
+    Case made{
+        .test = "rest",
+        .group = "rest",
+        .title = what == OnFloor::Laid      ? "Sheet laid on the floor stays"
+                 : what == OnFloor::Dropped ? "Sheet dropped on the floor lies still"
+                                            : "Sheet dragged on the floor stops",
+        .name = what == OnFloor::Laid      ? "a sheet laid on the floor"
+                : what == OnFloor::Dropped ? "a sheet dropped flat from 20 cm"
+                                           : "a sheet dragged 20 cm over the floor by a hand and let go",
+        .particles = particles,
+        .properties = what == OnFloor::Dragged ? Properties{Property::Rest, Property::Hand} : Properties{Property::Rest},
+        .added = fundamentalsAdded,
+        .says =
+            what == OnFloor::Laid ? "The sheet lies flat on the floor and nothing touches it for 3 s. It should not move at all."
+            : what == OnFloor::Dropped
+                ? "The sheet is let go flat, 20 cm above the floor. It should land where it was dropped, in the dashed square, and lie still and flat."
+                : "A hand takes the middle of one edge and drags the sheet 20 cm over the floor in half a second, then lets go at once. The whole sheet should have come with the hand, and stop by its friction: it slides on no further than a block with that speed and friction would."};
+    constexpr double side = 20.0;
+    constexpr double pulled = 20.0;
+    constexpr double speed = 40.0;
+    const Laid laid{{0, what == OnFloor::Dropped ? 20.0 : 0.4, 0}, {1, 0, 0}, {0, 0, -1}};
+    Setup setup;
+    setup.ground = true;
+    setup.sheet(side, side, setup.document.add(Fabric{}), particles, laid);
+    Bench bench(setup, made, 210);
+    Vec3 comes{};
+    Vec3 slides{};
+    if (what == OnFloor::Dragged) {
+        bench.step(30);
+        const Vec3 lay = bench.middleOf(0);
+        const uint32_t point = bench.nearest(0, {side / 2.0, 0.4, 0});
+        const Vec3 from = bench.at(0)[point];
+        bench.hold(static_cast<int>(point));
+        const int moving = static_cast<int>(std::lround(pulled / speed * 60.0));
+        for (int i = 1; i <= moving; ++i) {
+            bench.lead(0, point, from + Vec3{pulled * i / moving, 0, 0});
+            bench.step();
+        }
+        bench.letGo();
+        bench.hold(-1);
+        comes = bench.middleOf(0) - lay;
+        const Vec3 let = bench.middleOf(0);
+        bench.step(150);
+        slides = bench.middleOf(0) - let;
+    } else {
+        bench.step(180);
+    }
+    const std::vector<Vec3> before = bench.at(0);
+    bench.step(30);
+    double moved = 0.0;
+    double sideways = 0.0;
+    double highest = 0.0;
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        const Vec3 at = bench.at(0)[i];
+        const Vec3 began = flatAt(laid)(bench.flat()[0][i]);
+        moved = std::max(moved, length(at - before[i]));
+        sideways = std::max(sideways, length(Vec3{at.x - began.x, 0, at.z - began.z}));
+        highest = std::max(highest, at.y);
+    }
+    if (what == OnFloor::Dragged) {
+        made.asked.push_back({"way its middle came with the hand", pulled, comes.x, 2, "cm"});
+        const double block = speed * speed / (2.0 * Fabric{}.friction * gravity);
+        made.asked.push_back({.what = "way it slid on after the hand let go, at most",
+                              .right = block,
+                              .got = length(Vec3{slides.x, 0, slides.z}),
+                              .halfAt = block,
+                              .unit = "cm",
+                              .atMost = true});
+    } else {
+        made.asked.push_back(
+            {"furthest a place of it is from where it began, on the floor", 0, sideways * 10.0, what == OnFloor::Laid ? 1.0 : 10.0, "mm"});
+        made.right.push_back(outline({{0, 0.4, 0}, laid.across, laid.up}, side, side));
+    }
+    made.asked.push_back({"highest place of it at the end, above where it lies flat", 0, std::max(0.0, highest - 0.5) * 10.0, 3, "mm"});
+    made.asked.push_back({"way it moved in the last half second", 0, moved * 10.0, 1, "mm"});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    askCrossings(made, bench);
+    return made;
+}
+
+// What happens beside a sheet that it has nothing to do with.
+enum class Beside : uint8_t { Falls, HandPulls, SeamShuts };
+
+// A sheet, and 25 cm beside it other cloth that it does not touch: a heavier one that falls, one that a hand pulls,
+// two that a seam draws together. Done once with and once without the other cloth, the sheet is the same sheet.
+Case leftAlone(Beside what,
+               double particles) {
+    Case made{
+        .test = "rest",
+        .group = "alone",
+        .title = what == Beside::Falls       ? "Falls the same beside other cloth"
+                 : what == Beside::HandPulls ? "A hand moves only the cloth it holds"
+                                             : "A seam moves only the cloth it sews",
+        .name = what == Beside::Falls       ? "a sheet falling beside a heavier, finer one"
+                : what == Beside::HandPulls ? "a hung sheet beside one that a hand pulls"
+                                            : "a hung sheet beside two pieces that a seam shuts",
+        .particles = particles,
+        .properties = what == Beside::Falls       ? Properties{Property::Weight}
+                      : what == Beside::HandPulls ? Properties{Property::Rest, Property::Hand}
+                                                  : Properties{Property::Rest, Property::Seam},
+        .added = fundamentalsAdded,
+        .says =
+            what == Beside::Falls
+                ? "The gold sheet is let go and falls for a third of a second. 25 cm beside it falls another, four times as heavy and with finer particles. The gold sheet should fall just as it does alone, which the dashed square shows: cloth does not fall faster or slower for what falls beside it."
+            : what == Beside::HandPulls
+                ? "The gold sheet hangs by its upper edge. 25 cm beside it hangs another, and a hand pulls its corner 10 cm aside and lets go. The gold sheet should hang just as it does alone, in the dashed square, and not move."
+                : "The gold sheet hangs by its upper edge. 25 cm beside it a seam draws two pieces together from 5 cm apart. The gold sheet should hang just as it does alone, in the dashed square, and not move."};
+    constexpr double side = 20.0;
+    const int steps = what == Beside::Falls ? 20 : 180;
+    const Vec3 x{1, 0, 0};
+    const Vec3 y{0, 1, 0};
+    const Laid laid{{0, 100, 0}, x, y};
+    const bool hung = what != Beside::Falls;
+    double fastest = 0.0;
+    const auto drape = [&](Case& into, bool beside) {
+        Setup setup;
+        const FabricId fabric = setup.document.add(Fabric{});
+        setup.sheet(side, side, fabric, particles, laid);
+        if (beside && what == Beside::Falls) {
+            setup.sheet(side, side, setup.document.add(Fabric{.name = "heavy", .weight = 4.0 * Fabric{}.weight}), particles * 0.63,
+                        {{side + 25, 100, 0}, x, y});
+        }
+        if (beside && what == Beside::HandPulls) {
+            setup.sheet(side, side, fabric, particles, {{side + 25, 100, 0}, x, y});
+        }
+        if (beside && what == Beside::SeamShuts) {
+            OpRef<Rect> left;
+            OpRef<Rect> right;
+            const PanelId a = setup.sheet(8, side, fabric, particles, {{side + 19, 100, 0}, x, y}, &left);
+            const PanelId b = setup.sheet(8, side, fabric, particles, {{side + 32, 100, 0}, x, y}, &right);
+            setup.document.add(Seam::between({a, left.right()}, {b, right.left()}));
+        }
+        Bench bench(setup, into, steps);
+        const auto holdTopOf = [&](uint32_t panel) {
+            for (uint32_t i = 0; i < bench.at(panel).size(); ++i) {
+                if (bench.flat()[panel][i].y > side / 2.0 - 0.01) {
+                    bench.pin(panel, i);
+                }
+            }
+        };
+        if (hung) {
+            holdTopOf(0);
+        }
+        uint32_t point = 0;
+        Vec3 from{};
+        if (beside && what == Beside::HandPulls) {
+            holdTopOf(1);
+            point = bench.nearest(1, {side + 25 + side / 2.0, 100 - side / 2.0, 0});
+            from = bench.at(1)[point];
+        }
+        if (beside && what == Beside::SeamShuts) {
+            holdTopOf(1);
+        }
+        std::vector<Vec3> before;
+        for (int i = 1; i <= steps; ++i) {
+            if (beside && what == Beside::HandPulls && i > 30 && i <= 90) {
+                bench.hold(static_cast<int>(into.panels[1] + point));
+                bench.lead(1, point, from + Vec3{10.0 * std::min(1.0, (i - 30) / 30.0), 0, 6.0 * std::min(1.0, (i - 30) / 30.0)});
+            } else if (beside && what == Beside::HandPulls && i == 91) {
+                bench.letGo();
+                bench.hold(-1);
+            }
+            before = bench.at(0);
+            bench.step();
+        }
+        fastest = 0.0;
+        for (std::size_t i = 0; i < before.size(); ++i) {
+            fastest = std::max(fastest, length(bench.at(0)[i] - before[i]) * 60.0);
+        }
+        return std::pair{bench.at(0), bench.flat()[0]};
+    };
+    Case alone;
+    const auto [without, flat] = drape(alone, false);
+    const std::vector<Vec3> with = drape(made, true).first;
+    double most = 0.0;
+    for (std::size_t i = 0; i < with.size(); ++i) {
+        most = std::max(most, length(with[i] - without[i]));
+    }
+    made.asked.push_back({"furthest a place of it is from where it is alone", 0, most * 10.0, 0.1, "mm"});
+    if (hung) {
+        made.asked.push_back({"its highest speed at the end", 0, fastest, 5, "cm/s"});
+    }
+    // Its outline as it is alone: the particles of its four corners.
+    std::vector<Vec3>& line = made.right.emplace_back();
+    for (const Vec2 corner : {Vec2{-side / 2, -side / 2}, Vec2{side / 2, -side / 2}, Vec2{side / 2, side / 2}, Vec2{-side / 2, side / 2},
+                              Vec2{-side / 2, -side / 2}}) {
+        line.push_back(without[static_cast<std::size_t>(
+            std::ranges::min_element(flat, {}, [&](Vec2 each) { return length(each - corner); }) - flat.begin())]);
+    }
+    return made;
+}
+
+// A drape that is saved and opened again goes on as if nothing had happened: the file keeps all that the solver needs.
+Case savedAndLoaded(double particles) {
+    Case made{
+        .test = "rest",
+        .group = "same",
+        .title = "Same drape after save and load",
+        .name = "a curtain pulled and let go, saved and loaded on its way",
+        .particles = particles,
+        .properties = {Property::Rest, Property::Hand},
+        .added = fundamentalsAdded,
+        .says =
+            "A hand pulls the corner of a hanging curtain aside and lets go. One second later, while it swings, the drape is saved and loaded again. Every place of the cloth should then be where it is without the save, at every moment and to the last digit, and the curtain should end hanging still in the dashed square."};
+    constexpr double side = 30.0;
+    const Laid laid{{0, 100, 0}, {1, 0, 0}, {0, 1, 0}};
+    double fromRight = 0.0;
+    double fastest = 0.0;
+    const auto drape = [&](Case& into, bool saved) {
+        Setup setup;
+        setup.sheet(side, side, setup.document.add(Fabric{}), particles, laid);
+        Bench bench(setup, into, 360);
+        for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+            if (bench.flat()[0][i].y > side / 2.0 - 0.01) {
+                bench.pin(0, i);
+            }
+        }
+        const uint32_t point = bench.nearest(0, {side / 2.0, 100.0 - side / 2.0, 0});
+        const Vec3 from = bench.at(0)[point];
+        bench.hold(static_cast<int>(point));
+        for (int i = 1; i <= 60; ++i) {
+            bench.lead(0, point, from + Vec3{-12, 8, 14} * std::min(1.0, i / 30.0));
+            bench.step();
+        }
+        bench.letGo();
+        bench.hold(-1);
+        std::vector<std::vector<Vec3>> film;
+        for (int i = 1; i <= 300; ++i) {
+            if (saved && i == 61) {
+                bench.saveAndLoad();
+            }
+            bench.step();
+            film.push_back(bench.at(0));
+        }
+        fromRight = farthestFrom(bench, {flatAt(laid)});
+        fastest = bench.fastest();
+        return film;
+    };
+    Case straight;
+    const std::vector<std::vector<Vec3>> without = drape(straight, false);
+    const std::vector<std::vector<Vec3>> with = drape(made, true);
+    double farthest = 0.0;
+    for (std::size_t f = 0; f < with.size(); ++f) {
+        for (std::size_t i = 0; i < with[f].size(); ++i) {
+            farthest = std::max(farthest, length(with[f][i] - without[f][i]));
+        }
+    }
+    made.asked.push_back({"furthest a place is from where it is without the save, at any moment", 0, farthest * 10.0, 0.001, "mm"});
+    made.asked.push_back({"furthest a place of it is from where it hung", 0, fromRight, 1, "cm"});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, fastest, 5, "cm/s"});
+    made.right.push_back(outline(laid, side, side));
     return made;
 }
 
@@ -4872,7 +5160,7 @@ std::vector<Case> run(const std::vector<std::function<Case()>>& setups,
             try {
                 cases[i] = setups[i]();
                 if (again) {
-                    askAgain(cases[i], setups[i]);
+                    askSameAs(cases[i], {setups[i]()});
                 }
                 if (cases[i].lost) {
                     for (Asked& each : cases[i].asked) {
@@ -5275,8 +5563,17 @@ int main(int argc,
                 ask([=] { return besideFiner(particles); });
                 ask([=] { return curtainLetGo(particles); });
                 ask([=] { return sleeveLetGo(particles); });
-                ask([=] { return twice([=] { return twoSleeves(1.0, particles); }); });
-                ask([=] { return twice([=] { return turnedBack(300.0, particles); }); });
+                for (const OnFloor what : {OnFloor::Laid, OnFloor::Dropped, OnFloor::Dragged}) {
+                    ask([=] { return onTheFloor(what, particles); });
+                }
+                for (const Beside what : {Beside::Falls, Beside::HandPulls, Beside::SeamShuts}) {
+                    ask([=] { return leftAlone(what, particles); });
+                }
+                ask([=] { return madeAgain([=] { return twoSleeves(1.0, particles); }, false); });
+                ask([=] { return madeAgain([=] { return turnedBack(300.0, particles); }, false); });
+                ask([=] { return madeAgain([=] { return curtainLetGo(particles); }, false); });
+                ask([=] { return madeAgain([=] { return curtainLetGo(particles); }, true); });
+                ask([=] { return savedAndLoaded(particles); });
             }
         }
 
