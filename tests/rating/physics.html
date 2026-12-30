@@ -432,12 +432,14 @@ function chosen() {
     films();
 }
 
-const show = (v, unit) => {
+// A number is written with the digits that tell it from the right answer: one more than the distance that halves the points has.
+const digitsFor = half => half > 0 ? Math.min(4, Math.max(0, Math.ceil(-Math.log10(half)) + 1)) : 1;
+const show = (v, unit, half) => {
     if (v === -999) return unit === "s" ? "never" : "cloth lost";
-    const plain = !unit || unit === "count", n = Math.abs(v) < 0.005 ? 0 : v;
-    return (Math.abs(n) >= 100 || plain ? n.toFixed(0) : n.toFixed(unit === "s" ? 2 : 1)) + (plain ? "" : unit === "degrees" ? "°" : " " + unit);
+    const plain = !unit || unit === "count", digits = plain ? 0 : digitsFor(half), n = Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v;
+    return n.toFixed(digits) + (plain ? "" : unit === "degrees" ? "°" : " " + unit);
 };
-const rightOf = a => (a.atMost ? "at most " : "") + show(a.right, a.unit);
+const rightOf = a => (a.atMost ? "at most " : "") + show(a.right, a.unit, a.half);
 const answerTo = (c, what) => c?.asked.find(a => a.what === what);
 const capital = s => s[0].toUpperCase() + s.slice(1);
 
@@ -447,7 +449,7 @@ function answers() {
     if (kinds.length > 1) {
         $("answers").innerHTML = `<h3>What goes worst</h3><table>${kinds.map(k => {
             const c = seenSizes().map(s => k.now.get(s)).filter(Boolean).sort((x, y) => ends(x) - ends(y))[0], a = c && worstOf(c);
-            return a ? `<tr><td>${esc(nameIn(state.entry, k))}</td><td>${sign(a.points)}${show(a.got, a.unit)}</td><td>${esc(a.what)}<small>right: ${rightOf(a)}</small></td></tr>` : "";
+            return a ? `<tr><td>${esc(nameIn(state.entry, k))}</td><td>${sign(a.points)}${show(a.got, a.unit, a.half)}</td><td>${esc(a.what)}<small>right: ${rightOf(a)}</small></td></tr>` : "";
         }).join("")}</table>`;
         return;
     }
@@ -456,11 +458,11 @@ function answers() {
     const got = (a, {run, s}) => {
         if (!a) return "<td>-</td>";
         const before = run === mine && answerTo(k.before.get(s), a.what);
-        return `<td>${sign(a.points)}${show(a.got, a.unit)}${before ? turned(a.points - before.points) : ""}<small>${Math.round(a.points)} points</small></td>`;
+        return `<td>${sign(a.points)}${show(a.got, a.unit, a.half)}${before ? turned(a.points - before.points) : ""}<small>${Math.round(a.points)} points</small></td>`;
     };
     const counts = a => columns.some(({c}) => asks(c).some(b => b.what === a.what));
     const why = a => a.onTheWay ? "on the way, not how it ends" : "a fault it does not have";
-    const row = a => `<tr${counts(a) ? "" : ' class="aside"'}><td>${esc(a.what)}<small>right: ${rightOf(a)}${a.half ? " · half the points at " + show(a.half, a.unit) + " off" : ""}${counts(a) ? "" : " · " + why(a)}</small></td>${columns.map(col => got(answerTo(col.c, a.what), col)).join("")}</tr>`;
+    const row = a => `<tr${counts(a) ? "" : ' class="aside"'}><td>${esc(a.what)}<small>right: ${rightOf(a)}${a.half ? " · half the points at " + show(a.half, a.unit, a.half) + " off" : ""}${counts(a) ? "" : " · " + why(a)}</small></td>${columns.map(col => got(answerTo(col.c, a.what), col)).join("")}</tr>`;
     const part = (title, rows) => rows.length ? `<tr><th colspan="${columns.length + 1}" class="heads">${title}</th></tr>${rows.map(row).join("")}` : "";
     const scoreOf = ({c}) => `<td><b>${Math.round(ends(c))}</b>${asks(c).length ? `<small>${esc(worstOf(c).what)}</small>` : "<small>nothing is wrong</small>"}</td>`;
     $("answers").innerHTML = `<h3>${esc(capital(k.c.name))}</h3>
