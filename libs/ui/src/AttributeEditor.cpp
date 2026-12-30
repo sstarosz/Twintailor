@@ -687,9 +687,9 @@ ValueField* AttributeEditor::field(OpId layer,
 
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return m_space[static_cast<std::size_t>(field)]; }
 
-const std::array<AttributeEditor::SimulationNumber, 10>& AttributeEditor::simulationNumbers() {
+const std::array<AttributeEditor::SimulationNumber, 11>& AttributeEditor::simulationNumbers() {
     using Stepped = session::SimulationSettings;
-    static const std::array<SimulationNumber, 10> numbers{{
+    static const std::array<SimulationNumber, 11> numbers{{
         {"Steps a second", "How many steps the cloth takes for a second of its time. A step is that part of a second long.", Unit::None,
          Limits::between(10.0, 1000.0), [](const Stepped& s) { return 1.0 / s.solver.deltaTime; },
          [](Stepped& s, double value) { s.solver.deltaTime = 1.0 / value; }},
@@ -708,6 +708,11 @@ const std::array<AttributeEditor::SimulationNumber, 10>& AttributeEditor::simula
         {"Most iterations", "The most iterations the solve of the lengths takes in a small step, for each panel.", Unit::None,
          Limits::wholeBetween(1.0, 100000.0), [](const Stepped& s) { return static_cast<double>(s.solver.mostLengthIterations); },
          [](Stepped& s, double value) { s.solver.mostLengthIterations = static_cast<int>(value); }},
+        {"Most floor rounds",
+         "The floor lets go of cloth that is lifted and holds cloth that comes down on it. Each time that changes in a small step, "
+         "the lengths are solved again, up to this many times.",
+         Unit::None, Limits::wholeBetween(1.0, 100.0), [](const Stepped& s) { return static_cast<double>(s.solver.mostPlaneRounds); },
+         [](Stepped& s, double value) { s.solver.mostPlaneRounds = static_cast<int>(value); }},
         {"Gravity", "How fast what falls gets faster, in cm/s² downward. On the earth 981; 0 is no weight.", Unit::None,
          Limits::between(0.0, 10000.0), [](const Stepped& s) { return s.gravity; }, [](Stepped& s, double value) { s.gravity = value; }},
         {"Air density", "What a cm³ of the air weighs, in mg. At the sea 1.225; 0 is no air.", Unit::None, Limits::between(0.0, 1000.0),

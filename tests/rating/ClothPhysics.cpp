@@ -6315,6 +6315,210 @@ Case swingingOfEachMesh(double particles) {
     return made;
 }
 
+constexpr const char* floorAdded = "2026-12-30 23:00";
+constexpr double lyingAt = 0.3;  // cm over it: where cloth that lies on the floor is (cloth::Ground::clearance)
+
+// A sheet is laid on the floor. The floor carries all of its weight, so nothing of it moves, from the first step on.
+Case laidOnTheFloor(double particles) {
+    Case made{.test = "floor",
+              .group = "floor",
+              .title = "Sheet laid on the floor",
+              .name = "a sheet laid flat on the floor",
+              .particles = particles,
+              .properties = {Property::Weight, Property::Rest},
+              .added = floorAdded,
+              .says = "A sheet is laid flat on the floor. It should lie there and not move at all, from the first moment."};
+    Setup setup;
+    setup.ground = true;
+    setup.sheet(30, 30, setup.document.add(Fabric{}), particles, {{0, lyingAt, 0}, {1, 0, 0}, {0, 0, -1}});
+    Bench bench(setup, made, 120);
+    const std::vector<Vec3> laid = bench.at(0);
+    double fastest = 0.0;
+    for (int i = 0; i < 120; ++i) {
+        bench.step();
+        fastest = std::max(fastest, bench.fastest());
+    }
+    double moved = 0.0;
+    for (std::size_t i = 0; i < laid.size(); ++i) {
+        moved = std::max(moved, length(bench.at(0)[i] - laid[i]));
+    }
+    made.asked.push_back({"fastest a particle went, in any step", 0, fastest, 1, "cm/s"});
+    made.asked.push_back({"furthest a particle is from where it was laid", 0, moved, 0.05, "cm"});
+    return made;
+}
+
+// A sheet falls on the floor, flat or with one edge first. The floor stops it: no particle goes under the floor, it
+// does not jump up again, and it ends lying flat and still.
+Case fallsOnTheFloor(double tilted,
+                     double particles) {
+    Case made{.test = "floor",
+              .group = "floor",
+              .title = "Sheet falls on the floor",
+              .label = tilted > 0.0 ? words("tilted %.0f degrees", tilted) : "flat",
+              .name = tilted > 0.0 ? words("a sheet falls on the floor, tilted %.0f degrees", tilted) : "a sheet falls flat on the floor",
+              .particles = particles,
+              .properties = {Property::Weight, Property::Rest},
+              .added = floorAdded,
+              .says = std::string("A sheet falls 20 cm on the floor, ") + (tilted > 0.0 ? "one edge first" : "flat") +
+                      ". It should stop on the floor, with no part under it, should not jump up again, and should end "
+                      "lying flat and still."};
+    const double turn = tilted * pi / 180.0;
+    Setup setup;
+    setup.ground = true;
+    setup.sheet(30, 30, setup.document.add(Fabric{}), particles, {{0, 20, 0}, {std::cos(turn), -std::sin(turn), 0}, {0, 0, -1}});
+    constexpr int steps = 240;
+    Bench bench(setup, made, steps);
+    double deepest = 0.0;    // under where cloth lies on the floor
+    double roseAgain = 0.0;  // a particle that had reached the floor, over it
+    std::vector<bool> landed(bench.at(0).size(), false);
+    for (int i = 0; i < steps; ++i) {
+        bench.step();
+        for (std::size_t k = 0; k < landed.size(); ++k) {
+            const double over = bench.at(0)[k].y - lyingAt;
+            deepest = std::max(deepest, -over);
+            if (landed[k]) {
+                roseAgain = std::max(roseAgain, over);
+            }
+            landed[k] = landed[k] || over < 0.01;
+        }
+    }
+    double highest = 0.0;
+    for (const Vec3 at : bench.at(0)) {
+        highest = std::max(highest, at.y - lyingAt);
+    }
+    made.asked.push_back({"deepest a particle went under the floor", 0, deepest, 0.05, "cm"});
+    made.asked.push_back({"highest a particle rose again after it had landed", 0, roseAgain, 0.2, "cm"});
+    made.asked.push_back({"highest a particle lies over the floor at the end", 0, highest, 0.1, "cm"});
+    made.asked.push_back({"longest a triangle's side is stretched at the end, at most", 1, longestSide(bench, 0), 2, "%", true});
+    // A sheet whose edge is held where it landed ends shorter than it is, in folds.
+    const auto [left, right] = std::ranges::minmax(bench.at(0), {}, &Vec3::x);
+    made.asked.push_back({"the sheet is as wide at the end", 30, right.x - left.x, 0.5, "cm"});
+    askAtRest(made, bench);
+    return made;
+}
+
+// A stiff strip lies on the floor, and one end of it is held a little over the floor. The strip leaves the floor where
+// its weight and its stiffness say: a beam that lies on a floor and is lifted by `lifted` at its end, where it may turn,
+// is in the air for a length of (24 * lifted * stiffness / weight)^(1/4), and x of that length from where it leaves the
+// floor it is 24 * lifted * (x^3 / 12 - x^4 / 24) high.
+Case liftedFromTheFloor(double particles) {
+    constexpr double stiffness = 1000.0;
+    constexpr double lifted = 1.0;
+    constexpr double longAs = 30.0;
+    constexpr double wide = 6.0;
+    constexpr double ramp = 10.0;  // at the start it runs straight up to the hand over this much of it
+    const double inTheAir = std::pow(24.0 * lifted * bendOf(stiffness, Fabric{}.weight), 0.25);
+    Case made{.test = "floor",
+              .group = "floor",
+              .title = "Stiff strip lifted from the floor",
+              .name = "a stiff strip on the floor, one end held 1 cm over it",
+              .particles = particles,
+              .properties = {Property::Weight, Property::Stiffness},
+              .added = floorAdded,
+              .says = "A stiff strip lies on the floor, and one end of it is held 1 cm over the floor. The floor carries the "
+                      "rest, so the strip should leave the floor " +
+                      words("%.1f", inTheAir) + " cm before the held end and rise to it along the dashed line."};
+    Setup setup;
+    setup.ground = true;
+    setup.sheet(longAs, wide, setup.document.add(asStiffAs(stiffness)), particles, {});
+    const double steep = std::asin(lifted / ramp);
+    setup.bent.back() = [=](Vec2 at) {
+        const double up = at.x + longAs / 2.0 - (longAs - ramp);  // along the strip, from where the ramp begins
+        return up < 0.0 ? Vec3{at.x, lyingAt, at.y}
+                        : Vec3{longAs / 2.0 - ramp + up * std::cos(steep), lyingAt + up * std::sin(steep), at.y};
+    };
+    Bench bench(setup, made, 360);
+    double held = 0.0;  // where the held end is, along the floor
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        if (bench.flat()[0][i].x > longAs / 2.0 - 0.01) {
+            bench.pin(0, i);
+            held = bench.at(0)[i].x;
+        }
+    }
+    bench.step(360);
+    const auto rightAt = [&](double before) {  // how high, so far before the held end
+        const double x = std::max(0.0, 1.0 - before / inTheAir);
+        return 24.0 * lifted * (x * x * x / 12.0 - x * x * x * x / 24.0);
+    };
+    std::vector<Vec3>& line = made.right.emplace_back();
+    for (int i = 0; i <= 40; ++i) {
+        const double before = inTheAir * 1.5 * (1.0 - i / 40.0);
+        line.push_back({held - before, lyingAt + rightAt(before), wide / 2.0});
+    }
+    for (const double part : {0.25, 0.5, 0.75}) {
+        const double before = inTheAir * part;
+        double sum = 0.0;
+        int counted = 0;
+        for (const Vec3 at : bench.at(0)) {
+            if (std::abs(held - at.x - before) < particles) {
+                sum += at.y - lyingAt, ++counted;
+            }
+        }
+        made.asked.push_back({words("height over the floor, %.1f cm before the held end", before), rightAt(before),
+                              counted ? sum / counted : 0.0, 0.1, "cm"});
+    }
+    askAtRest(made, bench);
+    return made;
+}
+
+// A strip hangs from its upper edge, and its lower third lies on the floor. The floor carries what lies on it, so the
+// hanging part is pulled by its own weight alone and gets longer as a strip that long does (see `hanging`).
+Case hangsOntoTheFloor(double particles) {
+    constexpr double lying = 20.0;
+    const double right = longerByItsWeight(HungCut::Warp, stretchy, hungWeight);
+    Case made{.test = "floor",
+              .group = "floor",
+              .title = "Strip hangs onto the floor",
+              .name = "a strip hangs 40 cm, and 20 cm more of it lie on the floor",
+              .particles = particles,
+              .properties = {Property::Weight, Property::Stretch},
+              .added = floorAdded,
+              .says = "A heavy strip hangs 40 cm from its held upper edge, and 20 cm more of it lie on the floor. The floor "
+                      "carries what lies on it, so the hanging part should get longer by " +
+                      words("%.2f", right) + " cm, by its own weight alone. If the floor carried nothing it would be " +
+                      words("%.2f", 2.0 * right) + " cm."};
+    Setup setup;
+    setup.ground = true;
+    const FabricId fabric = setup.document.add(Fabric{
+        .name = "strip", .weight = hungWeight, .stretchWarp = stretchy.warp, .stretchWeft = stretchy.weft, .stretchBias = stretchy.bias});
+    setup.sheet(hungWide, hungTall + lying, fabric, particles, {});
+    const double top = lyingAt + hungTall;
+    setup.bent.back() = [=](Vec2 at) {
+        const double down = (hungTall + lying) / 2.0 - at.y;  // along the strip, from its upper edge
+        return down < hungTall ? Vec3{at.x, top - down, 0} : Vec3{at.x, lyingAt, down - hungTall};
+    };
+    Bench bench(setup, made, 300);
+    const std::vector<Vec3> atTheStart = bench.at(0);
+    for (uint32_t i = 0; i < atTheStart.size(); ++i) {
+        if (atTheStart[i].y > top - 0.01) {
+            bench.pin(0, i);
+        }
+    }
+    bench.step(300);
+    // As in `hungOfEachMesh`: the middle half of the hanging part is asked, and gets longer by half.
+    const auto fallsAt = [](double down) { return down * (2.0 - down); };
+    std::array<double, 2> fell{};
+    std::array<int, 2> counted{};
+    double offTheFloor = 0.0;
+    for (uint32_t i = 0; i < atTheStart.size(); ++i) {
+        const double down = (top - atTheStart[i].y) / hungTall;
+        if (atTheStart[i].z > 6.0) {  // well away from where the strip turns onto the floor
+            offTheFloor = std::max(offTheFloor, std::abs(bench.at(0)[i].y - lyingAt));
+        }
+        for (const std::size_t band : {std::size_t{0}, std::size_t{1}}) {
+            const double at = band ? 0.75 : 0.25;
+            if (atTheStart[i].z < 0.01 && std::abs(down - at) < 0.75 * particles / hungTall) {
+                fell[band] += (atTheStart[i].y - bench.at(0)[i].y) * fallsAt(at) / fallsAt(down), ++counted[band];
+            }
+        }
+    }
+    const double longer = counted[0] && counted[1] ? 2.0 * (fell[1] / counted[1] - fell[0] / counted[0]) : 0.0;
+    made.asked.push_back({"the hanging part is longer by, from its middle half", right, longer, std::max(0.2, right * 0.2), "cm"});
+    made.asked.push_back({"furthest the lying part is from the floor", 0, offTheFloor, 0.1, "cm"});
+    askAtRest(made, bench);
+    return made;
+}
+
 std::vector<double> sizesFrom(const std::string& text) {
     std::vector<double> sizes;
     std::istringstream in(text);
@@ -6528,6 +6732,14 @@ int main(int argc,
                      {Outline::Square, Outline::Round, Outline::SkirtPiece, Outline::NarrowStrip, Outline::Pointed}) {
                     ask([=] { return trianglesOfTheMesher(outline, particles); });
                 }
+            }
+            if (wanted("floor")) {
+                ask([=] { return laidOnTheFloor(particles); });
+                for (const double tilted : {0.0, 20.0}) {
+                    ask([=] { return fallsOnTheFloor(tilted, particles); });
+                }
+                ask([=] { return hangsOntoTheFloor(particles); });
+                ask([=] { return liftedFromTheFloor(particles); });
             }
             if (wanted("stiffness")) {
                 for (const double stiffness : {300.0, 1000.0}) {

@@ -76,17 +76,6 @@ Vec3 accelerationOf(Vec3 gravity,
     return gravity + (asked > most ? byAir * (most / asked) : byAir);
 }
 
-// TODO(refactor/solver): cloth that reaches the ground stops dead. Sliding comes with friction.
-void keepAboveGround(Vec3& position,
-                     Vec3& velocity,
-                     Vec3 before,
-                     double lowest) {
-    if (position.y < lowest) {
-        position.y = std::min(before.y, lowest);
-        velocity = {};
-    }
-}
-
 // In how many parts a step is taken: as many as the settings ask for, and more where the air, which pushes harder the
 // faster cloth is, would take of a speed more than a part in one of them. O(1).
 int partsOfAStep(double fastestSpeed,
@@ -552,6 +541,50 @@ void easeOfNodes(PatternGrid& grid,
     }
 }
 
+// After a solve of the lengths: a plane lets go of each particle that it has to pull at, if the particle would rise by
+// more than `tolerance` when let go, as far as it can be told for the particle alone (`alone`); and the floor holds
+// each that the solve moved under it by more than that. Whether any did: the lengths are then solved anew.
+// O(particles).
+// TODO(refactor/solver): cloth slides on the floor as on ice. It holds with friction.
+bool floorHoldsOthers(std::vector<HeldOnPlane>& heldInOut,
+                      std::span<const Vec3> positions,
+                      std::span<const Vec3> moves,
+                      std::span<const double> inverseMasses,
+                      std::span<const Symmetric3> alone,
+                      double level,
+                      double tolerance) {
+    const std::size_t before = heldInOut.size();
+    std::erase_if(heldInOut,
+                  [&](const HeldOnPlane& held) { return held.left * dot(held.normal, alone[held.particle] * held.normal) > tolerance; });
+    const std::size_t kept = heldInOut.size();
+    for (std::size_t k = 0; k < positions.size(); ++k) {
+        if (positions[k].y + moves[k].y < level - tolerance && inverseMasses[k] > 0.0) {
+            heldInOut.push_back({.particle = static_cast<uint32_t>(k), .normal = {0, 1, 0}, .level = level});
+        }
+    }
+    return kept != before || heldInOut.size() != kept;
+}
+
+// A held particle moves only along its plane: what a vector has along the plane's normal is taken out. O(held).
+void keepOnPlanes(std::span<Vec3> vectorsInOut,
+                  std::span<const HeldOnPlane> held) {
+    for (const HeldOnPlane& each : held) {
+        Vec3& vector = vectorsInOut[each.particle];
+        vector = vector - each.normal * dot(vector, each.normal);
+    }
+}
+
+// The same of what is left of the equations: what is taken out is left to the plane, which holds against it. O(held).
+void leaveToPlanes(std::span<Vec3> leftInOut,
+                   std::span<HeldOnPlane> heldInOut) {
+    for (HeldOnPlane& each : heldInOut) {
+        Vec3& left = leftInOut[each.particle];
+        const double along = dot(left, each.normal);
+        each.left += along;
+        left = left - each.normal * along;
+    }
+}
+
 // What is left of the equations, made into moves that are near the ones that would clear it: each particle by itself,
 // and with the multigrid preconditioner also each node of each grid by itself, all added. O(particles) for each grid.
 void precondition(StretchSolve& solve,
@@ -621,7 +654,7 @@ void precondition(StretchSolve& solve,
 // one step: taken one by one it goes only from a particle to the next, and stiff cloth comes out soft.
 // It starts from the moves of the step before, and goes on until no particle is off by more than the tolerance.
 // Each iteration is O(particles + triangles); it returns how many it took.
-int keepLengths(PanelMotion& motion,
+int keepLengths(const PanelMotion& motion,
                 PanelWork& work,
                 std::span<const Vec3> asPartBegan,
                 std::span<const std::array<uint32_t, 3>> triangles,
@@ -629,14 +662,12 @@ int keepLengths(PanelMotion& motion,
                 double seconds) {
     StretchSolve& solve = work.stretch;
     const std::size_t count = motion.positions.size();
-    // TODO(refactor/solver): the threads are not damped yet. Damped as the bends are, the solve of a large cloth needs
-    // 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
-    // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its pulls
-    // are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would fall to,
-    // the cloth beside a held particle is strained by the whole fall, far from anything the equations are right for.
-    strainTriangles(solve.strained, work.trianglesAtRest, asPartBegan, triangles);
-    bendSides(solve.bent, motion.turns, work.bendsAtRest.sides, asPartBegan);
-    particlesAlone(solve.alone, work, triangles, seconds);
+    // A particle on a plane is moved to it, and from there on only along it.
+    for (HeldOnPlane& held : solve.onPlanes) {
+        Vec3& move = solve.moves[held.particle];
+        move = move + held.normal * (held.level - dot(held.normal, motion.positions[held.particle] + move));
+        held.left = 0.0;
+    }
     // What is left: the pulls of the cloth as the part begins, and what a particle's weight times its fall asks for,
     // less what the fall and the moves so far change of the pulls. A held particle's fall is the way its hand takes it.
     for (std::size_t k = 0; k < count; ++k) {
@@ -669,7 +700,9 @@ int keepLengths(PanelMotion& motion,
             solve.left[k] = {};
         }
     }
+    leaveToPlanes(solve.left, solve.onPlanes);
     precondition(solve, work, settings.lengthPreconditioner);
+    keepOnPlanes(solve.preconditioned, solve.onPlanes);
     for (std::size_t k = 0; k < count; ++k) {
         solve.direction[k] = solve.preconditioned[k];
         before += dot(solve.left[k], solve.direction[k]);
@@ -692,11 +725,13 @@ int keepLengths(PanelMotion& motion,
         for (std::size_t k = 0; k < count; ++k) {
             solve.moves[k] = solve.moves[k] + solve.direction[k] * far;
             solve.left[k] = solve.left[k] - solve.changed[k] * far;
-            offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * work.inverseMasses[k] * work.inverseMasses[k]);
         }
+        leaveToPlanes(solve.left, solve.onPlanes);
         precondition(solve, work, settings.lengthPreconditioner);
+        keepOnPlanes(solve.preconditioned, solve.onPlanes);
         for (std::size_t k = 0; k < count; ++k) {
             now += dot(solve.left[k], solve.preconditioned[k]);
+            offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * work.inverseMasses[k] * work.inverseMasses[k]);
         }
         const double turn = now / before;
         for (std::size_t k = 0; k < count; ++k) {
@@ -705,12 +740,17 @@ int keepLengths(PanelMotion& motion,
         before = now;
         ++iterations;
     }
-    // What a particle is moved by, its speed gains too.
-    for (std::size_t k = 0; k < count; ++k) {
-        motion.positions[k] = motion.positions[k] + solve.moves[k];
-        motion.velocities[k] = motion.velocities[k] + solve.moves[k] * (1.0 / seconds);
-    }
     return iterations;
+}
+
+// What the solve of the lengths moves a particle by, its speed gains too. O(particles).
+void moveBySolve(PanelMotion& motion,
+                 std::span<const Vec3> moves,
+                 double seconds) {
+    for (std::size_t k = 0; k < moves.size(); ++k) {
+        motion.positions[k] = motion.positions[k] + moves[k];
+        motion.velocities[k] = motion.velocities[k] + moves[k] * (1.0 / seconds);
+    }
 }
 
 struct Moved {
@@ -736,14 +776,16 @@ struct LedByHand {
     Vec3 to;
 };
 
-// Moves the particles of a panel as their speed, their weight and the air take them in deltaTime, keeps the cloth's
-// lengths, and keeps the particles above the ground. It reads where they were (`work.positionsBefore`) and writes
-// where they are: nothing is copied.
+// Moves the particles of a panel as their speed, their weight and the air take them in deltaTime, and keeps the cloth's
+// lengths, with the particles that reach the floor held on it. It reads where they were (`work.positionsBefore`) and
+// writes where they are: nothing is copied.
 // Weight and air by the midpoint rule: what works on them is looked at where they are half a part on, which is exact
 // to a thousandth of a fall. In each part of the step (SolverSettings::smallSteps) it goes
 //   over the triangles twice for the air, where the particles are and where they are half a part on, and twice in each
 //                                   iteration of the cloth's lengths (keepLengths),
-//   over the particles three times: to half a part on, to the end, and the ground.
+//   over the particles three times: to half a part on, to the end, and by what the solve moves them; with the floor
+//                                   in reach twice more, for what it holds, and the lengths are solved again each
+//                                   time that changes (SolverSettings::mostPlaneRounds).
 Moved moveParticles(PanelMotion& motion,
                     PanelWork& work,
                     const PanelMesh& mesh,
@@ -754,9 +796,11 @@ Moved moveParticles(PanelMotion& motion,
     const std::size_t count = motion.positions.size();
     const int parts = partsOfAStep(work.fastestSpeed, mesh.weight, environment, settings);
     const double part = deltaTime / parts;
-    const double lowest =
-        environment.ground.enabled ? environment.ground.height + environment.ground.clearance : -std::numeric_limits<double>::infinity();
     const Vec3 gravity = environment.gravity;
+    const double floorLevel = environment.ground.height + environment.ground.clearance;
+    // No particle comes down further in a step than twice the way of the fastest one that also falls freely.
+    const double mostFall = 2.0 * (work.fastestSpeed + length(gravity) * deltaTime) * deltaTime;
+    const bool floorInReach = environment.ground.enabled && work.lowestHeight - mostFall < floorLevel;
     double fastestSquared = 0.0;
     double largestSquared = 0.0;
     double sum = 0.0;  // not finite if a position is not
@@ -794,25 +838,45 @@ Moved moveParticles(PanelMotion& motion,
             motion.positions[led->particle] = began + (led->to - began) * (static_cast<double>(p + 1) / parts);
         }
         moved.milliseconds[static_cast<std::size_t>(StepPart::WeightAndAir)] += millisecondsSince(clock);
-        const int iterations = keepLengths(motion, work, from, mesh.triangles, settings, part);
-        ++moved.lengthSolves;
-        moved.lengthIterations += iterations;
-        moved.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
-        moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
-        const bool last = p + 1 == parts;
-        for (std::size_t k = 0; k < count; ++k) {
-            Vec3& position = motion.positions[k];
-            Vec3& velocity = motion.velocities[k];
-            keepAboveGround(position, velocity, from[k], lowest);
-            if (last) {
-                fastestSquared = std::max(fastestSquared, dot(velocity, velocity));
-                const Vec3 inTheStep = position - work.positionsBefore[k];
-                largestSquared = std::max(largestSquared, dot(inTheStep, inTheStep));
-                sum += position.x + position.y + position.z;
+        if (!floorInReach) {
+            work.stretch.onPlanes.clear();
+        }
+        // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its
+        // pulls are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would
+        // fall to, the cloth beside a held particle is strained by the whole fall, far from anything the equations are
+        // right for.
+        // TODO(refactor/solver): the threads are not damped yet. Damped as the bends are, the solve of a large cloth
+        // needs 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
+        strainTriangles(work.stretch.strained, work.trianglesAtRest, from, mesh.triangles);
+        bendSides(work.stretch.bent, motion.turns, work.bendsAtRest.sides, from);
+        particlesAlone(work.stretch.alone, work, mesh.triangles, part);
+        for (int round = 0; round < settings.mostPlaneRounds; ++round) {
+            const int iterations = keepLengths(motion, work, from, mesh.triangles, settings, part);
+            ++moved.lengthSolves;
+            moved.lengthIterations += iterations;
+            moved.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
+            moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
+            const bool others =
+                floorInReach && floorHoldsOthers(work.stretch.onPlanes, motion.positions, work.stretch.moves, work.inverseMasses,
+                                                 work.stretch.alone, floorLevel, settings.lengthTolerance);
+            moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
+            if (!others) {
+                break;
             }
         }
-        moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
+        moveBySolve(motion, work.stretch.moves, part);
+        moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
     }
+    double lowestHeight = std::numeric_limits<double>::infinity();
+    for (std::size_t k = 0; k < count; ++k) {
+        const Vec3 position = motion.positions[k];
+        fastestSquared = std::max(fastestSquared, dot(motion.velocities[k], motion.velocities[k]));
+        const Vec3 inTheStep = position - work.positionsBefore[k];
+        largestSquared = std::max(largestSquared, dot(inTheStep, inTheStep));
+        sum += position.x + position.y + position.z;
+        lowestHeight = std::min(lowestHeight, position.y);
+    }
+    work.lowestHeight = lowestHeight;
     work.fastestSpeed = std::sqrt(fastestSquared);
     moved.largestMove = std::sqrt(largestSquared);
     moved.finite = std::isfinite(sum);
@@ -1137,6 +1201,9 @@ void SimulationWorld::prepare() {
             each->resize(count);
         }
         work.stretch.moves.assign(count, Vec3{});
+        work.stretch.onPlanes.clear();
+        work.stretch.onPlanes.reserve(count);
+        work.lowestHeight = -std::numeric_limits<double>::infinity();
         work.stretch.alone.resize(count);
         // g of cloth at each particle: a third of every triangle it is a corner of.
         work.masses.resize(count);

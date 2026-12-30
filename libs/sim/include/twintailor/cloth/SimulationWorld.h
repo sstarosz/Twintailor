@@ -85,6 +85,9 @@ struct SolverSettings {
     double lengthTolerance = 1e-4_cm;
     int mostLengthIterations = 50;
     Preconditioner lengthPreconditioner = Preconditioner::Multigrid;
+    // A plane lets go of a particle that the cloth lifts off it, and holds one that the solve of the lengths put through
+    // it. The lengths are then solved again, up to this many times in a part of a step.
+    int mostPlaneRounds = 4;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -147,6 +150,16 @@ struct PatternGrid {
     std::vector<Vec3> ofNode;            // what the solve gathers at the nodes
 };
 
+// A particle that a plane holds: it stays where dot(normal, its position) is `level`, and moves only along the plane.
+// A plane pushes and never pulls, so it holds a particle only while the cloth presses the particle on it. The floor is
+// one plane, the same for every particle that reaches it.
+struct HeldOnPlane {
+    uint32_t particle = 0;
+    Vec3 normal;  // 1 long, to the side the particle stays on
+    double level = 0.0_cm;
+    double left = 0.0;  // of the equations along the normal, in g cm: under 0 while the cloth presses the particle on
+};
+
 // What the solve of a panel's lengths works in (keepLengths).
 struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as PanelMesh::triangles
@@ -155,6 +168,9 @@ struct StretchSolve {
     std::vector<Symmetric3> alone;           // how easily each particle is moved, each way, as if its neighbours stood still
     std::vector<Vec3> left, preconditioned, direction, changed;
     std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one cell over the whole pattern
+    // Kept from part to part and from step to step: cloth that lies on the floor is held by it from the start of a
+    // solve, and the solve does not have to find that out again.
+    std::vector<HeldOnPlane> onPlanes;
 };
 
 // What a step works in for one panel. Made before the step (SimulationWorld::prepare), never inside it.
@@ -172,6 +188,9 @@ struct PanelWork {
     StretchSolve stretch;
     std::vector<Vec3> airPushes;         // g cm/s², on each particle
     double fastestSpeed = 0.0_cm_per_s;  // of any particle, after the last step
+    // Of the lowest particle after the last step; not known before the first one. A step that cannot bring it down to
+    // the floor does nothing for the floor.
+    double lowestHeight = -std::numeric_limits<double>::infinity();
 };
 
 class SimulationWorld {

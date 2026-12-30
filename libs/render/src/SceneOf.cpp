@@ -1021,8 +1021,17 @@ std::vector<float> bent(const PanelMesh& mesh,
 // O(triangles).
 std::vector<float> deformed(const PanelMesh& mesh,
                             const cloth::PanelMotion& motion,
-                            ClothColouring by) {
+                            ClothColouring by,
+                            const Ground& ground) {
     const std::span<const Vec3> positions = motion.positions;
+    if (by == ClothColouring::OnFloor) {
+        constexpr double within = 0.001_cm;
+        std::vector<float> lying(positions.size(), 0.0F);
+        for (std::size_t k = 0; k < lying.size(); ++k) {
+            lying[k] = ground.on && positions[k].y < ground.height + ground.leastClothDistance + within ? 1.0F : 0.0F;
+        }
+        return lying;
+    }
     if (by == ClothColouring::Bent) {
         return bent(mesh, positions);
     }
@@ -1171,7 +1180,7 @@ Scene sceneOf(const session::Session& session,
         scene.hottest = options.colouring == ClothColouring::Bent ? 0.005 : options.colouring == ClothColouring::Speed ? 0.1 : 0.001;
         for (std::size_t i = 0; i < panels.size() && i < states.size(); ++i) {
             if (states[i].positions.size() == panels[i].mesh->points.size() && !states[i].positions.empty()) {
-                values[i] = deformed(*panels[i].mesh, states[i], options.colouring);
+                values[i] = deformed(*panels[i].mesh, states[i], options.colouring, session.document().ground());
                 for (const float value : values[i]) {
                     scene.hottest = std::max<double>(scene.hottest, std::abs(value));
                 }
