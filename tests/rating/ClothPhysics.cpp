@@ -28,7 +28,9 @@
 #include <future>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
+#include <numeric>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -169,32 +171,9 @@ struct Laid {
     Vec3 middle, across, up;
 };
 
-// The mesher lays a particle in the middle of a triangle now and then. The three triangles round it cannot tell how they
-// curve from their sides alone. This makes one in a mesh of the mesher: the triangle nearest to seven tenths of the
-// width, half way up, becomes three round a particle in its middle.
-void addParticleInATriangle(PanelMesh& mesh) {
-    Vec2 low{1e9, 1e9};
-    Vec2 high{-1e9, -1e9};
-    for (const Vec2 at : mesh.points) {
-        low = {std::min(low.x, at.x), std::min(low.y, at.y)}, high = {std::max(high.x, at.x), std::max(high.y, at.y)};
-    }
-    const Vec2 there{low.x + 0.7 * (high.x - low.x), (low.y + high.y) / 2.0};
-    const auto middleOf = [&](const std::array<uint32_t, 3>& t) {
-        return (mesh.points[t[0]] + mesh.points[t[1]] + mesh.points[t[2]]) * (1.0 / 3.0);
-    };
-    const auto nearest = std::ranges::min_element(mesh.triangles, {}, [&](const auto& t) { return length(middleOf(t) - there); });
-    const std::array<uint32_t, 3> whole = *nearest;
-    const auto more = static_cast<uint32_t>(mesh.points.size());
-    mesh.points.push_back(middleOf(whole));
-    *nearest = {whole[0], whole[1], more};
-    mesh.triangles.push_back({whole[1], whole[2], more});
-    mesh.triangles.push_back({whole[2], whole[0], more});
-}
-
 struct Setup {
     Document document;
     std::vector<Laid> laid;                       // by panel
-    std::vector<PanelId> withAParticleMore;       // see addParticleInATriangle
     std::vector<std::function<Vec3(Vec2)>> bent;  // instead, if it is not flat
     std::vector<uint32_t> pinned;                 // panels held still
     BodySurface body;
@@ -232,11 +211,6 @@ public:
         m_mesh = sim::meshOf(setup.document, evaluate(setup.document));
         if (m_mesh.panels.size() != setup.laid.size()) {
             throw std::runtime_error(into.name + ": a panel has no m_cloth.");
-        }
-        for (std::size_t p = 0; p < m_mesh.panels.size(); ++p) {
-            if (std::ranges::contains(setup.withAParticleMore, m_mesh.panels[p].panel)) {
-                addParticleInATriangle(m_mesh.panels[p]);
-            }
         }
         cloth::ClothMotion start;
         for (std::size_t p = 0; p < m_mesh.panels.size(); ++p) {
@@ -6145,60 +6119,119 @@ Case droopingOfEachMesh(double stiffness,
     return made;
 }
 
-// With a particle in the middle of a triangle (see addParticleInATriangle) the cloth must still be the same cloth.
-Case droopingWithAParticleMore(double stiffness,
-                               double particles) {
-    Case made{.test = "topology",
+// What the mesher is asked to mesh: outlines a pattern has.
+enum class Outline : uint8_t { Square, Round, SkirtPiece, NarrowStrip, Pointed };
+constexpr const char* nameOf(Outline outline) {
+    switch (outline) {
+    case Outline::Square: return "a square";
+    case Outline::Round: return "a round piece";
+    case Outline::SkirtPiece: return "a piece of a round skirt";
+    case Outline::NarrowStrip: return "a strip three particles wide";
+    case Outline::Pointed: return "a piece with a point of 30 degrees";
+    }
+    return "";
+}
+
+// The mesher's triangles themselves, on an outline: cloth is the same in every direction and at every place only if
+// its triangles are. Even triangles have sides as long as the particles' distance, angles of 60 degrees, the same
+// area, and six of them round a particle; the mesher lays them in no pattern, so that no direction has more sides
+// than another, and so comes near these but not to them. Nothing moves: the mesh is what is asked.
+Case trianglesOfTheMesher(Outline outline,
+                          double particles) {
+    Case made{.test = "mesher",
               .group = "topology",
-              .title = "A particle more changes nothing",
-              .label = words("stiffness %.0f", stiffness),
-              .name = words("two strips of stiffness %.0f, one with a particle more in a triangle", stiffness),
+              .title = "The mesher's triangles are even",
+              .label = nameOf(outline),
+              .name = std::string("the mesher's triangles on ") + nameOf(outline),
               .particles = particles,
-              .properties = {Property::Stiffness},
-              .added = "2026-12-30 21:00",
-              .says = "Two strips of one fabric stick out 8 cm over an edge. The one behind has one particle more, in the middle "
-                      "of a triangle. Both should droop to their dashed line, alike, and rest."};
-    constexpr double wide = 8.0;
-    constexpr double held = 6.0;
-    constexpr double length = 8.0;
-    constexpr double beside = 11.0;
+              .added = "2026-12-30 22:30",
+              .says = std::string("The mesher makes the triangles of ") + nameOf(outline) +
+                      ". Nothing moves. Its triangles should be alike: sides as long as the particles are apart, no narrow or "
+                      "flat triangle, six triangles round a particle, the same area everywhere and no direction with more sides "
+                      "than another."};
     Setup setup;
-    const FabricId fabric = setup.document.add(asStiffAs(stiffness));
-    for (std::size_t k = 0; k < 2; ++k) {
-        OpRef<Rect> rect;
-        const PanelId sheet = setup.sheet(held + length, wide, fabric, particles,
-                                          {{(length - held) / 2.0, 100, -beside * static_cast<double>(k)}, {1, 0, 0}, {0, 0, -1}}, &rect);
-        rowOnTheLine(setup, sheet, {rect.bottom(), held / (held + length)}, {rect.top(), length / (held + length)});
-        if (k == 1) {
-            setup.withAParticleMore.push_back(sheet);
+    const PanelId piece = setup.document.add(Panel{.name = nameOf(outline), .particleDistance = particles});
+    switch (outline) {
+    case Outline::Square: setup.document.add(piece, Rect{.width = 30_cm, .height = 30_cm}); break;
+    case Outline::Round: setup.document.add(piece, Circle{.radius = 15_cm}); break;
+    case Outline::SkirtPiece: setup.document.add(piece, RingSector{.innerLength = 20_cm, .sweep = 90.0, .depth = 25_cm}); break;
+    case Outline::NarrowStrip: setup.document.add(piece, Rect{.width = 40_cm, .height = 3.0 * particles}); break;
+    case Outline::Pointed: setup.document.add(piece, Circle{.radius = 30_cm, .sweep = 30.0}); break;
+    }
+    setup.laid.push_back({{0, 100, 0}, {1, 0, 0}, {0, 1, 0}});
+    setup.bent.emplace_back();
+    setup.pinned = {0};
+    Bench bench(setup, made, 1);
+    bench.step();
+    const PanelMesh& mesh = bench.mesh().panels[0];
+    const auto sideOf = [&](uint32_t a, uint32_t b) { return mesh.points[b] - mesh.points[a]; };
+    // Each side once, with how many triangles have it: one on the outline, two inside.
+    std::map<std::pair<uint32_t, uint32_t>, int> sides;
+    std::vector<int> round(mesh.points.size(), 0);
+    std::vector<double> areas;
+    int badlyShaped = 0;
+    for (const auto& t : mesh.triangles) {
+        double narrowest = 180.0;
+        double widest = 0.0;
+        for (std::size_t k = 0; k < 3; ++k) {
+            const uint32_t at = t[k];
+            const uint32_t next = t[(k + 1) % 3];
+            ++sides[std::minmax(at, next)];
+            ++round[at];
+            const Vec2 one = sideOf(at, next);
+            const Vec2 other = sideOf(at, t[(k + 2) % 3]);
+            const double angle = std::atan2(std::abs(one.x * other.y - one.y * other.x), one.x * other.x + one.y * other.y) * 180.0 / pi;
+            narrowest = std::min(narrowest, angle), widest = std::max(widest, angle);
+        }
+        const Vec2 one = sideOf(t[0], t[1]);
+        const Vec2 other = sideOf(t[0], t[2]);
+        areas.push_back(std::abs(one.x * other.y - one.y * other.x) / 2.0);
+        badlyShaped += narrowest < 30.0 || widest > 120.0;
+    }
+    std::vector<bool> onOutline(mesh.points.size(), false);
+    double length = 0.0;
+    std::array<int, 6> inDirection{};  // sides inside, by which 30 degrees of the half turn they point in
+    int inside = 0;
+    for (const auto& [ends, triangles] : sides) {
+        const Vec2 side = sideOf(ends.first, ends.second);
+        length += std::hypot(side.x, side.y);
+        if (triangles == 1) {
+            onOutline[ends.first] = onOutline[ends.second] = true;
+        } else {
+            const double turned = std::fmod(std::atan2(side.y, side.x) * 180.0 / pi + 360.0, 180.0);
+            ++inDirection[std::min<std::size_t>(5, static_cast<std::size_t>(turned / 30.0))], ++inside;
         }
     }
-    Bench bench(setup, made, 360);
-    for (uint32_t p = 0; p < 2; ++p) {
-        for (uint32_t i = 0; i < bench.at(p).size(); ++i) {
-            if (bench.at(p)[i].x < 0.01) {
-                bench.pin(p, i);
-            }
+    const double average = length / static_cast<double>(sides.size());
+    int unlike = 0;
+    for (const auto& [ends, triangles] : sides) {
+        const Vec2 side = sideOf(ends.first, ends.second);
+        unlike += std::abs(std::hypot(side.x, side.y) - average) > 0.25 * average;
+    }
+    int particlesInside = 0;
+    int notSix = 0;
+    for (std::size_t i = 0; i < round.size(); ++i) {
+        if (!onOutline[i]) {
+            ++particlesInside, notSix += round[i] < 5 || round[i] > 7;
         }
     }
-    bench.step(360);
-    const std::vector<Vec3> bent = bentLine(bendOf(stiffness, Fabric{}.weight), length, 0);
-    const double right = -bent.back().y;
-    std::array<double, 2> drooped{};
-    for (uint32_t p = 0; p < 2; ++p) {
-        int ends = 0;
-        for (uint32_t i = 0; i < bench.at(p).size(); ++i) {
-            if (bench.flat()[p][i].x > (held + length) / 2.0 - 0.01) {
-                drooped[p] += 100.0 - bench.at(p)[i].y, ++ends;
-            }
-        }
-        drooped[p] /= std::max(ends, 1);
-        made.asked.push_back({std::string("way its end droops, ") + (p ? "with a particle more" : "as the mesher made it"), right,
-                              drooped[p], std::max(0.1, right * 0.2), "cm"});
-        showLine(made, bent, [&](Vec3 at) { return at + Vec3{0, 100, -beside * static_cast<double>(p) + wide / 2.0}; });
+    const double area = std::accumulate(areas.begin(), areas.end(), 0.0) / static_cast<double>(areas.size());
+    double fromAverage = 0.0;
+    for (const double each : areas) {
+        fromAverage += std::abs(each - area);
     }
-    made.asked.push_back({"the two apart, in % of the right answer", 0, std::abs(drooped[1] - drooped[0]) / right * 100.0, 5, "%"});
-    askAtRest(made, bench);
+    const auto percent = [](double part, double whole) { return whole > 0.0 ? 100.0 * part / whole : 0.0; };
+    made.asked.push_back({"a side's length, on average, in % of the particles' distance", 100, percent(average, particles), 15, "%"});
+    made.asked.push_back({"sides more than a quarter longer or shorter than the average, in %", 0,
+                          percent(unlike, static_cast<double>(sides.size())), 10, "%"});
+    made.asked.push_back({"triangles with an angle under 30 or over 120 degrees, in %", 0,
+                          percent(badlyShaped, static_cast<double>(mesh.triangles.size())), 3, "%"});
+    made.asked.push_back(
+        {"particles inside with fewer than 5 or more than 7 triangles round them, in %", 0, percent(notSix, particlesInside), 3, "%"});
+    made.asked.push_back({"how far a triangle's area is from the average, on average, in %", 0,
+                          percent(fromAverage, area * static_cast<double>(areas.size())), 20, "%"});
+    made.asked.push_back({"sides inside in the fullest sixth of all directions, in % of an even share", 100,
+                          percent(6.0 * *std::ranges::max_element(inDirection), inside), 25, "%"});
     return made;
 }
 
@@ -6491,8 +6524,9 @@ int main(int argc,
                     ask([=] { return droopingOfEachMesh(stiffness, particles); });
                 }
                 ask([=] { return swingingOfEachMesh(particles); });
-                for (const double stiffness : {300.0, 1000.0}) {
-                    ask([=] { return droopingWithAParticleMore(stiffness, particles); });
+                for (const Outline outline :
+                     {Outline::Square, Outline::Round, Outline::SkirtPiece, Outline::NarrowStrip, Outline::Pointed}) {
+                    ask([=] { return trianglesOfTheMesher(outline, particles); });
                 }
             }
             if (wanted("stiffness")) {

@@ -145,6 +145,7 @@ wrinkles:(c,end)=>c.name.includes("ruffle")||c.name.includes("sleeve")?[.4,.3,po
 joined:(c,end)=>c.name.includes("ring")?[.4,.8,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]]:[...sides.front,[...pointsOf(end,p=>p[0]>-1),...pointsOf(c.right.flat())]],
 fast:(c,end)=>c.name.includes("let go")||c.name.includes("thrown")?[.3,c.name.includes("floor")?.7:.25,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]]:c.name.includes("fall")?[.6,.1,[...pointsOf(c.frames[0]),...pointsOf(c.right.flat())]]:[...sides.front,[c.frames[0],end].flatMap(f=>pointsOf(f,(p,i)=>i>=c.panels[1]))],
 tangled:(c,end)=>c.name.includes("floor")?[.35,.45,[...pointsOf(c.frames[0]),...pointsOf(end)]]:c.name.includes("pleat")?[.35,-.5,pointsOf(end)]:c.name.includes("tube")?[2.8,.2,pointsOf(end,p=>p[1]<100)]:[1.05,.15,[...pointsOf(c.frames[0]),...pointsOf(end)]],
+mesher:(c,end)=>[...sides.front,pointsOf(end)],
 topology:(c,end)=>c.name.includes("hung")?[...sides.front,[...pointsOf(end),...pointsOf(c.right.flat())]]:[.75,.45,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]],
 // Finer cloth beside it: the place that is furthest from where it should be.
 rest:(c,end)=>{const own=pointsOf(end,(p,i)=>i<(c.panels[1]??Infinity));if(!c.right.length||!c.name.includes("finer"))return[.5,.35,own];
