@@ -46,7 +46,6 @@ struct ClothRestShape {
 struct Ground {
     bool enabled = true;
     double height = 0.0_cm;
-    double friction = 0.5;
     double clearance = 0.3_cm;
 };
 

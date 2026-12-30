@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <future>
@@ -159,9 +160,6 @@ std::vector<std::string> waitsFor(const Case& made) {
     }
     if (asks(Property::OnItself) || asks(Property::OnCloth)) {
         parts.emplace_back("cloth against cloth");
-    }
-    if (asks(Property::Friction)) {
-        parts.emplace_back("friction");
     }
     return parts;
 }
@@ -386,6 +384,14 @@ public:
     void hold(int point) { m_held = point; }  // of all points: a hand holds it; -1: none
     // The drape as a file keeps it, given to the world anew.
     void saveAndLoad() { place(m_now->motion, {}); }
+    // Every particle goes at this speed from now on.
+    void sendOff(Vec3 speed) {
+        cloth::ClothMotion motion = m_now->motion;
+        for (cloth::PanelMotion& panel : motion.panels) {
+            std::ranges::fill(panel.velocities, speed);
+        }
+        place(std::move(motion), {});
+    }
     double raised() const { return m_raised; }
     void raise(double by) { m_raised = by; }
 
@@ -6315,7 +6321,8 @@ Case swingingOfEachMesh(double particles) {
     return made;
 }
 
-constexpr const char* floorAdded = "2026-12-30 23:00";
+constexpr const char* floorAdded = "2026-12-30 21:00";
+constexpr const char* frictionAdded = "2026-12-30 22:30";
 constexpr double lyingAt = 0.3;  // cm over it: where cloth that lies on the floor is (cloth::Ground::clearance)
 
 // A sheet is laid on the floor. The floor carries all of its weight, so nothing of it moves, from the first step on.
@@ -6417,10 +6424,14 @@ Case liftedFromTheFloor(double particles) {
               .added = floorAdded,
               .says = "A stiff strip lies on the floor, and one end of it is held 1 cm over the floor. The floor carries the "
                       "rest, so the strip should leave the floor " +
-                      words("%.1f", inTheAir) + " cm before the held end and rise to it along the dashed line."};
+                      words("%.1f", inTheAir) +
+                      " cm before the held end and rise to it along the dashed line. The strip is as smooth as ice here: "
+                      "friction would hold the lying part back and lift the strip a little more."};
     Setup setup;
     setup.ground = true;
-    setup.sheet(longAs, wide, setup.document.add(asStiffAs(stiffness)), particles, {});
+    Fabric smooth = asStiffAs(stiffness);
+    smooth.friction = 0.0;
+    setup.sheet(longAs, wide, setup.document.add(smooth), particles, {});
     const double steep = std::asin(lifted / ramp);
     setup.bent.back() = [=](Vec2 at) {
         const double up = at.x + longAs / 2.0 - (longAs - ramp);  // along the strip, from where the ramp begins
@@ -6515,6 +6526,180 @@ Case hangsOntoTheFloor(double particles) {
     const double longer = counted[0] && counted[1] ? 2.0 * (fell[1] / counted[1] - fell[0] / counted[0]) : 0.0;
     made.asked.push_back({"the hanging part is longer by, from its middle half", right, longer, std::max(0.2, right * 0.2), "cm"});
     made.asked.push_back({"furthest the lying part is from the floor", 0, offTheFloor, 0.1, "cm"});
+    askAtRest(made, bench);
+    return made;
+}
+
+// A sheet slides flat over the floor. Friction takes its speed evenly, by the fabric's friction times gravity, whatever
+// the sheet weighs: it stops after speed² / (2 · friction · gravity), and then it lies still.
+Case slidesToAStop(double speed,
+                   double particles) {
+    const double slowing = Fabric{}.friction * gravity;
+    const double way = speed * speed / (2.0 * slowing);
+    const double takes = speed / slowing;
+    Case made{.test = "floor",
+              .group = "floor",
+              .title = "Sheet slides to a stop",
+              .label = words("%.0f cm/s", speed),
+              .name = words("a sheet slides over the floor at %.0f cm/s", speed),
+              .particles = particles,
+              .properties = {Property::Friction, Property::Rest},
+              .added = frictionAdded,
+              .says = std::format("A sheet lies flat on the floor and slides at {:.0f} cm/s. Friction should slow it evenly, so that it "
+                                  "stops after {:.1f} cm and {:.2f} s, in the dashed rectangle, and lies still from then on. It "
+                                  "should slide straight and stay flat.",
+                                  speed, way, takes)};
+    Setup setup;
+    setup.ground = true;
+    setup.sheet(16, 12, setup.document.add(Fabric{}), particles, {{0, lyingAt, 0}, {1, 0, 0}, {0, 0, -1}});
+    const int steps = static_cast<int>(std::ceil(takes * 60.0)) + 60;
+    Bench bench(setup, made, steps);
+    made.right = {{{0, lyingAt, 0}, {way, lyingAt, 0}}, outline({{way, lyingAt, 0}, {1, 0, 0}, {0, 0, -1}}, 16, 12)};
+    const Vec3 from = bench.centreOf(0);
+    bench.sendOff({speed, 0, 0});
+    const int half = std::max(1, static_cast<int>(std::lround(takes * 30.0)));
+    double atHalf = 0.0, highest = 0.0;
+    for (int i = 1; i <= steps; ++i) {
+        const Vec3 before = bench.centreOf(0);
+        bench.step();
+        if (i == half) {
+            atHalf = (bench.centreOf(0).x - before.x) * 60.0;
+        }
+        for (const Vec3& at : bench.at(0)) {
+            highest = std::max(highest, at.y - lyingAt);
+        }
+    }
+    const Vec3 now = bench.centreOf(0);
+    made.asked.push_back({"way it slides until it stops", way, now.x - from.x, std::max(0.5, 0.1 * way), "cm"});
+    made.asked.push_back(
+        {words("its speed after %.2f s", half / 60.0), speed - slowing * (half - 0.5) / 60.0, atHalf, 0.1 * speed, "cm/s"});
+    made.asked.push_back({"way it drifts off to the side", 0, std::abs(now.z - from.z), 0.5, "cm"});
+    made.asked.push_back({"highest a particle rose from the floor on the way", 0, highest, 0.2, "cm"});
+    askAtRest(made, bench);
+    return made;
+}
+
+// The part of a strip in the air between the floor and a hand hangs in the curve of a chain, y = a (cosh(z / a) - 1),
+// and pulls at the part that lies with the weight of a length `a` of the strip. Friction holds the lying part against
+// that with its own weight times the fabric's friction. The two tests below ask each side of that.
+const Fabric softStrip{.name = "soft strip", .stiffnessWarp = 0.2, .stiffnessWeft = 0.2, .friction = 0.5};
+constexpr double stripHeldUp = 20.0;
+constexpr double stripWide = 3.0;
+
+// Where a strip is that lies along z and rises to a hand `stripHeldUp` over (0, 0), at `fromHand` along it.
+Vec3 onChain(double fromHand,
+             double a,
+             double x) {
+    const double inAir = std::sqrt(stripHeldUp * stripHeldUp + 2.0 * a * stripHeldUp);
+    const double leavesAt = -a * std::acosh(1.0 + stripHeldUp / a);
+    const double along = inAir - fromHand;  // from where it leaves the floor
+    return along > 0.0 ? Vec3{x, lyingAt + std::sqrt(a * a + along * along) - a, leavesAt + a * std::asinh(along / a)}
+                       : Vec3{x, lyingAt, leavesAt + along};
+}
+
+// Enough of the strip lies: friction can hold twice what pulls, and nothing moves.
+Case heldByFriction(double particles) {
+    constexpr double curve = 10.0;  // a
+    constexpr double lying = 40.0;
+    const double whole = std::sqrt(stripHeldUp * stripHeldUp + 2.0 * curve * stripHeldUp) + lying;
+    Case made{.test = "floor",
+              .group = "floor",
+              .title = "Strip held up at one end stays",
+              .name = "a strip held 20 cm up at one end, 40 cm of it lie on the floor",
+              .particles = particles,
+              .properties = {Property::Friction, Property::Weight, Property::Rest},
+              .added = frictionAdded,
+              .says = std::format("A soft strip lies on the floor, and its end is held {:.0f} cm up. The part in the air pulls at "
+                                  "the lying part with the weight of {:.0f} cm of strip, and friction of {:.1f} holds what lies "
+                                  "with the weight of {:.0f} cm. That is enough: nothing should move, and the strip should keep "
+                                  "the dashed curve. Without friction the lying part would be drawn in.",
+                                  stripHeldUp, curve, softStrip.friction, softStrip.friction * lying)};
+    Setup setup;
+    setup.ground = true;
+    setup.sheet(stripWide, whole, setup.document.add(softStrip), particles, {});
+    setup.bent.back() = [=](Vec2 at) { return onChain(whole / 2.0 - at.y, curve, at.x); };
+    Bench bench(setup, made, 300);
+    std::vector<Vec3>& shown = made.right.emplace_back();
+    for (int i = 0; i <= 60; ++i) {
+        shown.push_back(onChain(whole * i / 60.0, curve, 0.0));
+    }
+    const std::vector<Vec3> atTheStart = bench.at(0);
+    const double halfWay = onChain(0.0, curve, 0.0).z - onChain(whole, curve, 0.0).z - lying;  // of the part in the air
+    uint32_t end = 0, half = 0;
+    for (uint32_t i = 0; i < atTheStart.size(); ++i) {
+        if (atTheStart[i].y > lyingAt + stripHeldUp - 0.01) {
+            bench.pin(0, i);
+        }
+        if (atTheStart[i].z < atTheStart[end].z) {
+            end = i;
+        }
+        if (std::abs(atTheStart[i].z + halfWay / 2.0) < std::abs(atTheStart[half].z + halfWay / 2.0)) {
+            half = i;
+        }
+    }
+    bench.step(300);
+    made.asked.push_back({"way the lying end is drawn towards the hand", 0, std::abs(bench.at(0)[end].z - atTheStart[end].z), 0.3, "cm"});
+    made.asked.push_back(
+        {"height over the floor, half way to the hand", atTheStart[half].y - lyingAt, bench.at(0)[half].y - lyingAt, 1, "cm"});
+    askAtRest(made, bench);
+    return made;
+}
+
+// A hand lifts the end of a strip that lies on the floor, slowly. The lying part is drawn along as soon as the part in
+// the air pulls with more than friction holds, so on the way and at the end the two are equal: a = friction · lying,
+// and lying + sqrt(up² + 2 · a · up) is the whole strip.
+Case drawnAlongByALift(double particles) {
+    constexpr double whole = 40.0;
+    constexpr int lifting = 150, resting = 150;  // steps
+    const double sum = 2.0 * whole + 2.0 * softStrip.friction * stripHeldUp;
+    const double lies = (sum - std::sqrt(sum * sum - 4.0 * (whole * whole - stripHeldUp * stripHeldUp))) / 2.0;
+    const double curve = softStrip.friction * lies;
+    const double drawn = whole + onChain(whole, curve, 0.0).z;
+    Case made{.test = "floor",
+              .group = "floor",
+              .title = "Strip drawn along by a lift",
+              .name = "a hand lifts the end of a strip 20 cm from the floor",
+              .particles = particles,
+              .properties = {Property::Friction, Property::Weight, Property::Hand},
+              .added = frictionAdded,
+              .says = std::format("A soft strip of {:.0f} cm lies on the floor. A hand lifts its end straight up to {:.0f} cm in "
+                                  "{:.1f} s. The part in the air draws the lying part along against its friction of {:.1f}. At the "
+                                  "end {:.1f} cm should still lie, drawn {:.1f} cm towards the hand, and the strip should hang in "
+                                  "the dashed curve. Without friction it would be drawn in until it hangs straight down.",
+                                  whole, stripHeldUp, lifting / 60.0, softStrip.friction, lies, drawn)};
+    Setup setup;
+    setup.ground = true;
+    setup.sheet(stripWide, whole, setup.document.add(softStrip), particles, {});
+    setup.bent.back() = [=](Vec2 at) { return Vec3{at.x, lyingAt, at.y - whole / 2.0}; };
+    Bench bench(setup, made, lifting + resting);
+    std::vector<Vec3>& shown = made.right.emplace_back();
+    for (int i = 0; i <= 60; ++i) {
+        shown.push_back(onChain(whole * i / 60.0, curve, 0.0));
+    }
+    const std::vector<Vec3> atTheStart = bench.at(0);
+    const uint32_t hand = bench.nearest(0, {0, lyingAt, 0});
+    uint32_t end = 0;
+    for (uint32_t i = 0; i < atTheStart.size(); ++i) {
+        if (atTheStart[i].z < atTheStart[end].z) {
+            end = i;
+        }
+    }
+    bench.hold(static_cast<int>(hand));
+    for (int i = 1; i <= lifting + resting; ++i) {
+        bench.lead(0, hand, atTheStart[hand] + Vec3{0, stripHeldUp * std::min(1.0, static_cast<double>(i) / lifting), 0});
+        bench.step();
+    }
+    // The chain leaves the floor flat, so it is still within `onIt` of the floor for sqrt(2 · a · onIt) more.
+    constexpr double onIt = 0.05;
+    double leaves = bench.at(0)[end].z;
+    for (const Vec3& at : bench.at(0)) {
+        if (at.y < lyingAt + onIt) {
+            leaves = std::max(leaves, at.z);
+        }
+    }
+    made.asked.push_back({"way the far end is drawn towards the hand", drawn, bench.at(0)[end].z - atTheStart[end].z, 0.15 * drawn, "cm"});
+    made.asked.push_back({"how much of the strip is within 0.05 cm of the floor at the end", lies + std::sqrt(2.0 * curve * onIt),
+                          leaves - bench.at(0)[end].z, 0.15 * lies, "cm"});
     askAtRest(made, bench);
     return made;
 }
@@ -6740,6 +6925,11 @@ int main(int argc,
                 }
                 ask([=] { return hangsOntoTheFloor(particles); });
                 ask([=] { return liftedFromTheFloor(particles); });
+                for (const double speed : {50.0, 100.0, 200.0}) {
+                    ask([=] { return slidesToAStop(speed, particles); });
+                }
+                ask([=] { return heldByFriction(particles); });
+                ask([=] { return drawnAlongByALift(particles); });
             }
             if (wanted("stiffness")) {
                 for (const double stiffness : {300.0, 1000.0}) {

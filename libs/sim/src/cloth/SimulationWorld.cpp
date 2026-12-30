@@ -541,36 +541,79 @@ void easeOfNodes(PatternGrid& grid,
     }
 }
 
-// After a solve of the lengths: a plane lets go of each particle that it has to pull at, if the particle would rise by
-// more than `tolerance` when let go, as far as it can be told for the particle alone (`alone`); and the floor holds
-// each that the solve moved under it by more than that. Whether any did: the lengths are then solved anew.
-// O(particles).
-// TODO(refactor/solver): cloth slides on the floor as on ice. It holds with friction.
-bool floorHoldsOthers(std::vector<HeldOnPlane>& heldInOut,
-                      std::span<const Vec3> positions,
-                      std::span<const Vec3> moves,
-                      std::span<const double> inverseMasses,
-                      std::span<const Symmetric3> alone,
-                      double level,
-                      double tolerance) {
+// The three below look at the held particles after a solve of the lengths and say whether any of them is held another
+// way now, by more than `tolerance`, in cm: the lengths are then solved anew.
+
+// A plane lets go of each particle that it has to pull at to keep it, if the particle would rise when let go, as far
+// as it can be told for the particle alone (`alone`). O(held).
+bool planesLetGo(std::vector<HeldOnPlane>& heldInOut,
+                 std::span<const Symmetric3> alone,
+                 double tolerance) {
+    return std::erase_if(heldInOut, [&](const HeldOnPlane& held) {
+               return held.left * dot(held.normal, alone[held.particle] * held.normal) > tolerance;
+           }) > 0;
+}
+
+Vec3 alongPlane(Vec3 vector,
+                Vec3 normal) {
+    return vector - normal * dot(vector, normal);
+}
+
+// Friction pulls each particle back to where it grips with the fabric's friction times what presses it on now, and
+// with less while it is nearer than `gives` to there. `positions` and `moves` are where the solve puts the particles.
+// O(held).
+bool gripsChange(std::span<HeldOnPlane> heldInOut,
+                 std::span<const Vec3> positions,
+                 std::span<const Vec3> moves,
+                 std::span<const double> inverseMasses,
+                 double friction,
+                 double gives,
+                 double tolerance) {
+    bool changed = false;
+    for (HeldOnPlane& held : heldInOut) {
+        const double far = length(alongPlane(positions[held.particle] + moves[held.particle] - held.gripsAt, held.normal));
+        const double grip = friction * std::max(0.0, -held.left) / std::max(far, gives);
+        changed = changed || std::abs(grip - held.grip) * far * inverseMasses[held.particle] > tolerance;
+        held.grip = grip;
+    }
+    return changed;
+}
+
+// The floor holds each particle that the solve moved under it. O(particles).
+bool floorHoldsMore(std::vector<HeldOnPlane>& heldInOut,
+                    std::span<const Vec3> positions,
+                    std::span<const Vec3> moves,
+                    std::span<const double> inverseMasses,
+                    double level,
+                    double tolerance) {
     const std::size_t before = heldInOut.size();
-    std::erase_if(heldInOut,
-                  [&](const HeldOnPlane& held) { return held.left * dot(held.normal, alone[held.particle] * held.normal) > tolerance; });
-    const std::size_t kept = heldInOut.size();
     for (std::size_t k = 0; k < positions.size(); ++k) {
         if (positions[k].y + moves[k].y < level - tolerance && inverseMasses[k] > 0.0) {
-            heldInOut.push_back({.particle = static_cast<uint32_t>(k), .normal = {0, 1, 0}, .level = level});
+            const Vec3 lands = positions[k] + moves[k];
+            heldInOut.push_back(
+                {.particle = static_cast<uint32_t>(k), .normal = {0, 1, 0}, .level = level, .gripsAt = {lands.x, level, lands.z}});
         }
     }
-    return kept != before || heldInOut.size() != kept;
+    return heldInOut.size() != before;
+}
+
+// A particle that slid: where it grips follows it, `gives` behind. O(held).
+void gripsFollow(std::span<HeldOnPlane> heldInOut,
+                 std::span<const Vec3> positions,
+                 double gives) {
+    for (HeldOnPlane& held : heldInOut) {
+        const Vec3 pulled = alongPlane(positions[held.particle] - held.gripsAt, held.normal);
+        if (const double far = length(pulled); far > gives) {
+            held.gripsAt = held.gripsAt + pulled * (1.0 - gives / far);
+        }
+    }
 }
 
 // A held particle moves only along its plane: what a vector has along the plane's normal is taken out. O(held).
 void keepOnPlanes(std::span<Vec3> vectorsInOut,
                   std::span<const HeldOnPlane> held) {
     for (const HeldOnPlane& each : held) {
-        Vec3& vector = vectorsInOut[each.particle];
-        vector = vector - each.normal * dot(vector, each.normal);
+        vectorsInOut[each.particle] = alongPlane(vectorsInOut[each.particle], each.normal);
     }
 }
 
@@ -582,6 +625,15 @@ void leaveToPlanes(std::span<Vec3> leftInOut,
         const double along = dot(left, each.normal);
         each.left += along;
         left = left - each.normal * along;
+    }
+}
+
+// What friction changes of the pulls when the particles move by `moves`. O(held).
+void addChangeOfGrips(std::span<Vec3> changedInOut,
+                      std::span<const Vec3> moves,
+                      std::span<const HeldOnPlane> held) {
+    for (const HeldOnPlane& each : held) {
+        changedInOut[each.particle] = changedInOut[each.particle] + alongPlane(moves[each.particle], each.normal) * each.grip;
     }
 }
 
@@ -674,8 +726,13 @@ int keepLengths(const PanelMotion& motion,
         solve.direction[k] = motion.positions[k] - asPartBegan[k] + solve.moves[k];
     }
     changeOfPulls(solve.changed, solve.direction, work, triangles, seconds);
+    addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
     for (std::size_t k = 0; k < count; ++k) {
         solve.left[k] = (motion.positions[k] - asPartBegan[k]) * work.masses[k] - solve.changed[k];
+    }
+    for (const HeldOnPlane& held : solve.onPlanes) {
+        solve.left[held.particle] =
+            solve.left[held.particle] - alongPlane(asPartBegan[held.particle] - held.gripsAt, held.normal) * held.grip;
     }
     for (std::size_t t = 0; t < triangles.size(); ++t) {
         const StrainedTriangle& now = solve.strained[t];
@@ -712,6 +769,7 @@ int keepLengths(const PanelMotion& motion,
     int iterations = 0;
     while (offMost > tolerance && iterations < settings.mostLengthIterations && before > 0.0) {
         changeOfPulls(solve.changed, solve.direction, work, triangles, seconds);
+        addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
         double along = 0.0;
         for (std::size_t k = 0; k < count; ++k) {
             along += dot(solve.direction[k], solve.changed[k]);
@@ -856,15 +914,20 @@ Moved moveParticles(PanelMotion& motion,
             moved.lengthIterations += iterations;
             moved.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
             moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
-            const bool others =
-                floorInReach && floorHoldsOthers(work.stretch.onPlanes, motion.positions, work.stretch.moves, work.inverseMasses,
-                                                 work.stretch.alone, floorLevel, settings.lengthTolerance);
+            std::vector<HeldOnPlane>& held = work.stretch.onPlanes;
+            const bool letGo = planesLetGo(held, work.stretch.alone, settings.lengthTolerance);
+            const bool gripped = gripsChange(held, motion.positions, work.stretch.moves, work.inverseMasses, mesh.friction,
+                                             settings.gripGives, settings.lengthTolerance);
+            const bool more = floorInReach && floorHoldsMore(held, motion.positions, work.stretch.moves, work.inverseMasses, floorLevel,
+                                                             settings.lengthTolerance);
+            const bool others = letGo || gripped || more;
             moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
             if (!others) {
                 break;
             }
         }
         moveBySolve(motion, work.stretch.moves, part);
+        gripsFollow(work.stretch.onPlanes, motion.positions, settings.gripGives);
         moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
     }
     double lowestHeight = std::numeric_limits<double>::infinity();
@@ -1261,7 +1324,8 @@ void SimulationWorld::prepareBends() {
 }
 
 // TODO(refactor/solver): the parts of the solver come into step(), each with its physics rating. Until then cloth
-// falls through the air to the ground, keeps its lengths and bends: no avatar, no seam, no cloth against cloth, no friction.
+// falls through the air to the ground, keeps its lengths and bends: no avatar, no seam, no cloth against cloth, and
+// friction on the floor alone.
 // O(particles + triangles) of the panels that move. It asks for no memory and copies no particle data.
 Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (empty()) {

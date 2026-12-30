@@ -88,6 +88,9 @@ struct SolverSettings {
     // A plane lets go of a particle that the cloth lifts off it, and holds one that the solve of the lengths put through
     // it. The lengths are then solved again, up to this many times in a part of a step.
     int mostPlaneRounds = 4;
+    // How far friction lets a particle be pulled from where it grips before it slides. Smaller holds cloth at rest
+    // more exactly, and takes more rounds.
+    double gripGives = 0.005_cm;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -150,14 +153,19 @@ struct PatternGrid {
     std::vector<Vec3> ofNode;            // what the solve gathers at the nodes
 };
 
-// A particle that a plane holds: it stays where dot(normal, its position) is `level`, and moves only along the plane.
-// A plane pushes and never pulls, so it holds a particle only while the cloth presses the particle on it. The floor is
-// one plane, the same for every particle that reaches it.
+// A particle that a plane holds: it stays where dot(normal, its position) is `level`. A plane pushes and never pulls,
+// so it holds a particle only while the cloth presses the particle on it. The floor is one plane, the same for every
+// particle that reaches it.
+// Friction holds the particle where it grips the plane, as a spring that gives a little: it pulls the particle back by
+// `grip` for each cm, and never with more than the fabric's friction times what presses the particle on (Coulomb).
+// Pulled harder the particle slides, and where it grips follows it.
 struct HeldOnPlane {
     uint32_t particle = 0;
     Vec3 normal;  // 1 long, to the side the particle stays on
     double level = 0.0_cm;
     double left = 0.0;  // of the equations along the normal, in g cm: under 0 while the cloth presses the particle on
+    Vec3 gripsAt;       // on the plane
+    double grip = 0.0;  // g: as a weight in the equations
 };
 
 // What the solve of a panel's lengths works in (keepLengths).
