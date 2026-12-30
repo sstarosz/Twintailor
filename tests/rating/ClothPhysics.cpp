@@ -172,7 +172,9 @@ constexpr const char* nameOf(Triangles kind,
     return "";
 }
 
-// A rectangle's particles and triangles made anew in a pattern, its particles as far apart as the mesher's.
+// A rectangle's particles and triangles made anew in a pattern, its particles as far apart as the mesher's. Where the
+// mesher laid a row of particles along a straight line across the sheet (see `rowOnTheLine`),
+// the pattern has one too: a row of its own, or a particle more in each row that the line crosses.
 void makeOf(PanelMesh& mesh,
             Triangles kind) {
     Vec2 low{1e9, 1e9};
@@ -184,9 +186,32 @@ void makeOf(PanelMesh& mesh,
     const double width = turned ? high.y - low.y : high.x - low.x;
     const double height = turned ? high.x - low.x : high.y - low.y;
     const bool even = kind == Triangles::EvenAlong || kind == Triangles::EvenAcross;
-    const int columns = std::max(1, static_cast<int>(std::lround(width / mesh.particleDistance)));
-    const int rows =
-        std::max(1, static_cast<int>(std::lround(height / (mesh.particleDistance * (even ? std::numbers::sqrt3 / 2.0 : 1.0)))));
+    // The line, if there is one: at which share of the width it crosses the rows, or at which share of the height it
+    // lies along them.
+    double crossesAt = -1.0;
+    double liesAt = -1.0;
+    if (!mesh.creases.empty()) {
+        const Vec2 from = mesh.creases.front().start - low;
+        const bool upright = std::abs(mesh.creases.front().end.x - mesh.creases.front().start.x) < 1e-9;
+        (upright != turned ? crossesAt : liesAt) = upright ? from.x / (high.x - low.x) : from.y / (high.y - low.y);
+    }
+    // As many columns and rows as come nearest the particles' distance, of those that have one on the line.
+    const auto howMany = [](double length, double apart, double lineAt) {
+        const double wanted = std::max(1.0, length / apart);
+        int best = std::max(1, static_cast<int>(std::lround(wanted)));
+        if (lineAt > 0.0) {
+            double least = 1e12;
+            for (int count = std::max(1, static_cast<int>(wanted * 0.6)); count <= static_cast<int>(wanted * 1.6) + 1; ++count) {
+                const double misses = std::abs(lineAt * count - std::round(lineAt * count)) * 1e6 + std::abs(count - wanted);
+                if (misses < least) {
+                    least = misses, best = count;
+                }
+            }
+        }
+        return best;
+    };
+    const int columns = howMany(width, mesh.particleDistance, crossesAt);
+    const int rows = howMany(height, mesh.particleDistance * (even ? std::numbers::sqrt3 / 2.0 : 1.0), liesAt);
     std::vector<std::vector<uint32_t>> inRow(static_cast<std::size_t>(rows) + 1);
     std::vector<Vec2> points;
     for (int row = 0; row <= rows; ++row) {
@@ -195,6 +220,11 @@ void makeOf(PanelMesh& mesh,
             const double along = shifted ? std::clamp(column - 0.5, 0.0, static_cast<double>(columns)) : column;
             inRow[static_cast<std::size_t>(row)].push_back(static_cast<uint32_t>(points.size()));
             points.push_back({width * along / columns, height * row / rows});
+            // A row shifted by half has no particle on a line that crosses it: one more, between the two beside it.
+            if (shifted && crossesAt > 0.0 && std::abs(along + 0.5 - crossesAt * columns) < 1e-6) {
+                inRow[static_cast<std::size_t>(row)].push_back(static_cast<uint32_t>(points.size()));
+                points.push_back({width * crossesAt, height * row / rows});
+            }
         }
     }
     std::vector<std::array<uint32_t, 3>> triangles;
@@ -230,6 +260,8 @@ void makeOf(PanelMesh& mesh,
     mesh.points = std::move(points);
     mesh.triangles = std::move(triangles);
     mesh.edges.clear();  // of the mesher's particles: a sheet made anew is sewn to nothing
+    mesh.creases.clear();
+    mesh.hinges.clear();
 }
 
 struct Setup {
@@ -5910,6 +5942,18 @@ void writeJson(std::ostream& out,
 // The sizes of particles named after --sizes, as in 2,1.
 constexpr const char* topologyAdded = "2026-12-30 17:00";
 
+// A row of particles along a straight line across a sheet, from a place on one edge to a place on another, where the
+// cloth is as flat and bends as anywhere else. What is held up to that line is held up to it exactly; without it the
+// last held particles lie somewhere before the line, and the cloth is free from there.
+// The mesher lays such a row along a crease only, and a crease of no angle is none: it is one of a hundredth of a
+// degree, which lifts the end of 10 cm of cloth by 0.002 cm.
+void rowOnTheLine(Setup& setup,
+                  PanelId sheet,
+                  EdgePoint from,
+                  EdgePoint to) {
+    setup.document.add(sheet, Crease{.line = lineOnEdges(setup.document, sheet, from, to).line.line(), .angle = 0.01});
+}
+
 // The answers of one question for a strip of each kind of triangles: each is asked, and how far the kinds lie apart.
 // A set-up is as right as its worst answer, so one kind that is off shows.
 void askOfEachKind(Case& made,
@@ -6006,8 +6050,11 @@ Case droopingOfEachKind(double stiffness,
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.name = "stiff", .stiffnessWarp = stiffness, .stiffnessWeft = stiffness});
     for (std::size_t k = 0; k < allTriangles.size(); ++k) {
-        setup.sheet(held + length, wide, fabric, particles,
-                    {{(length - held) / 2.0, 100, beside * (2.0 - static_cast<double>(k))}, {1, 0, 0}, {0, 0, -1}});
+        OpRef<Rect> rect;
+        const PanelId sheet =
+            setup.sheet(held + length, wide, fabric, particles,
+                        {{(length - held) / 2.0, 100, beside * (2.0 - static_cast<double>(k))}, {1, 0, 0}, {0, 0, -1}}, &rect);
+        rowOnTheLine(setup, sheet, {rect.bottom(), held / (held + length)}, {rect.top(), length / (held + length)});
         setup.triangles.back() = allTriangles[k];
     }
     Bench bench(setup, made, 360);
@@ -6062,7 +6109,9 @@ Case swingingOfEachKind(double particles) {
     Setup setup;
     const FabricId card = setup.document.add(asStiffAs(stiffness));
     for (std::size_t k = 0; k < allTriangles.size(); ++k) {
-        setup.sheet(wide, held + tall, card, particles, {});
+        OpRef<Rect> rect;
+        const PanelId sheet = setup.sheet(wide, held + tall, card, particles, {}, &rect);
+        rowOnTheLine(setup, sheet, {rect.left(), held / (held + tall)}, {rect.right(), tall / (held + tall)});
         setup.triangles.back() = allTriangles[k];
         const double behind = beside * (2.0 - static_cast<double>(k));
         setup.bent.back() = [=](Vec2 at) {
