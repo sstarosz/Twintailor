@@ -148,9 +148,94 @@ struct Laid {
     Vec3 middle, across, up;
 };
 
+// How a sheet is made of triangles: as the program's mesher makes them, in no pattern, or in a pattern, to see what
+// of the cloth's behaviour comes from its triangles and not from its fabric.
+enum class Triangles : uint8_t {
+    Mesher,
+    EvenAlong,       // even triangles in rows along the sheet's width
+    EvenAcross,      // and in rows along its height
+    SquaresOneWay,   // squares, each cut along the same diagonal
+    SquaresCrossed,  // squares, each cut along the other diagonal than the squares beside it
+};
+constexpr std::array allTriangles{Triangles::Mesher, Triangles::EvenAlong, Triangles::EvenAcross, Triangles::SquaresOneWay,
+                                  Triangles::SquaresCrossed};
+// `alongWidth` says that the sheet is a strip that is as long as its width, not its height.
+constexpr const char* nameOf(Triangles kind,
+                             bool alongWidth) {
+    switch (kind) {
+    case Triangles::Mesher: return "the mesher's";
+    case Triangles::EvenAlong: return alongWidth ? "even, rows along the strip" : "even, rows across the strip";
+    case Triangles::EvenAcross: return alongWidth ? "even, rows across the strip" : "even, rows along the strip";
+    case Triangles::SquaresOneWay: return "squares cut one way";
+    case Triangles::SquaresCrossed: return "squares cut both ways";
+    }
+    return "";
+}
+
+// A rectangle's particles and triangles made anew in a pattern, its particles as far apart as the mesher's.
+void makeOf(PanelMesh& mesh,
+            Triangles kind) {
+    Vec2 low{1e9, 1e9};
+    Vec2 high{-1e9, -1e9};
+    for (const Vec2 at : mesh.points) {
+        low = {std::min(low.x, at.x), std::min(low.y, at.y)}, high = {std::max(high.x, at.x), std::max(high.y, at.y)};
+    }
+    const bool turned = kind == Triangles::EvenAcross;  // made with width and height changed over, and turned back
+    const double width = turned ? high.y - low.y : high.x - low.x;
+    const double height = turned ? high.x - low.x : high.y - low.y;
+    const bool even = kind == Triangles::EvenAlong || kind == Triangles::EvenAcross;
+    const int columns = std::max(1, static_cast<int>(std::lround(width / mesh.particleDistance)));
+    const int rows =
+        std::max(1, static_cast<int>(std::lround(height / (mesh.particleDistance * (even ? std::numbers::sqrt3 / 2.0 : 1.0)))));
+    std::vector<std::vector<uint32_t>> inRow(static_cast<std::size_t>(rows) + 1);
+    std::vector<Vec2> points;
+    for (int row = 0; row <= rows; ++row) {
+        const bool shifted = even && row % 2 == 1;  // by half a triangle, with half a one at each end
+        for (int column = 0; column <= columns + (shifted ? 1 : 0); ++column) {
+            const double along = shifted ? std::clamp(column - 0.5, 0.0, static_cast<double>(columns)) : column;
+            inRow[static_cast<std::size_t>(row)].push_back(static_cast<uint32_t>(points.size()));
+            points.push_back({width * along / columns, height * row / rows});
+        }
+    }
+    std::vector<std::array<uint32_t, 3>> triangles;
+    for (std::size_t row = 0; row < static_cast<std::size_t>(rows); ++row) {
+        const std::vector<uint32_t>& lower = inRow[row];
+        const std::vector<uint32_t>& upper = inRow[row + 1];
+        std::size_t i = 0;
+        std::size_t j = 0;
+        while (i + 1 < lower.size() || j + 1 < upper.size()) {
+            // The next triangle stands on the lower row or hangs from the upper: the one whose new corner comes first.
+            // Squares have both at once: which goes first is the diagonal the square is cut along.
+            bool onLower = j + 1 == upper.size() || (i + 1 < lower.size() && points[lower[i + 1]].x < points[upper[j + 1]].x - 1e-9);
+            if (!even && i + 1 < lower.size() && j + 1 < upper.size()) {
+                onLower = i == j ? kind == Triangles::SquaresOneWay || (row + i) % 2 == 0 : i < j;
+            }
+            if (onLower) {
+                triangles.push_back({lower[i], lower[i + 1], upper[j]});
+                ++i;
+            } else {
+                triangles.push_back({lower[i], upper[j + 1], upper[j]});
+                ++j;
+            }
+        }
+    }
+    for (Vec2& at : points) {
+        at = turned ? Vec2{low.x + at.y, low.y + at.x} : low + at;
+    }
+    if (turned) {
+        for (auto& triangle : triangles) {
+            std::swap(triangle[1], triangle[2]);  // counter-clockwise again
+        }
+    }
+    mesh.points = std::move(points);
+    mesh.triangles = std::move(triangles);
+    mesh.edges.clear();  // of the mesher's particles: a sheet made anew is sewn to nothing
+}
+
 struct Setup {
     Document document;
     std::vector<Laid> laid;                       // by panel
+    std::vector<Triangles> triangles;             // by panel
     std::vector<std::function<Vec3(Vec2)>> bent;  // instead, if it is not flat
     std::vector<uint32_t> pinned;                 // panels held still
     BodySurface body;
@@ -169,6 +254,7 @@ struct Setup {
             *rect = made;
         }
         laid.push_back(where);
+        triangles.push_back(Triangles::Mesher);
         bent.emplace_back();
         return panel;
     }
@@ -188,6 +274,11 @@ public:
         m_mesh = sim::meshOf(setup.document, evaluate(setup.document));
         if (m_mesh.panels.size() != setup.laid.size()) {
             throw std::runtime_error(into.name + ": a panel has no m_cloth.");
+        }
+        for (std::size_t p = 0; p < m_mesh.panels.size(); ++p) {
+            if (setup.triangles[p] != Triangles::Mesher) {
+                makeOf(m_mesh.panels[p], setup.triangles[p]);
+            }
         }
         cloth::ClothMotion start;
         for (std::size_t p = 0; p < m_mesh.panels.size(); ++p) {
@@ -5817,6 +5908,216 @@ void writeJson(std::ostream& out,
 }
 
 // The sizes of particles named after --sizes, as in 2,1.
+constexpr const char* topologyAdded = "2026-12-30 17:00";
+
+// The answers of one question for a strip of each kind of triangles: each is asked, and how far the kinds lie apart.
+// A set-up is as right as its worst answer, so one kind that is off shows.
+void askOfEachKind(Case& made,
+                   const std::string& what,
+                   double right,
+                   std::span<const double> got,
+                   double halfAt,
+                   const std::string& unit,
+                   bool alongWidth) {
+    for (std::size_t k = 0; k < got.size(); ++k) {
+        made.asked.push_back({what + ", " + nameOf(allTriangles[k], alongWidth), right, got[k], halfAt, unit});
+    }
+    const auto [least, most] = std::ranges::minmax(got);
+    made.asked.push_back({"the kinds apart, in % of the right answer", 0, 100.0 * (most - least) / right, 10, "%"});
+}
+
+// Five strips of one fabric hang side by side, each made of other triangles. The fabric decides how far they stretch.
+Case hungOfEachKind(HungCut cut,
+                    double particles) {
+    const std::string way = cut == HungCut::Warp ? "warp" : "bias";
+    Case made{.test = "topology",
+              .group = "topology",
+              .title = "Strips of other triangles stretch alike",
+              .label = way,
+              .name = "five strips of other triangles, hung along their " + way,
+              .particles = particles,
+              .properties = {Property::Stretch},
+              .added = topologyAdded};
+    const double right = longerByItsWeight(cut, stretchy, hungWeight);
+    made.says =
+        "Five strips of one fabric hang from their upper edge, each made of other triangles: from the left the mesher's, even "
+        "triangles in rows across the strip and in rows along it, squares cut one way and squares cut both ways. All should get longer by " +
+        words("%.2f", right) + " cm, to the dashed lines: the fabric decides that, not the triangles.";
+    constexpr double beside = 14.0;
+    Setup setup;
+    for (std::size_t k = 0; k < allTriangles.size(); ++k) {
+        addHungStrip(setup, cut, stretchy, hungWeight, particles, beside * (static_cast<double>(k) - 2.0));
+        setup.triangles.back() = allTriangles[k];
+    }
+    Bench bench(setup, made, 300);
+    std::vector<std::vector<Vec3>> atTheStart;
+    for (uint32_t p = 0; p < allTriangles.size(); ++p) {
+        pinUpperEdge(bench, p);
+        atTheStart.push_back(bench.at(p));
+    }
+    bench.step(300);
+    // The middle half is asked, away from the pinned edge, which cannot get narrower: it gets longer by half (see
+    // `hanging`). The rows of particles nearest a quarter and three quarters down differ from kind to kind, so each
+    // particle near one tells where a particle right at it would be: a strip under its own weight falls by
+    // down * (2 - down) of what its lower end does.
+    const auto fallsAt = [](double down) { return down * (2.0 - down); };
+    std::vector<double> longer;
+    for (uint32_t p = 0; p < allTriangles.size(); ++p) {
+        std::array<double, 2> fell{};
+        std::array<int, 2> counted{};
+        for (uint32_t i = 0; i < bench.at(p).size(); ++i) {
+            const double down = (hungTop - atTheStart[p][i].y) / hungTall;
+            for (const std::size_t band : {std::size_t{0}, std::size_t{1}}) {
+                const double at = band ? 0.75 : 0.25;
+                if (std::abs(down - at) < 0.75 * particles / hungTall) {
+                    fell[band] += (atTheStart[p][i].y - bench.at(p)[i].y) * fallsAt(at) / fallsAt(down), ++counted[band];
+                }
+            }
+        }
+        longer.push_back(counted[0] && counted[1] ? 2.0 * (fell[1] / counted[1] - fell[0] / counted[0]) : 0.0);
+        made.right.push_back(
+            outline({{beside * (static_cast<double>(p) - 2.0), 100 - right / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, hungWide, hungTall + right));
+    }
+    askOfEachKind(made, "longer by, from its middle half", right, longer, std::max(0.2, right * 0.2), "cm", false);
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    return made;
+}
+
+// Five strips of one fabric stick out over an edge, each made of other triangles: all droop as a beam of their stiffness.
+Case droopingOfEachKind(double stiffness,
+                        double particles) {
+    Case made{
+        .test = "topology",
+        .group = "topology",
+        .title = "Strips of other triangles bend alike",
+        .label = words("stiffness %.0f", stiffness),
+        .name = words("five strips of other triangles, of stiffness %.0f, 8 cm over an edge", stiffness),
+        .particles = particles,
+        .properties = {Property::Stiffness},
+        .added = topologyAdded,
+        .says =
+            "Five strips of one fabric are held flat up to an edge and stick out 8 cm over it, each made of other triangles: from "
+            "the front the mesher's, even triangles in rows along the strip and in rows across it, squares cut one way and squares cut both "
+            "ways. All should droop to their dashed line: the fabric decides that, not the triangles."};
+    constexpr double wide = 8.0;
+    constexpr double held = 6.0;
+    constexpr double length = 8.0;
+    constexpr double beside = 11.0;
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{.name = "stiff", .stiffnessWarp = stiffness, .stiffnessWeft = stiffness});
+    for (std::size_t k = 0; k < allTriangles.size(); ++k) {
+        setup.sheet(held + length, wide, fabric, particles,
+                    {{(length - held) / 2.0, 100, beside * (2.0 - static_cast<double>(k))}, {1, 0, 0}, {0, 0, -1}});
+        setup.triangles.back() = allTriangles[k];
+    }
+    Bench bench(setup, made, 360);
+    for (uint32_t p = 0; p < allTriangles.size(); ++p) {
+        for (uint32_t i = 0; i < bench.at(p).size(); ++i) {
+            if (bench.at(p)[i].x < 0.01) {
+                bench.pin(p, i);
+            }
+        }
+    }
+    bench.step(360);
+    const std::vector<Vec3> bent = bentLine(bendOf(stiffness, Fabric{}.weight), length, 0);
+    const double right = -bent.back().y;
+    std::vector<double> drooped;
+    for (uint32_t p = 0; p < allTriangles.size(); ++p) {
+        double end = 0.0;
+        int ends = 0;
+        for (uint32_t i = 0; i < bench.at(p).size(); ++i) {
+            if (bench.flat()[p][i].x > (held + length) / 2.0 - 0.01) {
+                end += 100.0 - bench.at(p)[i].y, ++ends;
+            }
+        }
+        drooped.push_back(ends ? end / ends : 0.0);
+        showLine(made, bent, [&](Vec3 at) { return at + Vec3{0, 100, beside * (2.0 - static_cast<double>(p)) + wide / 2.0}; });
+    }
+    askOfEachKind(made, "way its end droops", right, drooped, std::max(0.1, right * 0.2), "cm", true);
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    return made;
+}
+
+// Five strips of card hang from their held ends, each made of other triangles, are bent aside and let go: all swing as
+// often as their stiffness, their weight and gravity say (see `swinging`).
+Case swingingOfEachKind(double particles) {
+    constexpr double stiffness = 1000.0;
+    constexpr double held = 4.0;
+    constexpr double wide = 6.0;
+    constexpr double tall = 12.0;
+    constexpr double aside = 3.0;
+    constexpr double beside = 9.0;
+    Case made{
+        .test = "topology",
+        .group = "topology",
+        .title = "Strips of other triangles swing alike",
+        .name = "five strips of card of other triangles swing",
+        .particles = particles,
+        .properties = {Property::Stiffness},
+        .added = topologyAdded,
+        .says =
+            "Five strips of card are held at their top, bent 3 cm aside and let go, each made of other triangles: from the front "
+            "the mesher's, even triangles in rows across the strip and in rows along it, squares cut one way and squares cut both ways. All "
+            "should swing 3.3 times a second, together: the fabric decides that, not the triangles."};
+    Setup setup;
+    const FabricId card = setup.document.add(asStiffAs(stiffness));
+    for (std::size_t k = 0; k < allTriangles.size(); ++k) {
+        setup.sheet(wide, held + tall, card, particles, {});
+        setup.triangles.back() = allTriangles[k];
+        const double behind = beside * (2.0 - static_cast<double>(k));
+        setup.bent.back() = [=](Vec2 at) {
+            const double down = (tall - held) / 2.0 - at.y;
+            const double part = std::max(0.0, down / tall);
+            return Vec3{aside * part * part * (6.0 - 4.0 * part + part * part) / 3.0, 100.0 - down, at.x + behind};
+        };
+    }
+    constexpr int steps = 120;
+    Bench bench(setup, made, steps, 3 * framesShown);
+    std::vector<std::vector<uint32_t>> ends(allTriangles.size());
+    for (uint32_t p = 0; p < allTriangles.size(); ++p) {
+        for (uint32_t i = 0; i < bench.at(p).size(); ++i) {
+            if (bench.flat()[p][i].y > (tall - held) / 2.0 - 0.01) {
+                bench.pin(p, i);
+            }
+            if (bench.flat()[p][i].y < -(held + tall) / 2.0 + 0.01) {
+                ends[p].push_back(i);
+            }
+        }
+    }
+    const auto swung = [&](uint32_t p) {
+        double sum = 0.0;
+        for (const uint32_t i : ends[p]) {
+            sum += bench.at(p)[i].x;
+        }
+        return sum / static_cast<double>(ends[p].size());
+    };
+    std::vector<double> before;
+    std::vector<std::vector<double>> through(allTriangles.size());  // when each strip's end goes through the middle, in s
+    for (uint32_t p = 0; p < allTriangles.size(); ++p) {
+        before.push_back(swung(p));
+    }
+    for (int i = 1; i <= steps; ++i) {
+        bench.step();
+        for (uint32_t p = 0; p < allTriangles.size(); ++p) {
+            const double now = swung(p);
+            if (before[p] * now < 0.0) {
+                through[p].push_back((i - 1 + before[p] / (before[p] - now)) / 60.0);
+            }
+            before[p] = now;
+        }
+    }
+    const double length = tall * 0.01;
+    const double often =
+        std::sqrt(12.36 * stiffness * 1e-6 / (Fabric{}.weight * 1e-3 * std::pow(length, 4)) + 1.571 * gravity * 0.01 / length) / (2.0 * pi);
+    std::vector<double> swings;
+    for (const std::vector<double>& each : through) {
+        const std::size_t taken = std::min<std::size_t>(each.size(), 5);
+        swings.push_back(taken > 1 ? static_cast<double>(taken - 1) / 2.0 / (each[taken - 1] - each[0]) : 0.0);
+    }
+    askOfEachKind(made, "swings a second", often, swings, 0.1 * often, "1/s", false);
+    return made;
+}
+
 std::vector<double> sizesFrom(const std::string& text) {
     std::vector<double> sizes;
     std::istringstream in(text);
@@ -6003,6 +6304,15 @@ int main(int argc,
                 for (const bool gently : {true, false}) {
                     ask([=] { return carriedAlong(gently, particles); });
                 }
+            }
+            if (wanted("topology")) {
+                for (const HungCut cut : {HungCut::Warp, HungCut::Bias}) {
+                    ask([=] { return hungOfEachKind(cut, particles); });
+                }
+                for (const double stiffness : {300.0, 1000.0}) {
+                    ask([=] { return droopingOfEachKind(stiffness, particles); });
+                }
+                ask([=] { return swingingOfEachKind(particles); });
             }
             if (wanted("stiffness")) {
                 for (const double stiffness : {300.0, 1000.0}) {

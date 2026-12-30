@@ -71,6 +71,7 @@ const groups=[
 ["falls","Falls and flies","Cloth moves by its weight, the air and the speed it has."],
 ["bends","Bends and swings","Cloth bends by its stiffness, sewn cloth as one piece, and comes to rest by its damping."],
 ["stretch","Stretches","Cloth gets longer by what its fabric gives for the pull, and no more."],
+["topology","Whatever its triangles","The fabric decides how cloth stretches, bends and swings: strips of one fabric, made of other triangles, do the same."],
 ["folds","Keeps a fold","A crease or a seam turns to its angle, and what is turned over lies flat."],
 ["wrinkles","Wrinkles","Cloth with too much width keeps its length and lies in folds as wide as its stiffness asks."],
 ["seams","Seams shut and hold","All seams of a piece shut in time, with no hole where they meet, and hold the weight."],
@@ -144,6 +145,7 @@ wrinkles:(c,end)=>c.name.includes("ruffle")||c.name.includes("sleeve")?[.4,.3,po
 joined:(c,end)=>c.name.includes("ring")?[.4,.8,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]]:[...sides.front,[...pointsOf(end,p=>p[0]>-1),...pointsOf(c.right.flat())]],
 fast:(c,end)=>c.name.includes("let go")||c.name.includes("thrown")?[.3,c.name.includes("floor")?.7:.25,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]]:c.name.includes("fall")?[.6,.1,[...pointsOf(c.frames[0]),...pointsOf(c.right.flat())]]:[...sides.front,[c.frames[0],end].flatMap(f=>pointsOf(f,(p,i)=>i>=c.panels[1]))],
 tangled:(c,end)=>c.name.includes("floor")?[.35,.45,[...pointsOf(c.frames[0]),...pointsOf(end)]]:c.name.includes("pleat")?[.35,-.5,pointsOf(end)]:c.name.includes("tube")?[2.8,.2,pointsOf(end,p=>p[1]<100)]:[1.05,.15,[...pointsOf(c.frames[0]),...pointsOf(end)]],
+topology:(c,end)=>c.name.includes("hung")?[...sides.front,[...pointsOf(end),...pointsOf(c.right.flat())]]:[.75,.45,[...pointsOf(c.frames[0]),...pointsOf(end),...pointsOf(c.right.flat())]],
 // Finer cloth beside it: the place that is furthest from where it should be.
 rest:(c,end)=>{const own=pointsOf(end,(p,i)=>i<(c.panels[1]??Infinity));if(!c.right.length||!c.name.includes("finer"))return[.5,.35,own];
  const [off,at]=pointsOf(c.right.flat()).map(p=>[Math.min(...own.map(o=>Math.hypot(...o.map((v,d)=>v-p[d])))),p]).reduce((x,y)=>y[0]>x[0]?y:x);return[.5,.1,[-4,4].map(by=>at.map(v=>v+by))]}};
@@ -191,6 +193,8 @@ function paint(canvas,{width,height},c,view,time){const g=canvas.getContext("2d"
    for(const [a,b] of seams.sides)line(a,b,3.5);for(const [a,b] of seams.pairs)if(Math.hypot(f[3*a]-f[3*b],f[3*a+1]-f[3*b+1],f[3*a+2]-f[3*b+2])>.3)line(a,b,1)}
   g.drawImage(solid(new Float32Array(data),w,h,c.span*k*4),0,0);
   const flat=(x,y,z)=>{const p=turn(x,y,z);return[w/2+p[0],h/2-p[1]]};
+  // What a set-up of triangles is about: their sides, over the cloth.
+  if(c.group==="topology"){g.strokeStyle="rgba(16,20,28,.5)";g.lineWidth=.7*r;g.beginPath();for(let t=0;t<tris.length;t+=3)for(let s=0;s<3;s++){const a=tris[t+s],b=tris[t+(s+1)%3];{g.moveTo(...flat(f[3*a],f[3*a+1],f[3*a+2]));g.lineTo(...flat(f[3*b],f[3*b+1],f[3*b+2]))}}g.stroke()}
   g.strokeStyle="#39c5bb";g.lineWidth=2.5*r;g.setLineDash([8*r,6*r]);for(const line of c.right){g.beginPath();for(let i=0;i<line.length;i+=3){const p=flat(line[i],line[i+1],line[i+2]);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}g.stroke()}g.setLineDash([]);
   // The line along which the two go through each other is drawn over all cloth, as the other triangle is often hidden.
   g.lineCap="round";for(const [colour,wide] of [["#fff",5],["#e01919",2.5]]){g.strokeStyle=colour;g.lineWidth=wide*r;for(const x of cuts){const p=flat(...x[0]),q=flat(...x[x.length>1?1:0]);g.beginPath();g.moveTo(...p);g.lineTo(q[0]+.01,q[1]);g.stroke()}}g.lineCap="butt";g.lineWidth=2.5*r;
@@ -219,6 +223,7 @@ slides:f("M10 70L110 70L110 24Z",Y)+l("M44 47L76 32",G,11)+arrow(52,28,28,39),
 falls:l("M20 30C36 16 50 44 66 30S90 18 100 26",G,10)+arrow(36,48,36,70)+arrow(60,48,60,70)+arrow(84,48,84,70),
 bends:f("M8 26H56V74H8Z",Y)+l("M14 20H58C84 20 94 36 98 66",G,10),
 stretch:f("M46 8H74V60H46Z",G)+f("M40 60H80V74H40Z",Y)+arrow(96,24,96,64)+arrow(24,24,24,64)+l("M38 8H82",Y,6),
+topology:f("M20 14H100V66H20Z",G)+l("M20 14L100 66M60 14V66M20 40H100M60 14L100 40M20 40L60 66",W,3),
 folds:f("M18 22L72 12L102 26L48 38Z",G)+f("M48 38L102 26L88 66L34 74Z","#b98628")+l("M48 38L102 26",W,3,'stroke-dasharray="7 6"'),
 wrinkles:l("M22 52C22 20 36 20 38 44S52 66 54 40S68 18 70 42S84 66 86 40S98 26 98 52",G,9)+arrow(2,40,14,40)+arrow(118,40,106,40),
 seams:f("M10 16H54V66H10Z",G)+f("M66 16H110V66H66Z",B)+l("M52 24L68 30M52 37L68 43M52 50L68 56",K,5),
