@@ -125,6 +125,10 @@ struct Case {
     std::vector<Asked> asked{};
     double milliseconds = 0.0;  // a step, on average
     double lengthIterations = 0.0;
+    // What the solve of the lengths took, over all steps: iterations in one solve, and how many of a hundred solves
+    // stopped at the limit.
+    double iterationsASolve = 0.0, solvesAtLimit = 0.0;
+    std::size_t particleCount = 0;
     std::vector<std::array<uint32_t, 3>> triangles{};
     std::vector<std::size_t> panels{};                                   // where each panel's points begin
     std::vector<double> thick{};                                         // each panel's cloth, in cm
@@ -261,12 +265,17 @@ public:
             m_last = m_world.step(solverSettings);
             m_spent += m_last.whole();
             m_iterations += m_last.lengthIterations;
+            m_solves += m_last.lengthSolves;
+            m_solvesAtLimit += m_last.lengthSolvesAtLimit;
             ++m_taken;
             m_now = m_world.snapshot();
             keep();
         }
         m_into.milliseconds = m_spent / m_taken;
         m_into.lengthIterations = static_cast<double>(m_iterations) / m_taken;
+        m_into.iterationsASolve = static_cast<double>(m_iterations) / static_cast<double>(std::max(1LL, m_solves));
+        m_into.solvesAtLimit = 100.0 * static_cast<double>(m_solvesAtLimit) / static_cast<double>(std::max(1LL, m_solves));
+        m_into.particleCount = m_last.particles;
     }
     // An outfit is put on one garment at a time: `later` wait where they are laid while the others drape for so many
     // steps, and are then sewn over them.
@@ -416,7 +425,7 @@ private:
     Case& m_into;
     int m_every = 1, m_taken = 0;
     double m_spent = 0.0;
-    long long m_iterations = 0;
+    long long m_iterations = 0, m_solves = 0, m_solvesAtLimit = 0;
     std::size_t m_count = 0, m_most = 0;
     bool m_newestOnly = false;                 // the last frame is there only as the newest
     std::vector<std::size_t> m_firstTriangle;  // of each panel, in the case's triangles
@@ -6177,11 +6186,12 @@ int main(int argc,
             writeJson(json, name, cases, together == 1);
         }
         std::ofstream csv(folder / "results.csv");
-        csv << "group,case,particles cm,question,right,got,off,unit,points,ms a step\n";
+        csv << "group,case,particles cm,question,right,got,off,unit,points,ms a step,particles,iterations a solve,% of solves at the limit\n";
         for (const Case& c : cases) {
             for (const Asked& a : c.asked) {
                 csv << c.group << ",\"" << c.name << "\"," << c.particles << ",\"" << a.what << "\"," << a.right << ',' << a.got << ','
-                    << a.off() << ',' << a.unit << ',' << a.points() << ',' << c.milliseconds << '\n';
+                    << a.off() << ',' << a.unit << ',' << a.points() << ',' << c.milliseconds << ',' << c.particleCount << ','
+                    << c.iterationsASolve << ',' << c.solvesAtLimit << '\n';
                 std::printf("%-7s %-46s %g cm  %-58s right %7.2f  got %8.2f %-8s %5.0f points\n", c.group.c_str(), c.name.c_str(),
                             c.particles, a.what.c_str(), a.right, a.got, a.unit.c_str(), a.points());
             }
