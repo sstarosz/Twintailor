@@ -12,6 +12,7 @@
 #include "../Arranging.h"
 #include "../Locator.h"
 #include "../SpotsBefore.h"
+#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Normals.h"
 
@@ -579,22 +580,105 @@ bool gripsChange(std::span<HeldOnPlane> heldInOut,
     return changed;
 }
 
-// The floor holds each particle that the solve moved under it. O(particles).
-bool floorHoldsMore(std::vector<HeldOnPlane>& heldInOut,
+// A plane holds each particle that the solve moved through it. O(particles).
+bool planesHoldMore(std::vector<HeldOnPlane>& heldInOut,
+                    std::span<const Plane> nearest,
                     std::span<const Vec3> positions,
                     std::span<const Vec3> moves,
                     std::span<const double> inverseMasses,
-                    double level,
                     double tolerance) {
     const std::size_t before = heldInOut.size();
     for (std::size_t k = 0; k < positions.size(); ++k) {
-        if (positions[k].y + moves[k].y < level - tolerance && inverseMasses[k] > 0.0) {
-            const Vec3 lands = positions[k] + moves[k];
-            heldInOut.push_back(
-                {.particle = static_cast<uint32_t>(k), .normal = {0, 1, 0}, .level = level, .gripsAt = {lands.x, level, lands.z}});
+        const Plane& plane = nearest[k];
+        const Vec3 lands = positions[k] + moves[k];
+        if (const double over = dot(plane.normal, lands) - plane.level; over < -tolerance && inverseMasses[k] > 0.0) {
+            heldInOut.push_back({.particle = static_cast<uint32_t>(k),
+                                 .normal = plane.normal,
+                                 .level = plane.level,
+                                 .gripsAt = lands - plane.normal * over});
         }
     }
     return heldInOut.size() != before;
+}
+
+// The plane of the floor or of the avatar's skin, whichever a point is nearer to, if one is within `reach`.
+// O(1), with one look into the avatar's distances.
+Plane nearestPlane(Vec3 position,
+                   const Environment& environment,
+                   bool floorInReach,
+                   double reach) {
+    const double floorLevel = environment.ground.height + environment.ground.clearance;
+    double over = reach;
+    Plane nearest;
+    if (floorInReach && position.y - floorLevel < over) {
+        over = position.y - floorLevel;
+        nearest = {.normal = {0, 1, 0}, .level = floorLevel};
+    }
+    for (const Collider& collider : environment.colliders) {
+        if (!collider.enabled || !collider.geometry) {
+            continue;
+        }
+        const sim::Contact skin = collider.geometry->contact(position);
+        if (skin.distance - collider.clearance < over) {
+            over = skin.distance - collider.clearance;
+            nearest = {.normal = skin.outward, .level = dot(skin.outward, position) - over};
+        }
+    }
+    return nearest;
+}
+
+// The nearest plane of each particle that is within `reach` of one. A particle that is through its plane already is
+// held where it is, and not thrown back by the solve: the repair brings it out (bringOut). Whether any is.
+// O(particles).
+bool findNearestPlanes(std::span<Plane> planesOut,
+                       std::span<const Vec3> positions,
+                       const Environment& environment,
+                       bool floorInReach,
+                       double reach,
+                       double tolerance) {
+    bool someAreUnder = false;
+    for (std::size_t k = 0; k < positions.size(); ++k) {
+        Plane& plane = planesOut[k];
+        plane = nearestPlane(positions[k], environment, floorInReach, reach);
+        if (const double at = dot(plane.normal, positions[k]); at < plane.level) {
+            someAreUnder = someAreUnder || at < plane.level - tolerance;
+            plane.level = at;
+        }
+    }
+    return someAreUnder;
+}
+
+// A repair, not physics: cloth that is under the floor or inside the avatar, as cloth is that was arranged there, is
+// brought out, each particle straight to the nearest way out and by `way` at most. It gains no speed by that, and
+// the physics of the step then works on the cloth as it finds it. How many particles it moved. O(particles).
+std::size_t bringOut(std::span<Vec3> positionsInOut,
+                     std::span<const double> inverseMasses,
+                     const Environment& environment,
+                     double way,
+                     double tolerance) {
+    std::size_t moved = 0;
+    for (std::size_t k = 0; k < positionsInOut.size(); ++k) {
+        if (inverseMasses[k] <= 0.0) {
+            continue;
+        }
+        const Plane plane = nearestPlane(positionsInOut[k], environment, environment.ground.enabled, 0.0);
+        if (const double under = plane.level - dot(plane.normal, positionsInOut[k]); under > tolerance) {
+            positionsInOut[k] = positionsInOut[k] + plane.normal * std::min(under, way);
+            ++moved;
+        }
+    }
+    return moved;
+}
+
+// A held particle is on the plane that is nearest to it now: the skin is round, and a particle that slides over it
+// comes to another plane. One with no plane near is let go. O(held).
+void heldFollowPlanes(std::vector<HeldOnPlane>& heldInOut,
+                      std::span<const Plane> nearest) {
+    std::erase_if(heldInOut, [&](const HeldOnPlane& held) { return !std::isfinite(nearest[held.particle].level); });
+    for (HeldOnPlane& held : heldInOut) {
+        held.normal = nearest[held.particle].normal;
+        held.level = nearest[held.particle].level;
+    }
 }
 
 // A particle that slid: where it grips follows it, `gives` behind. O(held).
@@ -856,9 +940,11 @@ Moved moveParticles(PanelMotion& motion,
     const double part = deltaTime / parts;
     const Vec3 gravity = environment.gravity;
     const double floorLevel = environment.ground.height + environment.ground.clearance;
-    // No particle comes down further in a step than twice the way of the fastest one that also falls freely.
+    // No particle comes further in a step than twice the way of the fastest one that also falls freely.
     const double mostFall = 2.0 * (work.fastestSpeed + length(gravity) * deltaTime) * deltaTime;
     const bool floorInReach = environment.ground.enabled && work.lowestHeight - mostFall < floorLevel;
+    const bool planesInReach =
+        floorInReach || std::ranges::any_of(environment.colliders, [](const Collider& each) { return each.enabled && each.geometry; });
     double fastestSquared = 0.0;
     double largestSquared = 0.0;
     double sum = 0.0;  // not finite if a position is not
@@ -896,9 +982,15 @@ Moved moveParticles(PanelMotion& motion,
             motion.positions[led->particle] = began + (led->to - began) * (static_cast<double>(p + 1) / parts);
         }
         moved.milliseconds[static_cast<std::size_t>(StepPart::WeightAndAir)] += millisecondsSince(clock);
-        if (!floorInReach) {
+        if (planesInReach) {
+            const bool someAreUnder =
+                findNearestPlanes(work.stretch.nearestPlanes, from, environment, floorInReach, mostFall, settings.lengthTolerance);
+            work.someAreUnder = p == 0 ? someAreUnder : work.someAreUnder;
+            heldFollowPlanes(work.stretch.onPlanes, work.stretch.nearestPlanes);
+        } else {
             work.stretch.onPlanes.clear();
         }
+        moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
         // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its
         // pulls are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would
         // fall to, the cloth beside a held particle is strained by the whole fall, far from anything the equations are
@@ -918,8 +1010,8 @@ Moved moveParticles(PanelMotion& motion,
             const bool letGo = planesLetGo(held, work.stretch.alone, settings.lengthTolerance);
             const bool gripped = gripsChange(held, motion.positions, work.stretch.moves, work.inverseMasses, mesh.friction,
                                              settings.gripGives, settings.lengthTolerance);
-            const bool more = floorInReach && floorHoldsMore(held, motion.positions, work.stretch.moves, work.inverseMasses, floorLevel,
-                                                             settings.lengthTolerance);
+            const bool more = planesInReach && planesHoldMore(held, work.stretch.nearestPlanes, motion.positions, work.stretch.moves,
+                                                              work.inverseMasses, settings.lengthTolerance);
             const bool others = letGo || gripped || more;
             moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
             if (!others) {
@@ -938,6 +1030,13 @@ Moved moveParticles(PanelMotion& motion,
         largestSquared = std::max(largestSquared, dot(inTheStep, inTheStep));
         sum += position.x + position.y + position.z;
         lowestHeight = std::min(lowestHeight, position.y);
+    }
+    motion.pressedOn.assign(count, 0.0F);
+    for (const HeldOnPlane& held : work.stretch.onPlanes) {
+        // What is left along the normal is the push times part²; a particle's share of the cloth is its mass by the
+        // fabric's weight, which is in g/m²; 1 Pa is 10 dyn/cm².
+        const double push = std::max(0.0, -held.left) / (part * part);
+        motion.pressedOn[held.particle] = static_cast<float>(push * mesh.weight * 1e-4 / work.masses[held.particle] * 0.1);
     }
     work.lowestHeight = lowestHeight;
     work.fastestSpeed = std::sqrt(fastestSquared);
@@ -960,7 +1059,8 @@ std::string_view nameOf(StepPart part) {
     switch (part) {
     case StepPart::WeightAndAir: return "Weight and air";
     case StepPart::Lengths: return "Lengths and bends";
-    case StepPart::Ground: return "Ground";
+    case StepPart::Ground: return "Floor and avatar";
+    case StepPart::Repair: return "Repair: cloth out of the floor and the avatar";
     case StepPart::Rest: return "Rest of the step";
     }
     return {};
@@ -1266,7 +1366,9 @@ void SimulationWorld::prepare() {
         work.stretch.moves.assign(count, Vec3{});
         work.stretch.onPlanes.clear();
         work.stretch.onPlanes.reserve(count);
+        work.stretch.nearestPlanes.assign(count, {});
         work.lowestHeight = -std::numeric_limits<double>::infinity();
+        work.someAreUnder = true;
         work.stretch.alone.resize(count);
         // g of cloth at each particle: a third of every triangle it is a corner of.
         work.masses.resize(count);
@@ -1345,6 +1447,12 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         PanelWork& work = m_work[i];
         if (motion.turns.size() != work.bendsAtRest.sides.size()) {
             motion.turns = turnsSeenFirst(work.bendsAtRest.sides, motion.positions);
+        }
+        if (work.someAreUnder) {
+            auto clock = std::chrono::steady_clock::now();
+            diagnostics.broughtOut += bringOut(motion.positions, work.inverseMasses, m_scene.environment,
+                                               settings.comesOutAt * settings.deltaTime, settings.lengthTolerance);
+            diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Repair)] += millisecondsSince(clock);
         }
         std::swap(motion.positions, work.positionsBefore);  // no copy: where the particles are becomes where they were
         // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).

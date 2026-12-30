@@ -155,9 +155,6 @@ std::vector<std::string> waitsFor(const Case& made) {
     if (!made.stitches.empty() || asks(Property::Seam)) {
         parts.emplace_back("seams");
     }
-    if (!made.body.points.empty() || asks(Property::OnBody)) {
-        parts.emplace_back("the avatar");
-    }
     if (asks(Property::OnItself) || asks(Property::OnCloth)) {
         parts.emplace_back("cloth against cloth");
     }
@@ -6704,6 +6701,74 @@ Case drawnAlongByALift(double particles) {
     return made;
 }
 
+// A strip lies over a round arm and hangs down on both sides, one side longer than the other. Friction round the arm
+// holds the longer side, as a rope round a post is held: the pull in the strip may grow by e^(friction · angle) round
+// the arm, and the part that lies on the arm adds its own weight. With the pull T at the angle a from where the
+// shorter side leaves the arm, dT/da = friction · (T + w r sin a) + w r cos a, which gives for half round the arm
+//   longest side that is held = shorter side · e^(friction · pi) + r · 2 · friction · (1 + e^(friction · pi)) / (1 + friction²).
+Case overARoundArm(double longer,
+                   double particles) {
+    constexpr double shorter = 6.0;
+    constexpr double level = 100.0;
+    constexpr double radius = 3.0;
+    const double round = radius + sim::Body{}.leastClothDistance;
+    const double grows = std::exp(softStrip.friction * pi);
+    const double held =
+        shorter * grows + round * 2.0 * softStrip.friction * (1.0 + grows) / (1.0 + softStrip.friction * softStrip.friction);
+    const bool stays = longer < held;
+    const double whole = shorter + pi * round + longer;
+    Case made{.test = "body",
+              .group = "body",
+              .title = "Strip over a round arm",
+              .label = words("one side %.0f cm", longer),
+              .name = words("a strip over a round arm, 6 cm hang on one side and %.0f cm on the other", longer),
+              .particles = particles,
+              .properties = {Property::Friction, Property::OnBody, Property::Rest},
+              .added = "2026-12-31 00:10",
+              .says = std::format("A soft strip lies half round an arm. {:.0f} cm hang down on one side and {:.0f} cm on the other. "
+                                  "Friction of {:.1f} round the arm holds the longer side up to {:.0f} cm, as a rope round a post "
+                                  "is held. ",
+                                  shorter, longer, softStrip.friction, held) +
+                      (stays ? "So the strip should stay as it is."
+                             : "So the longer side should run down, and the strip should fall off the arm.")};
+    Setup setup;
+    setup.body = tests::limb({0, level, -15}, {0, level, 15}, radius, radius, 32);
+    setup.sheet(stripWide, whole, setup.document.add(softStrip), particles, {});
+    setup.bent.back() = [=](Vec2 at) {
+        const double along = at.y + whole / 2.0;  // from the end of the shorter side
+        if (along < shorter) {
+            return Vec3{-round, level - (shorter - along), at.x};
+        }
+        if (const double turned = (along - shorter) / round; turned < pi) {
+            return Vec3{-round * std::cos(turned), level + round * std::sin(turned), at.x};
+        }
+        return Vec3{round, level - (along - shorter - pi * round), at.x};
+    };
+    constexpr int steps = 240;
+    Bench bench(setup, made, steps);
+    const std::vector<Vec3> atTheStart = bench.at(0);
+    const uint32_t first = bench.nearest(0, {-round, level - shorter, 0});
+    uint32_t end = first;  // of the shorter side
+    for (uint32_t i = 0; i < atTheStart.size(); ++i) {
+        if (atTheStart[i].x < 0.0 && atTheStart[i].y < atTheStart[end].y) {
+            end = i;
+        }
+    }
+    bench.step(steps);
+    double highest = -1e9;
+    for (const Vec3& each : bench.at(0)) {
+        highest = std::max(highest, each.y);
+    }
+    if (stays) {
+        made.asked.push_back({"way the end of the shorter side moved", 0, length(bench.at(0)[end] - atTheStart[end]), 0.5, "cm"});
+        askAtRest(made, bench);
+    } else {
+        made.asked.push_back(
+            {"highest place of the strip over the middle of the arm after 4 s, at most", -radius, highest - level, radius, "cm", true});
+    }
+    return made;
+}
+
 std::vector<double> sizesFrom(const std::string& text) {
     std::vector<double> sizes;
     std::istringstream in(text);
@@ -7007,12 +7072,17 @@ int main(int argc,
                 for (const double rises : {1.5, 0.6}) {
                     ask([=] { return onBody(true, rises, particles); });  // 0.6 s: the arm slows by a fifth of what gravity gives
                 }
-                ask([=] { return squeezed(0.8, particles); });
+                for (const double room : {0.8, 0.5, 0.3}) {
+                    ask([=] { return squeezed(room, particles); });
+                }
                 for (const double room : {0.8, 0.5}) {
                     ask([=] { return squeezedLayers(room, particles); });
                 }
                 ask([=] { return armpit(0.6, particles); });
                 ask([=] { return onARod(0.5, particles); });
+                for (const double longer : {24.0, 72.0}) {
+                    ask([=] { return overARoundArm(longer, particles); });  // held up to 44 cm
+                }
                 for (const double deep : {3.0, 10.0}) {
                     ask([=] { return hungInABall(deep, particles); });
                 }

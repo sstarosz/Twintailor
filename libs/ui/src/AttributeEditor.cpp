@@ -687,9 +687,9 @@ ValueField* AttributeEditor::field(OpId layer,
 
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return m_space[static_cast<std::size_t>(field)]; }
 
-const std::array<AttributeEditor::SimulationNumber, 12>& AttributeEditor::simulationNumbers() {
+const std::array<AttributeEditor::SimulationNumber, 13>& AttributeEditor::simulationNumbers() {
     using Stepped = session::SimulationSettings;
-    static const std::array<SimulationNumber, 12> numbers{{
+    static const std::array<SimulationNumber, 13> numbers{{
         {"Steps a second", "How many steps the cloth takes for a second of its time. A step is that part of a second long.", Unit::None,
          Limits::between(10.0, 1000.0), [](const Stepped& s) { return 1.0 / s.solver.deltaTime; },
          [](Stepped& s, double value) { s.solver.deltaTime = 1.0 / value; }},
@@ -718,6 +718,9 @@ const std::array<AttributeEditor::SimulationNumber, 12>& AttributeEditor::simula
          "more exactly and takes more floor rounds.",
          Unit::Length, Limits::moreThanUpTo(0.0, 1.0), [](const Stepped& s) { return s.solver.gripGives; },
          [](Stepped& s, double value) { s.solver.gripGives = value; }},
+        {"Comes out at", "A repair, not physics: how fast cloth that is under the floor or inside the avatar is brought out, in cm/s.",
+         Unit::None, Limits::moreThanUpTo(0.0, 1000.0), [](const Stepped& s) { return s.solver.comesOutAt; },
+         [](Stepped& s, double value) { s.solver.comesOutAt = value; }},
         {"Gravity", "How fast what falls gets faster, in cm/s² downward. On the earth 981; 0 is no weight.", Unit::None,
          Limits::between(0.0, 10000.0), [](const Stepped& s) { return s.gravity; }, [](Stepped& s, double value) { s.gravity = value; }},
         {"Air density", "What a cm³ of the air weighs, in mg. At the sea 1.225; 0 is no air.", Unit::None, Limits::between(0.0, 1000.0),

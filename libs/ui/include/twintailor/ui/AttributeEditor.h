@@ -76,7 +76,7 @@ public:
         void (*set)(session::SimulationSettings&,
                     double);
     };
-    static const std::array<SimulationNumber, 12>& simulationNumbers();
+    static const std::array<SimulationNumber, 13>& simulationNumbers();
     ValueField* simulationField(std::size_t number) const { return m_simulationFields[number]; }  // in simulationNumbers' order
     QCheckBox* groundBox() const { return m_groundOn; }  // for tests; hidden unless the simulation's settings are shown
     ValueField* groundHeight() const { return m_groundHeight; }
@@ -301,7 +301,7 @@ private:
     ValueField* m_groundHeight;
     Section* m_advancedSection;                        // the simulation's settings that are not the garment's, closed until it is opened
     session::SimulationSettings m_simulationSettings;  // as shown
-    std::array<ValueField*, 12> m_simulationFields{};
+    std::array<ValueField*, 13> m_simulationFields{};
     QComboBox* m_lengthPreconditioner;
     std::array<ValueField*, fabricNumbers.size()> m_fabricFields{};  // in the order of fabricNumbers
     ValueField* m_wearOrder;

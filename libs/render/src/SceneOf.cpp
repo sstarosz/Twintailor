@@ -1021,16 +1021,10 @@ std::vector<float> bent(const PanelMesh& mesh,
 // O(triangles).
 std::vector<float> deformed(const PanelMesh& mesh,
                             const cloth::PanelMotion& motion,
-                            ClothColouring by,
-                            const Ground& ground) {
+                            ClothColouring by) {
     const std::span<const Vec3> positions = motion.positions;
-    if (by == ClothColouring::OnFloor) {
-        constexpr double within = 0.001_cm;
-        std::vector<float> lying(positions.size(), 0.0F);
-        for (std::size_t k = 0; k < lying.size(); ++k) {
-            lying[k] = ground.on && positions[k].y < ground.height + ground.leastClothDistance + within ? 1.0F : 0.0F;
-        }
-        return lying;
+    if (by == ClothColouring::PressedOn) {
+        return motion.pressedOn.size() == positions.size() ? motion.pressedOn : std::vector<float>(positions.size(), 0.0F);
     }
     if (by == ClothColouring::Bent) {
         return bent(mesh, positions);
@@ -1176,11 +1170,13 @@ Scene sceneOf(const session::Session& session,
     }
     std::vector<std::vector<float>> values(panels.size());  // of each panel's particles, for a colouring
     if (options.colouring != ClothColouring::Fabric) {
-        // Red never stands for less: cloth at rest is not all red by its noise. A bend round 2 m, or 0.1 cm/s, is none.
-        scene.hottest = options.colouring == ClothColouring::Bent ? 0.005 : options.colouring == ClothColouring::Speed ? 0.1 : 0.001;
+        // Red never stands for less: cloth at rest is not all red by its noise. A bend round 2 m, 0.1 cm/s or 0.1 Pa is none.
+        scene.hottest = options.colouring == ClothColouring::Bent                                                      ? 0.005
+                        : options.colouring == ClothColouring::Speed || options.colouring == ClothColouring::PressedOn ? 0.1
+                                                                                                                       : 0.001;
         for (std::size_t i = 0; i < panels.size() && i < states.size(); ++i) {
             if (states[i].positions.size() == panels[i].mesh->points.size() && !states[i].positions.empty()) {
-                values[i] = deformed(*panels[i].mesh, states[i], options.colouring, session.document().ground());
+                values[i] = deformed(*panels[i].mesh, states[i], options.colouring);
                 for (const float value : values[i]) {
                     scene.hottest = std::max<double>(scene.hottest, std::abs(value));
                 }

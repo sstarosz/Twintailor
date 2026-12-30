@@ -24,6 +24,9 @@ struct PanelMotion {
     // How far each side inside the panel is turned from how it was cut, indexed as BendsAtRest::sides. Where the
     // particles are says a turn only up to a whole one round, so it is part of the drape. None: not looked at yet.
     std::vector<double> turns{};
+    // How hard the floor or the avatar presses on the cloth at each particle after the last step, in Pa; 0 where
+    // nothing carries it. Not part of the drape: it is found again by the next step.
+    std::vector<float> pressedOn{};
 };
 
 // Its panels are those of its rest shape, in the same order.
@@ -91,6 +94,8 @@ struct SolverSettings {
     // How far friction lets a particle be pulled from where it grips before it slides. Smaller holds cloth at rest
     // more exactly, and takes more rounds.
     double gripGives = 0.005_cm;
+    // A repair, not physics: how fast cloth that is under the floor or inside the avatar is brought out.
+    double comesOutAt = 20.0_cm_per_s;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -99,10 +104,11 @@ struct SolverSettings {
 enum class StepPart : std::uint8_t {
     WeightAndAir,  // the particles go as their speed, their weight and the air take them
     Lengths,       // the cloth keeps its lengths
-    Ground,        // the particles stay above the ground
+    Ground,        // the particles stay above the floor and outside the avatar
+    Repair,        // not physics: cloth that is under the floor or inside the avatar is brought out
     Rest,          // the hand, and what is between the others
 };
-inline constexpr std::size_t stepParts = 4;
+inline constexpr std::size_t stepParts = 5;
 std::string_view nameOf(StepPart part);  // in words, for a person
 
 struct Diagnostics {
@@ -115,6 +121,7 @@ struct Diagnostics {
     int lengthSolves = 0;
     int lengthIterations = 0;     // of all those solves together
     int lengthSolvesAtLimit = 0;  // that stopped at SolverSettings::mostLengthIterations, short of the tolerance
+    std::size_t broughtOut = 0;   // particles that the repair moved out of the floor or the avatar
     bool finite = true;
 
     double whole() const { return milliseconds[0] + milliseconds[1] + milliseconds[2] + milliseconds[3]; }
@@ -153,9 +160,17 @@ struct PatternGrid {
     std::vector<Vec3> ofNode;            // what the solve gathers at the nodes
 };
 
+// What a particle may not go through, where the particle is: it stays where dot(normal, its position) is `level` or
+// more. The floor is one plane for all particles. The avatar's skin gives each particle near it the plane that lies on
+// the skin where the particle is nearest to it (Divide and Truncate, with planes: the avatar stands still, so all the
+// room between it and the cloth is the cloth's). With nothing near, the level is far away.
+struct Plane {
+    Vec3 normal{0, 1, 0};  // 1 long, to the side the particle stays on
+    double level = -std::numeric_limits<double>::infinity();
+};
+
 // A particle that a plane holds: it stays where dot(normal, its position) is `level`. A plane pushes and never pulls,
-// so it holds a particle only while the cloth presses the particle on it. The floor is one plane, the same for every
-// particle that reaches it.
+// so it holds a particle only while the cloth presses the particle on it.
 // Friction holds the particle where it grips the plane, as a spring that gives a little: it pulls the particle back by
 // `grip` for each cm, and never with more than the fabric's friction times what presses the particle on (Coulomb).
 // Pulled harder the particle slides, and where it grips follows it.
@@ -176,9 +191,10 @@ struct StretchSolve {
     std::vector<Symmetric3> alone;           // how easily each particle is moved, each way, as if its neighbours stood still
     std::vector<Vec3> left, preconditioned, direction, changed;
     std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one cell over the whole pattern
-    // Kept from part to part and from step to step: cloth that lies on the floor is held by it from the start of a
-    // solve, and the solve does not have to find that out again.
+    // Kept from part to part and from step to step: cloth that lies on the floor or on the avatar is held by it from
+    // the start of a solve, and the solve does not have to find that out again.
     std::vector<HeldOnPlane> onPlanes;
+    std::vector<Plane> nearestPlanes;  // of each particle, as the part of the step begins
 };
 
 // What a step works in for one panel. Made before the step (SimulationWorld::prepare), never inside it.
@@ -199,6 +215,9 @@ struct PanelWork {
     // Of the lowest particle after the last step; not known before the first one. A step that cannot bring it down to
     // the floor does nothing for the floor.
     double lowestHeight = -std::numeric_limits<double>::infinity();
+    // Whether any particle was under the floor or inside the avatar when it was last looked at: only then the repair
+    // looks at the cloth.
+    bool someAreUnder = true;
 };
 
 class SimulationWorld {

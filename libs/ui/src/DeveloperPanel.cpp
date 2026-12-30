@@ -34,11 +34,12 @@ const std::array<QColor, cloth::stepParts> partColours{
     QColor{96, 110, 140},   // WeightAndAir
     QColor{255, 191, 69},   // Lengths
     QColor{57, 197, 187},   // Ground
+    QColor{233, 99, 131},   // Repair
     QColor{130, 134, 142},  // Rest
 };
 
-const std::array<const char*, render::clothColourings> colouringNames{"Its fabric", "Length of its threads", "Sheared threads", "Bent",
-                                                                      "Speed",      "On the floor"};
+const std::array<const char*, render::clothColourings> colouringNames{
+    "Its fabric", "Length of its threads", "Sheared threads", "Bent", "Speed", "Pressed on"};
 
 constexpr double aSixtieth = 1000.0 / 60.0;  // ms: a step that takes longer cannot keep up with the clock
 
@@ -70,7 +71,7 @@ ScaleEnds endsOf(render::ClothColouring colouring,
                 QString::fromStdString(std::format("turned by {:.2f} degrees", std::asin(std::min(top, 1.0)) * 180.0 / std::numbers::pi))};
     case render::ClothColouring::Bent: return {"flat", QString::fromStdString(std::format("bent round {:.2f} cm", 1.0 / top))};
     case render::ClothColouring::Speed: return {"0", QString::fromStdString(std::format("{:.1f} cm/s", top))};
-    case render::ClothColouring::OnFloor: return {"in the air", "the floor carries it"};
+    case render::ClothColouring::PressedOn: return {"free", QString::fromStdString(std::format("{:.1f} Pa", top))};
     case render::ClothColouring::Fabric: break;
     }
     return {"", "The cloth has its own colours."};
@@ -335,7 +336,7 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         "it is longer. Sheared: from blue (not at all) to red, where warp and weft are turned against each other.\n"
         "Bent: red where the cloth is bent most sharply, more or less than a crease is cut; the scale gives the radius.\n"
         "Speed: red where the cloth moves fastest. Cloth at rest is all blue.\n"
-        "On the floor: red where the floor carries the cloth, blue where it is in the air.");
+        "Pressed on: red where the floor or the avatar presses hardest on the cloth, blue where nothing carries it.");
     connect(m_watch, &QComboBox::activated, this,
             [this](int chosen) { emit colouringChosen(static_cast<render::ClothColouring>(chosen)); });
     colouring->addWidget(m_watch, 1);
