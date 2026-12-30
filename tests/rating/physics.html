@@ -245,9 +245,11 @@ const shortName = run => run.name.replace(/ at [0-9a-f]{7}$/, "").replace(/^pull
 const sizes = [...new Set(mine.cases.map(c => c.particles))].sort((a, b) => b - a);
 const few = sizes.length > 3 ? [sizes[0], sizes[sizes.length >> 1], sizes.at(-1)] : sizes; // the ones a picture has room for
 const nextMilestone = "next";
+// A set-up that needs a part of the solver that is not built yet is in a score of its own, as the next milestone's are.
+const waits = "waits", apart = c => c.waits?.length ? waits : later(c) ? nextMilestone : null, placeOf = c => apart(c) ?? groupOf(c);
 const all = new Map();
 for (const same of Map.groupBy(mine.cases, c => c.test + " " + c.name).values()) {
-    const c = same[0], group = later(c) ? nextMilestone : groupOf(c), {title, label} = c, order = all.size, key = group + " " + title;
+    const c = same[0], group = placeOf(c), {title, label} = c, order = all.size, key = group + " " + title;
     if (!all.has(key)) all.set(key, {group, title, order, kinds: []});
     const now = new Map(same.map(o => [o.particles, o])), before = new Map(same.map(o => [o.particles, was && twin(was, o)]).filter(([, o]) => o));
     const chanceAlone = byChance(c) && !same.some(o => before.has(o.particles) && lower(was, o));
@@ -258,8 +260,9 @@ for (const same of Map.groupBy(mine.cases, c => c.test + " " + c.name).values())
         turn: chanceAlone ? 0 : fell || by <= -noticed ? -1 : by >= noticed ? 1 : 0});
 }
 const shownGroups = [...groups.map(([id, title, says]) => ({id, title, says})),
-    ...[...new Set([...all.values()].map(e => e.group))].filter(g => g !== nextMilestone && !groups.some(([id]) => id === g)).map(id => ({id, title: id, says: ""})),
-    {id: nextMilestone, title: "Next milestone", says: "What the program does not do yet. It is in no other score."}]
+    ...[...new Set([...all.values()].map(e => e.group))].filter(g => g !== nextMilestone && g !== waits && !groups.some(([id]) => id === g)).map(id => ({id, title: id, says: ""})),
+    {id: nextMilestone, title: "Next milestone", says: "What the program does not do yet. It is in no other score."},
+    {id: waits, title: "Waits for the solver", says: "Set-ups that need a part of the solver that is not built yet: seams, the avatar, cloth against cloth or friction. What they get says nothing of the parts that are built. It is in no other score."}]
     .filter(g => [...all.values()].some(e => e.group === g.id));
 const entryList = [...all.values()].sort((x, y) => shownGroups.findIndex(g => g.id === x.group) - shownGroups.findIndex(g => g.id === y.group) || x.order - y.order);
 
@@ -281,7 +284,7 @@ const cell = (e, k, s, more = "") => {
 const propertiesOf = kinds => [...new Set(kinds.flatMap(k => k.c.properties ?? []))];
 const tags = kinds => `<span class="tags">${propertiesOf(kinds).map(p => `<i>${esc(p)}</i>`).join("")}</span>`;
 
-const own = entryList.filter(e => e.group !== nextMilestone);
+const own = entryList.filter(e => e.group !== nextMilestone && e.group !== waits);
 // Where an entry stands beside another run: what became worse comes first, then what is new, then what became better.
 const fate = e => !was ? 3 : e.kinds.some(k => k.turn < 0 || k.worse) ? 0 : e.kinds.some(k => !k.before.size) ? 1 : e.kinds.some(k => k.turn > 0) ? 2 : 3;
 // The versions that are wrong, by name, each with the sizes of particles if it is right with others.
@@ -299,7 +302,7 @@ const shown = () => (state.group === "all" ? own : entryList.filter(e => e.group
 
 // Beside another run a number is of the set-ups both have, as in the comment on GitHub.
 const shared = (run, takes) => run.cases.filter(c => takes(c) && (!was || twin(run === was ? mine : was, c)));
-const whole = run => overall(shared(run, c => !later(c)));
+const whole = run => overall(shared(run, c => !apart(c)));
 const countOf = (entries, g) => entries.flatMap(e => e.kinds).filter(k => grade(score(k)) === g).length;
 const bar = entries => `<span class="bar">${Object.keys(word).map(g => `<i class="${g}" style="flex:${countOf(entries, g)}"></i>`).join("")}</span>`;
 
@@ -336,7 +339,7 @@ function status() {
 const allIcon = `<svg viewBox="0 0 96 52">${[0, 1, 2].flatMap(y => [0, 1, 2, 3, 4].map(x => `<rect x="${13 + 15 * x}" y="${5 + 15 * y}" width="12" height="12" rx="2.5" fill="${(x + y) % 4 === 3 ? "#ff6a55" : (x * y) % 3 === 2 ? "#ece35a" : "#2f7a57"}"/>`)).join("")}</svg>`;
 function shots() {
     const groupScore = (run, g) => {
-        const points = shared(run, c => (later(c) ? nextMilestone : groupOf(c)) === g).map(ends);
+        const points = shared(run, c => placeOf(c) === g).map(ends);
         return points.length ? Math.round(mean(points)) : "-";
     };
     // Beside another run each score says by how many whole points it went up or down.
@@ -471,7 +474,7 @@ function answers() {
     const part = (title, rows) => rows.length ? `<tr><th colspan="${columns.length + 1}" class="heads">${title}</th></tr>${rows.map(row).join("")}` : "";
     const scoreOf = ({c}) => `<td><b>${Math.round(ends(c))}</b>${asks(c).length ? `<small>${esc(worstOf(c).what)}</small>` : "<small>nothing is wrong</small>"}</td>`;
     $("answers").innerHTML = `<h3>${esc(capital(k.c.name))}</h3>
-        <p>${esc(k.c.says ?? "")}${chance ? " 🎲 The cloth can fall one way or the other here, so one size of particles says little." : ""}</p>
+        <p>${esc(k.c.says ?? "")}${k.c.waits?.length ? ` ⏳ The solver has no ${esc(k.c.waits.join(", no "))} yet, so this cannot be right for now.` : ""}${chance ? " 🎲 The cloth can fall one way or the other here, so one size of particles says little." : ""}</p>
         <table><tr><th>Asked</th>${columns.map(({run, s}) => `<th>${was ? esc(shortName(run)) + "<br>" : ""}${s} cm</th>`).join("")}</tr>
         ${part("Counts in the score", last.asked.filter(counts))}
         <tr><td>Score: its lowest answer</td>${columns.map(scoreOf).join("")}</tr>

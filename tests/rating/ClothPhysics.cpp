@@ -143,6 +143,27 @@ struct Case {
     bool lost = false;                       // a place of it is no number: then no answer of it is worth anything
 };
 
+// The parts of the solver a set-up needs that are not built yet. Such a set-up cannot be right, and what it gets says
+// nothing of the parts that are built: the page shows it in a score of its own, and in no other.
+// TODO(refactor/solver): each part goes from here when it comes into the solver's step.
+std::vector<std::string> waitsFor(const Case& made) {
+    const auto asks = [&](Property property) { return std::ranges::contains(made.properties, property); };
+    std::vector<std::string> parts;
+    if (!made.stitches.empty() || asks(Property::Seam)) {
+        parts.emplace_back("seams");
+    }
+    if (!made.body.points.empty() || asks(Property::OnBody)) {
+        parts.emplace_back("the avatar");
+    }
+    if (asks(Property::OnItself) || asks(Property::OnCloth)) {
+        parts.emplace_back("cloth against cloth");
+    }
+    if (asks(Property::Friction)) {
+        parts.emplace_back("friction");
+    }
+    return parts;
+}
+
 // A flat piece laid in space: where its middle is, and which way its width and its height run.
 struct Laid {
     Vec3 middle, across, up;
@@ -6038,6 +6059,8 @@ void writeJson(std::ostream& out,
             << "\",\"next\":" << (c.nextMilestone ? "true" : "false") << ",\"chance\":" << (c.endsByChance ? "true" : "false")
             << ",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"properties\":";
         each(c.properties, [&](Property p) { out << '"' << nameOf(p) << '"'; });
+        out << ",\"waits\":";
+        each(waitsFor(c), [&](const std::string& part) { out << '"' << part << '"'; });
         out << ",\"added\":\"" << c.added << "\",\"says\":\"" << c.says << "\",\"ms\":" << c.milliseconds
             << ",\"stretchIterations\":" << c.lengthIterations << ",\"asked\":";
         each(c.asked, [&](const Asked& a) {
