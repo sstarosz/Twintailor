@@ -6,13 +6,22 @@
 //   where a triangle's corners are -> its Threads -> its Strain
 //   elastic energy of a triangle, in erg = area / 2 * (stiffness.warp * strain.warp² + stiffness.weft * strain.weft² +
 //                                                      stiffness.shear * strain.shear²)
+//
+//   fabric's numbers -> BendStiffness
+//   two triangles that share a side -> how far they are turned against each other (turnOf), less the side's turn as cut
+//   a triangle's three sides' turns -> how its warp and its weft curve and how it is twisted, and from that
+//   elastic energy of a triangle, in erg = 1/2 * sum over its sides i and j of stiffness(i, j) * turn i * turn j
 
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <vector>
 
 #include "twintailor/core/ClothMesh.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor::cloth {
 
@@ -63,6 +72,64 @@ inline Strain strainOf(const Threads& threads) {
     const double warp = length(threads.warp);
     const double weft = length(threads.weft);
     return {warp - 1.0, weft - 1.0, warp > 0.0 && weft > 0.0 ? dot(threads.warp, threads.weft) / (warp * weft) : 0.0};
+}
+
+// How hard cloth is to bend so that its warp threads curve, and so that its weft threads do: the moment on each cm of
+// width, in dyn·cm, for a curvature of 1 / cm. And to twist, for which a fabric has no number: taken as the geometric
+// mean of the two, which is right for cloth that is the same both ways.
+struct BendStiffness {
+    double warp = 0.0, weft = 0.0, twist = 0.0;
+};
+
+// From a fabric's bending rigidity (Fabric::stiffnessWarp, stiffnessWeft).
+BendStiffness bendStiffnessOf(const PanelMesh& fabric);
+
+// A side inside a panel, from particle a to particle b, with the far corners of its two triangles: `left` of the
+// triangle that has the side as a to b, counter-clockwise, and `right` of the other.
+struct SideAtRest {
+    uint32_t a = 0, b = 0, left = 0, right = 0;
+    double turn = 0.0_rad;  // as cut: 0 for flat cloth, a crease's angle on a crease
+};
+
+// What a triangle holds for the turns at its three sides: `sides` index BendsAtRest::sides, in the order of its
+// corners, noSide for a side on the outline.
+struct TriangleBendAtRest {
+    static constexpr uint32_t noSide = 0xffffffff;
+    std::array<uint32_t, 3> sides{noSide, noSide, noSide};
+    // erg for each rad², of sides 0 and 0, 0 and 1, 0 and 2, 1 and 1, 1 and 2, 2 and 2.
+    std::array<double, 6> stiffness{};
+};
+
+struct BendsAtRest {
+    std::vector<SideAtRest> sides;
+    std::vector<TriangleBendAtRest> triangles;  // one for each of the mesh's
+    // Triangles so thin that their three turns do not tell their curvature apart: they are worked out from two sides,
+    // or one, as a triangle on the outline is.
+    std::size_t thinTriangles = 0;
+};
+
+// How a triangle's curvature follows from its three turns is measured on the flat mesh: its sides' turns for a known
+// curve of the warp, of the weft and a known twist, inverted. That is right for any shape of triangles. A triangle on
+// the outline has two turns, or one: of all curvatures that give them it holds the least it can, as cloth at a free
+// edge does, which carries no moment there.
+// `held` says of each particle whether something holds it still; none: no particle is. A triangle with all its corners
+// held is a wall: it does not bend and holds nothing, and at a side it shares the cloth leaves it straight, so that
+// side's turn tells how the cloth curves away from the wall and nothing else. O(triangles).
+// TODO: how firmly a crease is held (CreaseLine::hold) changes nothing yet: a crease is as stiff as its cloth.
+BendsAtRest bendsAtRest(const PanelMesh& mesh,
+                        const std::vector<bool>& held);
+
+// How far the two triangles are turned against each other about their side, in rad: 0 when they lie flat, positive
+// when their fronts come together. Flat too where a triangle has no area.
+inline double turnOf(Vec3 a,
+                     Vec3 b,
+                     Vec3 left,
+                     Vec3 right) {
+    const Vec3 side = b - a;
+    const Vec3 ofLeft = cross(side, left - a);
+    const Vec3 ofRight = cross(right - a, side);
+    const double along = length(side);
+    return along > 0.0 ? std::atan2(dot(cross(ofRight, ofLeft), side) / along, dot(ofRight, ofLeft)) : 0.0;
 }
 
 }  // namespace twintailor::cloth

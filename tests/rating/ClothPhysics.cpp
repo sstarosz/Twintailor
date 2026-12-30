@@ -2006,11 +2006,12 @@ Case drooping(double stiffness,
         }
     }
     bench.step(360);
+    // The strip's end by where it was cut: a strip that droops far has its end nearer the edge.
     double end = 0.0;
     int ends = 0;
-    for (const Vec3& each : bench.at(0)) {
-        if (each.x > length - 0.4 * particles) {
-            end += 100.0 - each.y, ++ends;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        if (bench.flat()[0][i].x > (held + length) / 2.0 - 0.01) {
+            end += 100.0 - bench.at(0)[i].y, ++ends;
         }
     }
     const std::vector<Vec3> bent = bentLine(bendOf(stiffness, Fabric{}.weight), length, 0);

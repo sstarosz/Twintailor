@@ -115,6 +115,14 @@ struct StrainedTriangle {
     double warpLength = 0.0, weftLength = 0.0;  // over what it was cut; 0: it has no cloth
 };
 
+// A side inside a panel where its particles are now (SideAtRest).
+struct BentSide {
+    std::array<Vec3, 4> turnsBy;  // how its turn grows as its a, b, left and right move, in rad/cm
+    double turn = 0.0_rad;        // more than it was cut with
+    // What the solve works in: how its turn changes by the moves in hand, and what its triangles hold against a turn.
+    double change = 0.0, moment = 0.0;
+};
+
 // A symmetric 3 by 3 matrix.
 struct Symmetric3 {
     double xx = 0.0, xy = 0.0, xz = 0.0, yy = 0.0, yz = 0.0, zz = 0.0;
@@ -135,6 +143,7 @@ struct PatternGrid {
 // What the solve of a panel's lengths works in (keepLengths).
 struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as PanelMesh::triangles
+    std::vector<BentSide> bent;              // indexed as BendsAtRest::sides
     std::vector<Vec3> moves;                 // of each particle; kept from step to step, to start the next one from
     std::vector<Vec3> alone, left, preconditioned, direction, changed;
     std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one cell over the whole pattern
@@ -149,6 +158,8 @@ struct PanelWork {
     std::vector<Vec3> midPositions, midVelocities;
     StretchStiffness stretchStiffness;
     std::vector<TriangleAtRest> trianglesAtRest;  // indexed as PanelMesh::triangles
+    BendsAtRest bendsAtRest;
+    std::vector<double> stiffnessOfSideAlone;  // erg for each rad²: what its triangles hold when it alone is turned
     StretchSolve stretch;
     std::vector<Vec3> airPushes;         // g cm/s², on each particle
     double fastestSpeed = 0.0_cm_per_s;  // of any particle, after the last step
@@ -187,11 +198,13 @@ private:
     ClothMotion m_motion;
     std::optional<Grab> m_grab;
     std::vector<Pin> m_pins;
+    bool m_bendsKnowThePins = true;  // false after a pin was added: the cloth beside held cloth bends otherwise
     std::optional<uint32_t> m_grabbedParticle;
     double m_grabbedInverseMass = 0.0;  // what the particle in the hand weighs, which nothing but the hand moves
     std::vector<PanelWork> m_work;      // of each panel
 
     void prepare();
+    void prepareBends();
     void takeInHand();
     void letOutOfHand();
 };
