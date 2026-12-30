@@ -2111,6 +2111,18 @@ Case pile(int sheets,
     return made;
 }
 
+// A row of particles along a straight line across a sheet, from a place on one edge to a place on another, where the
+// cloth is as flat and bends as anywhere else. What is held up to that line is held up to it exactly; without it the
+// last held particles lie somewhere before the line, and the cloth is free from there.
+// The mesher lays such a row along a crease only, and a crease of no angle is none: it is one of a hundredth of a
+// degree, which lifts the end of 10 cm of cloth by 0.002 cm.
+void rowOnTheLine(Setup& setup,
+                  PanelId sheet,
+                  EdgePoint from,
+                  EdgePoint to) {
+    setup.document.add(sheet, Crease{.line = lineOnEdges(setup.document, sheet, from, to).line.line(), .angle = 0.01});
+}
+
 // A strip is held flat up to an edge and sticks out over it: it droops as a beam does under its own weight.
 Case drooping(double stiffness,
               double length,
@@ -2130,7 +2142,10 @@ Case drooping(double stiffness,
     constexpr double held = 6.0;
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.name = "stiff", .stiffnessWarp = stiffness, .stiffnessWeft = stiffness});
-    setup.sheet(held + length, wide, fabric, particles, {{(length - held) / 2.0, 100, 0}, {1, 0, 0}, {0, 0, -1}});
+    OpRef<Rect> rect;
+    const PanelId sheet =
+        setup.sheet(held + length, wide, fabric, particles, {{(length - held) / 2.0, 100, 0}, {1, 0, 0}, {0, 0, -1}}, &rect);
+    rowOnTheLine(setup, sheet, {rect.bottom(), held / (held + length)}, {rect.top(), length / (held + length)});
     Bench bench(setup, made, 360);
     for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
         if (bench.at(0)[i].x < 0.01) {
@@ -3373,6 +3388,7 @@ Case bentFar(double stiffness,
             setup.sheet(length - first, wide, fabric, particles, {{(length + first) / 2.0 + 0.05, 100, 0}, {1, 0, 0}, {0, 0, -1}}, &outer);
         setup.document.add(Seam::between({a, inner.right()}, {b, outer.left()}));
     }
+    rowOnTheLine(setup, a, {inner.bottom(), held / (held + first)}, {inner.top(), first / (held + first)});
     Bench bench(setup, made, 480);
     for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
         if (bench.at(0)[i].x < 0.01) {
@@ -3433,9 +3449,14 @@ Case bothWays(double particles) {
     constexpr double weft = 20.0;
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{.name = "stiff warp", .stiffnessWarp = warp, .stiffnessWeft = weft});
-    setup.sheet(held + over, wide, fabric, particles, {{(over - held) / 2.0, 100, 0}, {1, 0, 0}, {0, 0, -1}});
-    setup.sheet(wide, held + over, fabric, particles,
-                {{(over - held) / 2.0, 100, beside}, {0, 0, 1}, {1, 0, 0}});  // the warp runs up a pattern
+    OpRef<Rect> lengthwise;
+    OpRef<Rect> across;
+    const PanelId weftStrip =
+        setup.sheet(held + over, wide, fabric, particles, {{(over - held) / 2.0, 100, 0}, {1, 0, 0}, {0, 0, -1}}, &lengthwise);
+    const PanelId warpStrip = setup.sheet(wide, held + over, fabric, particles, {{(over - held) / 2.0, 100, beside}, {0, 0, 1}, {1, 0, 0}},
+                                          &across);  // the warp runs up a pattern
+    rowOnTheLine(setup, weftStrip, {lengthwise.bottom(), held / (held + over)}, {lengthwise.top(), over / (held + over)});
+    rowOnTheLine(setup, warpStrip, {across.right(), held / (held + over)}, {across.left(), over / (held + over)});
     Bench bench(setup, made, 480);
     for (uint32_t p = 0; p < 2; ++p) {
         for (uint32_t i = 0; i < bench.at(p).size(); ++i) {
@@ -3485,7 +3506,9 @@ Case standing(double times,
                 ? "The strip starts a little bent. It is short enough to carry its own weight: it should stand up straight and stay so."
                 : "The strip is too high to carry its own weight, so it should bend over under it, down to the dashed line, and soon stop swinging."};
     Setup setup;
-    setup.sheet(wide, held + tall, setup.document.add(asStiffAs(stiffness)), particles, {});
+    OpRef<Rect> rect;
+    const PanelId sheet = setup.sheet(wide, held + tall, setup.document.add(asStiffAs(stiffness)), particles, {}, &rect);
+    rowOnTheLine(setup, sheet, {rect.right(), held / (held + tall)}, {rect.left(), tall / (held + tall)});
     setup.bent.back() = [=](Vec2 at) {
         const double up = at.y + (tall - held) / 2.0;
         return Vec3{up > 0.0 ? 0.3 * (up / tall) * (up / tall) : 0.0, 100.0 + up, at.x};
@@ -3849,6 +3872,19 @@ Case carrying(double heavy,
     return made;
 }
 
+// How many times a second a hanging strip swings that is held at its upper end: the first swing of a beam held at one
+// end, which its stiffness and its own weight hanging from it bring back. The fabric's damping holds against the bending
+// only, a time `damping / 2 pi` long, and that makes the swing slower. Length in cm.
+double swingsASecond(double stiffness,
+                     double length,
+                     double damping) {
+    const double metres = length * 0.01;
+    const double byStiffness = 12.36 * stiffness * 1e-6 / (Fabric{}.weight * 1e-3 * std::pow(metres, 4));
+    const double byWeight = 1.571 * gravity * 0.01 / metres;
+    const double dampingTime = damping / 100.0 / (2.0 * pi);
+    return std::sqrt(byStiffness + byWeight - std::pow(byStiffness * dampingTime / 2.0, 2)) / (2.0 * pi);
+}
+
 // A strip of card hangs from its held end, is bent aside and let go. It swings as often as its stiffness, its weight and
 // gravity say, and the swing dies down by the air and by the damping of its fabric.
 Case swinging(double damping,
@@ -3858,6 +3894,7 @@ Case swinging(double damping,
     constexpr double wide = 6.0;
     constexpr double tall = 12.0;
     constexpr double aside = 3.0;
+    const double often = swingsASecond(stiffness, tall, damping);
     Case made{.test = "stiffness",
               .group = "bends",
               .title = "Card swings and rests",
@@ -3866,13 +3903,15 @@ Case swinging(double damping,
               .particles = particles,
               .properties = {Property::Stiffness, Property::Damping},
               .added = "2026-12-23 02:00",
-              .says = std::string("A strip of card is held at its top, bent 3 cm aside and let go. It should swing 3.3 times a second ") +
+              .says = words("A strip of card is held at its top, bent 3 cm aside and let go. It should swing %.1f times a second ", often) +
                       (damping > 0.0 ? "and hang still after 1 s, as the threads of its fabric rub on each other."
                                      : "for long, as only the air slows it.")};
     Fabric card = asStiffAs(stiffness);
     card.damping = damping;
     Setup setup;
-    setup.sheet(wide, held + tall, setup.document.add(card), particles, {});
+    OpRef<Rect> rect;
+    const PanelId sheet = setup.sheet(wide, held + tall, setup.document.add(card), particles, {}, &rect);
+    rowOnTheLine(setup, sheet, {rect.left(), held / (held + tall)}, {rect.right(), tall / (held + tall)});
     // Bent as a beam is by its own weight, which is near the shape it swings in.
     setup.bent.back() = [=](Vec2 at) {
         const double down = (tall - held) / 2.0 - at.y;
@@ -3909,10 +3948,6 @@ Case swinging(double damping,
             through.push_back((i - 1 + before / (before - now)) / 60.0);
         }
     }
-    // The first swing of a beam held at one end, stiffened by its own weight that hangs from it.
-    const double length = tall * 0.01;
-    const double often =
-        std::sqrt(12.36 * stiffness * 1e-6 / (Fabric{}.weight * 1e-3 * std::pow(length, 4)) + 1.571 * gravity * 0.01 / length) / (2.0 * pi);
     // Through the middle twice for each swing: the first few, while there is a swing left.
     const std::size_t taken = std::min<std::size_t>(through.size(), 5);
     made.asked.push_back({"swings a second", often,
@@ -5984,18 +6019,6 @@ void writeJson(std::ostream& out,
 // The sizes of particles named after --sizes, as in 2,1.
 constexpr const char* topologyAdded = "2026-12-30 17:00";
 
-// A row of particles along a straight line across a sheet, from a place on one edge to a place on another, where the
-// cloth is as flat and bends as anywhere else. What is held up to that line is held up to it exactly; without it the
-// last held particles lie somewhere before the line, and the cloth is free from there.
-// The mesher lays such a row along a crease only, and a crease of no angle is none: it is one of a hundredth of a
-// degree, which lifts the end of 10 cm of cloth by 0.002 cm.
-void rowOnTheLine(Setup& setup,
-                  PanelId sheet,
-                  EdgePoint from,
-                  EdgePoint to) {
-    setup.document.add(sheet, Crease{.line = lineOnEdges(setup.document, sheet, from, to).line.line(), .angle = 0.01});
-}
-
 // The answers of one question for a strip of each kind of triangles: each is asked, and how far the kinds lie apart.
 // A set-up is as right as its worst answer, so one kind that is off shows.
 void askOfEachKind(Case& made,
@@ -6136,6 +6159,7 @@ Case swingingOfEachKind(double particles) {
     constexpr double tall = 12.0;
     constexpr double aside = 3.0;
     constexpr double beside = 9.0;
+    const double often = swingsASecond(stiffness, tall, Fabric{}.damping);
     Case made{
         .test = "topology",
         .group = "topology",
@@ -6145,9 +6169,10 @@ Case swingingOfEachKind(double particles) {
         .properties = {Property::Stiffness},
         .added = topologyAdded,
         .says =
-            "Five strips of card are held at their top, bent 3 cm aside and let go, each made of other triangles: from the front "
-            "the mesher's, even triangles in rows across the strip and in rows along it, squares cut one way and squares cut both ways. All "
-            "should swing 3.3 times a second, together: the fabric decides that, not the triangles."};
+            std::string(
+                "Five strips of card are held at their top, bent 3 cm aside and let go, each made of other triangles: from the front ") +
+            "the mesher's, even triangles in rows across the strip and in rows along it, squares cut one way and squares cut both ways. All " +
+            words("should swing %.1f times a second, together: the fabric decides that, not the triangles.", often)};
     Setup setup;
     const FabricId card = setup.document.add(asStiffAs(stiffness));
     for (std::size_t k = 0; k < allTriangles.size(); ++k) {
@@ -6197,9 +6222,6 @@ Case swingingOfEachKind(double particles) {
             before[p] = now;
         }
     }
-    const double length = tall * 0.01;
-    const double often =
-        std::sqrt(12.36 * stiffness * 1e-6 / (Fabric{}.weight * 1e-3 * std::pow(length, 4)) + 1.571 * gravity * 0.01 / length) / (2.0 * pi);
     std::vector<double> swings;
     for (const std::vector<double>& each : through) {
         const std::size_t taken = std::min<std::size_t>(each.size(), 5);
