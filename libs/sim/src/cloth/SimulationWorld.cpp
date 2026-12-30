@@ -669,6 +669,14 @@ bool findNearestPlanes(std::span<Plane> planesOut,
     return someAreUnder;
 }
 
+// A hand does not take cloth into the floor or the avatar: where it would, its particle stays on the plane, and goes
+// along it after the hand.
+Vec3 keptOutByPlane(Vec3 position,
+                    const Plane& plane) {
+    const double under = plane.level - dot(plane.normal, position);
+    return under > 0.0 || plane.squeezed ? position + plane.normal * under : position;
+}
+
 // A repair, not physics: cloth that is under the floor or inside the avatar, as cloth is that was arranged there, is
 // brought out, each particle straight to the nearest way out and by `way` at most. It gains no speed by that, and
 // the physics of the step then works on the cloth as it finds it. How many particles it moved. O(particles).
@@ -1009,6 +1017,10 @@ Moved moveParticles(PanelMotion& motion,
                 findNearestPlanes(work.stretch.nearestPlanes, from, environment, floorInReach, mostFall, settings.lengthTolerance);
             work.someAreUnder = p == 0 ? someAreUnder : work.someAreUnder;
             heldFollowPlanes(work.stretch.onPlanes, work.stretch.nearestPlanes);
+            if (led) {
+                motion.positions[led->particle] =
+                    keptOutByPlane(motion.positions[led->particle], work.stretch.nearestPlanes[led->particle]);
+            }
         } else {
             work.stretch.onPlanes.clear();
         }
