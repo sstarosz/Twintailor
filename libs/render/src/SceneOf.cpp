@@ -1033,8 +1033,7 @@ std::vector<float> deformed(const PanelMesh& mesh,
         }
         return speeds;
     }
-    std::vector<cloth::TriangleAtRest> atRest;
-    cloth::trianglesAtRest(atRest, mesh);
+    const std::vector<cloth::TriangleAtRest> atRest = cloth::trianglesAtRest(mesh);
     std::vector<float> furthest(positions.size(), 0.0F);
     for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
         if (atRest[t].area <= 0.0) {

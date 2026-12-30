@@ -73,6 +73,10 @@ enum class Preconditioner : std::uint8_t {
 struct SolverSettings {
     double deltaTime = 1.0_s / 60.0;
     int smallSteps = 4;  // in how many parts a step is taken, at least
+    // Fast cloth is taken in more parts, so that the air takes no more than this part of its speed in one of them, up to
+    // this many.
+    double mostAirTakesInASmallStep = 0.25;
+    int mostSmallSteps = 32;
     // The lengths of cloth are worked out until what is left would move no particle by more than this in a part of a
     // step, or for this many iterations.
     double lengthTolerance = 1e-5_cm;

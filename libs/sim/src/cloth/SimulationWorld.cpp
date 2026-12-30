@@ -94,11 +94,10 @@ int partsOfAStep(double fastestSpeed,
                  const Environment& environment,
                  const SolverSettings& settings) {
     constexpr double gPerCm2 = 1e-4;  // of a g/m²
-    constexpr double mostTakenInAPart = 0.25;
-    constexpr int mostParts = 32;
     const double fastest = fastestSpeed + length(environment.gravity) * settings.deltaTime;
     const double takenEachSecond = environment.air.density * environment.air.dragOnFace * fastest / (weight * gPerCm2);
-    const int forTheAir = std::min(static_cast<int>(std::ceil(takenEachSecond * settings.deltaTime / mostTakenInAPart)), mostParts);
+    const int forTheAir = std::min(static_cast<int>(std::ceil(takenEachSecond * settings.deltaTime / settings.mostAirTakesInASmallStep)),
+                                   settings.mostSmallSteps);
     return std::max({1, settings.smallSteps, forTheAir});
 }
 
@@ -702,6 +701,12 @@ double millisecondsSince(std::chrono::steady_clock::time_point& last) {
     return passed;
 }
 
+// The particle a hand has taken, and where the hand is at the end of the step.
+struct LedByHand {
+    uint32_t particle = 0;
+    Vec3 to;
+};
+
 // Moves the particles of a panel as their speed, their weight and the air take them in deltaTime, keeps the cloth's
 // lengths, and keeps the particles above the ground. It reads where they were (`work.positionsBefore`) and writes
 // where they are: nothing is copied.
@@ -710,12 +715,6 @@ double millisecondsSince(std::chrono::steady_clock::time_point& last) {
 //   over the triangles twice for the air, where the particles are and where they are half a part on, and twice in each
 //                                   iteration of the cloth's lengths (keepLengths),
 //   over the particles three times: to half a part on, to the end, and the ground.
-// The particle a hand has taken, and where the hand is at the end of the step.
-struct LedByHand {
-    uint32_t particle = 0;
-    Vec3 to;
-};
-
 Moved moveParticles(PanelMotion& motion,
                     PanelWork& work,
                     const PanelMesh& mesh,
@@ -1108,7 +1107,7 @@ void SimulationWorld::prepare() {
         work.airPushes.resize(count);
         work.stretchStiffness = stretchStiffnessOf(mesh);
         work.dampingTime = dampingTimeOf(mesh);
-        trianglesAtRest(work.trianglesAtRest, mesh);
+        work.trianglesAtRest = trianglesAtRest(mesh);
         work.stretch.strained.resize(mesh.triangles.size());
 
         layGrids(work.stretch.grids, mesh);
@@ -1175,7 +1174,7 @@ void SimulationWorld::prepareBends() {
 }
 
 // TODO(refactor/solver): the parts of the solver come into step(), each with its physics rating. Until then cloth
-// falls through the air to the ground and keeps its lengths: no bend, no avatar, no seam.
+// falls through the air to the ground, keeps its lengths and bends: no avatar, no seam, no cloth against cloth, no friction.
 // O(particles + triangles) of the panels that move. It asks for no memory and copies no particle data.
 Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (empty()) {

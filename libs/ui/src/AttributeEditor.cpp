@@ -687,15 +687,21 @@ ValueField* AttributeEditor::field(OpId layer,
 
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return m_space[static_cast<std::size_t>(field)]; }
 
-const std::array<AttributeEditor::SimulationNumber, 8>& AttributeEditor::simulationNumbers() {
+const std::array<AttributeEditor::SimulationNumber, 10>& AttributeEditor::simulationNumbers() {
     using Stepped = session::SimulationSettings;
-    static const std::array<SimulationNumber, 8> numbers{{
+    static const std::array<SimulationNumber, 10> numbers{{
         {"Steps a second", "How many steps the cloth takes for a second of its time. A step is that part of a second long.", Unit::None,
          Limits::between(10.0, 1000.0), [](const Stepped& s) { return 1.0 / s.solver.deltaTime; },
          [](Stepped& s, double value) { s.solver.deltaTime = 1.0 / value; }},
         {"Small steps", "In how many parts a step is taken, at least. More is nearer to the right motion, and slower.", Unit::None,
          Limits::wholeBetween(1.0, 64.0), [](const Stepped& s) { return static_cast<double>(s.solver.smallSteps); },
          [](Stepped& s, double value) { s.solver.smallSteps = static_cast<int>(value); }},
+        {"Most small steps", "Fast cloth is taken in more small steps, for the air. This is the most a step is taken in.", Unit::None,
+         Limits::wholeBetween(1.0, 1024.0), [](const Stepped& s) { return static_cast<double>(s.solver.mostSmallSteps); },
+         [](Stepped& s, double value) { s.solver.mostSmallSteps = static_cast<int>(value); }},
+        {"Most the air takes", "The part of its speed the air may take from cloth in one small step. Less gives more small steps.",
+         Unit::None, Limits::moreThanUpTo(0.0, 1.0), [](const Stepped& s) { return s.solver.mostAirTakesInASmallStep; },
+         [](Stepped& s, double value) { s.solver.mostAirTakesInASmallStep = value; }},
         {"Length tolerance", "The lengths are solved until what is left would move no particle further than this in a small step.",
          Unit::Length, Limits::moreThanUpTo(0.0, 1.0), [](const Stepped& s) { return s.solver.lengthTolerance; },
          [](Stepped& s, double value) { s.solver.lengthTolerance = value; }},

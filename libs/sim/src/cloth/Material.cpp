@@ -28,12 +28,11 @@ StretchStiffness stretchStiffnessOf(const PanelMesh& fabric) {
             .shear = byShear > 0.0 ? dynOfAGramForce / (4.0 * byShear) : infinite};
 }
 
-void trianglesAtRest(std::vector<TriangleAtRest>& made,
-                     const PanelMesh& mesh) {
+std::vector<TriangleAtRest> trianglesAtRest(const PanelMesh& mesh) {
     const double grain = mesh.grain * std::numbers::pi / 180.0;
     const Vec2 warp{-std::sin(grain), std::cos(grain)};
     const Vec2 weft{std::cos(grain), std::sin(grain)};
-    made.assign(mesh.triangles.size(), {});
+    std::vector<TriangleAtRest> made(mesh.triangles.size());
     for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
         const auto& [a, b, c] = mesh.triangles[t];
         const Vec2 ab = mesh.points[b] - mesh.points[a];
@@ -49,6 +48,7 @@ void trianglesAtRest(std::vector<TriangleAtRest>& made,
                    .weftC = cross(ab, weft) / twice,
                    .area = std::abs(twice) / 2.0};
     }
+    return made;
 }
 
 double dampingTimeOf(const PanelMesh& fabric) { return fabric.damping / 100.0 / (2.0 * std::numbers::pi); }
@@ -97,39 +97,53 @@ std::optional<Small> inverseOf(const Small& m,
 // A side's turn for a curve of the warp of 1 / cm, of the weft, and for a twist of 1 / cm, while all are small.
 using Response = std::array<double, 3>;
 
+// How far the cloth is lifted at a place, `to` from where the lift is none, for each of the three: the cloth lifted to
+// 1/2 * (curve of the warp * w² + of the weft * f² + 2 * twist * w * f) at (w, f).
+Response liftedAt(Vec2 to,
+                  Vec2 warp,
+                  Vec2 weft) {
+    const double w = dot(to, warp);
+    const double f = dot(to, weft);
+    return {0.5 * w * w, 0.5 * f * f, w * f};
+}
+
+// Of a side with cloth that is free to turn on both of its sides. A far corner lifted by its height over the side turns
+// its triangle by 1; the side's ends the other way, by how near the corner's foot on the side is to each.
 Response responseOf(const SideAtRest& side,
                     const PanelMesh& mesh,
                     Vec2 warp,
-                    Vec2 weft,
-                    bool leftIsWall,
-                    bool rightIsWall) {
+                    Vec2 weft) {
     const Vec2 a = mesh.points[side.a];
     const Vec2 along = mesh.points[side.b] - a;
     const double length2 = dot(along, along);
-    // The cloth lifted to 1/2 * (curve of the warp * w² + of the weft * f² + 2 * twist * w * f) at the place (w, f).
-    const auto lifted = [&](Vec2 at, int which) {
-        const double w = dot(at - a, warp);
-        const double f = dot(at - a, weft);
-        return which == 0 ? 0.5 * w * w : which == 1 ? 0.5 * f * f : w * f;
-    };
+    const Response atB = liftedAt(along, warp, weft);
     Response made{};
-    for (int which = 0; which < 3; ++which) {
-        // A far corner lifted by its height over the side turns its triangle by 1; the side's ends the other way,
-        // by how near the corner's foot on the side is to each.
-        const double atB = lifted(mesh.points[side.b], which);
-        const std::array<std::pair<uint32_t, bool>, 2> corners{{{side.left, leftIsWall}, {side.right, rightIsWall}}};
-        for (const auto& [far, isWall] : corners) {
-            if (isWall) {
-                continue;  // a wall turns nothing
-            }
-            const Vec2 to = mesh.points[far] - a;
-            const double foot = dot(to, along) / length2;
-            const double height = std::abs(cross(along, to)) / std::sqrt(length2);
-            // Beside a wall the cloth leaves the side level and straight: only how it curves away from it lifts the
-            // far corner, as far as it stands from the side.
-            made[which] += leftIsWall || rightIsWall ? lifted(a + to - along * foot, which) / height
-                                                     : (lifted(mesh.points[far], which) - foot * atB) / height;
+    for (const uint32_t far : {side.left, side.right}) {
+        const Vec2 to = mesh.points[far] - a;
+        const double foot = dot(to, along) / length2;
+        const double height = std::abs(cross(along, to)) / std::sqrt(length2);
+        const Response atFar = liftedAt(to, warp, weft);
+        for (std::size_t which = 0; which < 3; ++which) {
+            made[which] += (atFar[which] - foot * atB[which]) / height;
         }
+    }
+    return made;
+}
+
+// Of a side with a wall on one of its sides, which turns nothing: the cloth leaves the side level and straight, and only
+// how it curves away from it lifts the far corner of the triangle that is free, as far as that stands from the side.
+Response responseBesideAWall(const SideAtRest& side,
+                             uint32_t farCornerOfFreeTriangle,
+                             const PanelMesh& mesh,
+                             Vec2 warp,
+                             Vec2 weft) {
+    const Vec2 along = mesh.points[side.b] - mesh.points[side.a];
+    const double length2 = dot(along, along);
+    const Vec2 to = mesh.points[farCornerOfFreeTriangle] - mesh.points[side.a];
+    const double height = std::abs(cross(along, to)) / std::sqrt(length2);
+    Response made = liftedAt(to - along * (dot(to, along) / length2), warp, weft);
+    for (double& each : made) {
+        each /= height;
     }
     return made;
 }
@@ -185,8 +199,14 @@ BendsAtRest bendsAtRest(const PanelMesh& mesh,
     std::vector<Response> responses;
     responses.reserve(made.sides.size());
     for (const SideAtRest& side : made.sides) {
+        // A triangle whose three particles are held is a wall.
         const bool sideHeld = isHeld(side.a) && isHeld(side.b);
-        responses.push_back(responseOf(side, mesh, warp, weft, sideHeld && isHeld(side.left), sideHeld && isHeld(side.right)));
+        const bool wallOnLeft = sideHeld && isHeld(side.left);
+        const bool wallOnRight = sideHeld && isHeld(side.right);
+        responses.push_back(wallOnLeft && wallOnRight ? Response{}
+                            : wallOnLeft              ? responseBesideAWall(side, side.right, mesh, warp, weft)
+                            : wallOnRight             ? responseBesideAWall(side, side.left, mesh, warp, weft)
+                                                      : responseOf(side, mesh, warp, weft));
     }
     // What the cloth holds for each cm² is 1/2 * (warp * its curve² + weft * its curve² + 2 * twist * its twist²).
     const std::array<double, 3> eases{1.0 / fabric.warp, 1.0 / fabric.weft, 1.0 / (2.0 * fabric.twist)};

@@ -47,8 +47,7 @@ struct TriangleAtRest {
 };
 
 // O(triangles).
-void trianglesAtRest(std::vector<TriangleAtRest>& made,
-                     const PanelMesh& mesh);
+std::vector<TriangleAtRest> trianglesAtRest(const PanelMesh& mesh);
 
 struct Threads {
     Vec3 warp, weft;
