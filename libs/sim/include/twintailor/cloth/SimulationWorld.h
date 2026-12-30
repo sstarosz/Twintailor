@@ -167,6 +167,9 @@ struct PatternGrid {
 struct Plane {
     Vec3 normal{0, 1, 0};  // 1 long, to the side the particle stays on
     double level = -std::numeric_limits<double>::infinity();
+    // Between two parts of the skin that leave the cloth less room than it keeps from both: the plane is in the middle
+    // of the room, and the particle may leave it to neither side.
+    bool squeezed = false;
 };
 
 // A particle that a plane holds: it stays where dot(normal, its position) is `level`. A plane pushes and never pulls,
@@ -178,9 +181,10 @@ struct HeldOnPlane {
     uint32_t particle = 0;
     Vec3 normal;  // 1 long, to the side the particle stays on
     double level = 0.0_cm;
-    double left = 0.0;  // of the equations along the normal, in g cm: under 0 while the cloth presses the particle on
-    Vec3 gripsAt;       // on the plane
-    double grip = 0.0;  // g: as a weight in the equations
+    bool squeezed = false;  // Plane::squeezed: it is not let go
+    double left = 0.0;      // of the equations along the normal, in g cm: under 0 while the cloth presses the particle on
+    Vec3 gripsAt;           // on the plane
+    double grip = 0.0;      // g: as a weight in the equations
 };
 
 // What the solve of a panel's lengths works in (keepLengths).

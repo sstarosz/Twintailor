@@ -6769,6 +6769,68 @@ Case overARoundArm(double longer,
     return made;
 }
 
+// A hand pulls at a sheet that lies over an arm, harder than the cloth can follow: straight against the arm, or down by
+// an edge that hangs. Cloth does not go through the arm, and is not thrown.
+Case pulledOnAnArm(bool against,
+                   double particles) {
+    constexpr double radius = 4.0;
+    const double pulledBy = against ? 3.0 : 5.0;
+    const double handSpeed = pulledBy / 0.5;  // cm/s
+    Case made{
+        .test = "body",
+        .group = "body",
+        .title = "Sheet on an arm, pulled by a hand",
+        .label = against ? "against the arm" : "down by its edge",
+        .name = against ? "a sheet on an arm, pulled by a hand against the arm" : "a sheet on an arm, pulled down by a hand at its edge",
+        .particles = particles,
+        .properties = {Property::OnBody, Property::Hand, Property::Rest},
+        .added = "2026-12-31 01:00",
+        .says = std::string("A sheet lies over an arm. A hand takes ") +
+                (against ? "it where it lies on top of the arm and goes 3 cm straight down, into the arm, where the cloth cannot follow"
+                         : "the middle of an edge that hangs down and pulls it 5 cm down, so the sheet runs over the arm") +
+                ", in half a second, holds it for half a second and lets go. No cloth should go under the skin, none should move "
+                "much faster than the hand, and after the hand let go the sheet should rest on the arm."};
+    Setup setup;
+    setup.body = tests::limb({-14, 100, 0}, {14, 100, 0}, radius, radius, 32);
+    setup.sheet(24, 24, setup.document.add(Fabric{}), particles, {{0.3, 100 + radius + 1.0, 0.2}, {1, 0, 0}, {0, 0, -1}});
+    Bench bench(setup, made, 420);
+    double deepest = 0.0;
+    double fastest = 0.0;
+    const auto look = [&] {
+        for (const Vec3& each : bench.at(0)) {
+            deepest = std::max(deepest, -sim::distanceTo(bench.body(), each));
+        }
+        fastest = std::max(fastest, bench.fastest());
+    };
+    bench.step(180);
+    uint32_t point = 0;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        const Vec2 at = bench.flat()[0][i];
+        const Vec2 best = bench.flat()[0][point];
+        const Vec2 wanted = against ? Vec2{0, 0} : Vec2{0, 12};
+        if (length(at - wanted) < length(best - wanted)) {
+            point = i;
+        }
+    }
+    const Vec3 from = bench.at(0)[point];
+    bench.hold(static_cast<int>(point));
+    for (int i = 1; i <= 60; ++i) {
+        bench.lead(0, point, from - Vec3{0, pulledBy * std::min(1.0, i / 30.0), 0});
+        bench.step(), look();
+    }
+    bench.letGo();
+    bench.hold(-1);
+    for (int i = 0; i < 180; ++i) {
+        bench.step(), look();
+    }
+    made.asked.push_back({"deepest under the skin, ever", 0, deepest * 10.0, 1, "mm"});
+    made.asked.push_back(
+        {"speed of the fastest particle, ever: twice the hand's at most", 2.0 * handSpeed, fastest, handSpeed, "cm/s", true});
+    made.asked.push_back({"crossings at the end", 0, static_cast<double>(bench.crossings()), 5, ""});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    return made;
+}
+
 std::vector<double> sizesFrom(const std::string& text) {
     std::vector<double> sizes;
     std::istringstream in(text);
@@ -7080,6 +7142,9 @@ int main(int argc,
                 }
                 ask([=] { return armpit(0.6, particles); });
                 ask([=] { return onARod(0.5, particles); });
+                for (const bool against : {true, false}) {
+                    ask([=] { return pulledOnAnArm(against, particles); });
+                }
                 for (const double longer : {24.0, 72.0}) {
                     ask([=] { return overARoundArm(longer, particles); });  // held up to 44 cm
                 }

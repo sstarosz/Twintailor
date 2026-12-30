@@ -551,7 +551,7 @@ bool planesLetGo(std::vector<HeldOnPlane>& heldInOut,
                  std::span<const Symmetric3> alone,
                  double tolerance) {
     return std::erase_if(heldInOut, [&](const HeldOnPlane& held) {
-               return held.left * dot(held.normal, alone[held.particle] * held.normal) > tolerance;
+               return !held.squeezed && held.left * dot(held.normal, alone[held.particle] * held.normal) > tolerance;
            }) > 0;
 }
 
@@ -573,7 +573,8 @@ bool gripsChange(std::span<HeldOnPlane> heldInOut,
     bool changed = false;
     for (HeldOnPlane& held : heldInOut) {
         const double far = length(alongPlane(positions[held.particle] + moves[held.particle] - held.gripsAt, held.normal));
-        const double grip = friction * std::max(0.0, -held.left) / std::max(far, gives);
+        const double pressedOn = held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left);
+        const double grip = friction * pressedOn / std::max(far, gives);
         changed = changed || std::abs(grip - held.grip) * far * inverseMasses[held.particle] > tolerance;
         held.grip = grip;
     }
@@ -591,10 +592,12 @@ bool planesHoldMore(std::vector<HeldOnPlane>& heldInOut,
     for (std::size_t k = 0; k < positions.size(); ++k) {
         const Plane& plane = nearest[k];
         const Vec3 lands = positions[k] + moves[k];
-        if (const double over = dot(plane.normal, lands) - plane.level; over < -tolerance && inverseMasses[k] > 0.0) {
+        if (const double over = dot(plane.normal, lands) - plane.level;
+            (over < -tolerance || (plane.squeezed && over > tolerance)) && inverseMasses[k] > 0.0) {
             heldInOut.push_back({.particle = static_cast<uint32_t>(k),
                                  .normal = plane.normal,
                                  .level = plane.level,
+                                 .squeezed = plane.squeezed,
                                  .gripsAt = lands - plane.normal * over});
         }
     }
@@ -602,7 +605,7 @@ bool planesHoldMore(std::vector<HeldOnPlane>& heldInOut,
 }
 
 // The plane of the floor or of the avatar's skin, whichever a point is nearer to, if one is within `reach`.
-// O(1), with one look into the avatar's distances.
+// O(1), with one look into the avatar's distances, and a second one for a point near the skin.
 Plane nearestPlane(Vec3 position,
                    const Environment& environment,
                    bool floorInReach,
@@ -619,9 +622,27 @@ Plane nearestPlane(Vec3 position,
             continue;
         }
         const sim::Contact skin = collider.geometry->contact(position);
-        if (skin.distance - collider.clearance < over) {
-            over = skin.distance - collider.clearance;
-            nearest = {.normal = skin.outward, .level = dot(skin.outward, position) - over};
+        if (skin.distance - collider.clearance >= over) {
+            continue;
+        }
+        Plane plane{.normal = skin.outward, .level = dot(skin.outward, position) - skin.distance + collider.clearance};
+        if (skin.distance < collider.clearance) {
+            // The room is divided: where another part of the skin faces this one from nearer than twice what cloth
+            // keeps from skin, as an arm does that lies on the side, the plane is in the middle between the two. It is
+            // the same plane from whichever of the two the particle is nearer to.
+            const Vec3 onSkin = position - skin.outward * skin.distance;
+            const Vec3 kept = onSkin + skin.outward * collider.clearance;
+            const sim::Contact across = collider.geometry->contact(kept);
+            if (across.distance < collider.clearance && dot(across.outward, skin.outward) < 0.0) {
+                const Vec3 onSkinAcross = kept - across.outward * across.distance;
+                plane.normal = normalized(skin.outward - across.outward);
+                plane.level = dot(plane.normal, (onSkin + onSkinAcross) * 0.5);
+                plane.squeezed = skin.distance >= 0.0;  // one inside the skin is brought out first
+            }
+        }
+        if (const double overThis = dot(plane.normal, position) - plane.level; overThis < over) {
+            over = overThis;
+            nearest = plane;
         }
     }
     return nearest;
@@ -640,7 +661,7 @@ bool findNearestPlanes(std::span<Plane> planesOut,
     for (std::size_t k = 0; k < positions.size(); ++k) {
         Plane& plane = planesOut[k];
         plane = nearestPlane(positions[k], environment, floorInReach, reach);
-        if (const double at = dot(plane.normal, positions[k]); at < plane.level) {
+        if (const double at = dot(plane.normal, positions[k]); at < plane.level && !plane.squeezed) {
             someAreUnder = someAreUnder || at < plane.level - tolerance;
             plane.level = at;
         }
@@ -662,7 +683,7 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
             continue;
         }
         const Plane plane = nearestPlane(positionsInOut[k], environment, environment.ground.enabled, 0.0);
-        if (const double under = plane.level - dot(plane.normal, positionsInOut[k]); under > tolerance) {
+        if (const double under = plane.level - dot(plane.normal, positionsInOut[k]); under > tolerance && !plane.squeezed) {
             positionsInOut[k] = positionsInOut[k] + plane.normal * std::min(under, way);
             ++moved;
         }
@@ -678,6 +699,7 @@ void heldFollowPlanes(std::vector<HeldOnPlane>& heldInOut,
     for (HeldOnPlane& held : heldInOut) {
         held.normal = nearest[held.particle].normal;
         held.level = nearest[held.particle].level;
+        held.squeezed = nearest[held.particle].squeezed;
     }
 }
 
@@ -1035,7 +1057,7 @@ Moved moveParticles(PanelMotion& motion,
     for (const HeldOnPlane& held : work.stretch.onPlanes) {
         // What is left along the normal is the push times part²; a particle's share of the cloth is its mass by the
         // fabric's weight, which is in g/m²; 1 Pa is 10 dyn/cm².
-        const double push = std::max(0.0, -held.left) / (part * part);
+        const double push = (held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left)) / (part * part);
         motion.pressedOn[held.particle] = static_cast<float>(push * mesh.weight * 1e-4 / work.masses[held.particle] * 0.1);
     }
     work.lowestHeight = lowestHeight;
