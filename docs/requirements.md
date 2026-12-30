@@ -61,6 +61,9 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 - At rest no cloth goes through cloth, and no skin shows through. Crossings on the way there are not a fault.
 - A piece laid further out stays outside.
 - It is judged by physics with a known answer. Samples show faults, but do not decide what is better.
+- It is for cloth that looks right and answers at once, not for measuring. A length is right within half a millimetre or 5 % of
+  the answer, whichever is more. Nearer is better, but is not paid for with speed, and a difference nobody can see is not looked
+  into.
 - A step asks for no memory and copies no particle data. What it needs is made before, kept, and swapped.
 - A step goes over the same data once where once is enough. Each pass of it says in the code what it goes over and what it costs
   (as O(particles), O(triangles)), and why a second one is needed where there is one.
