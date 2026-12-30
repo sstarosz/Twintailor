@@ -296,51 +296,6 @@ void changeOfPulls(std::vector<Vec3>& changed,
     }
 }
 
-// The simple preconditioner: every particle by itself, as if its neighbours stood still. O(particles + triangles).
-void particlesAlone(std::vector<Vec3>& alone,
-                    const PanelWork& work,
-                    std::span<const std::array<uint32_t, 3>> triangles,
-                    double seconds) {
-    for (std::size_t k = 0; k < alone.size(); ++k) {
-        alone[k] = {work.masses[k], work.masses[k], work.masses[k]};
-    }
-    const auto squared = [](Vec3 v) { return Vec3{v.x * v.x, v.y * v.y, v.z * v.z}; };
-    const double held = heldAgainstAChange(work.dampingTime, seconds);
-    for (std::size_t t = 0; t < triangles.size(); ++t) {
-        const TriangleAtRest& rest = work.trianglesAtRest[t];
-        const StrainedTriangle& now = work.stretch.strained[t];
-        if (now.warpLength <= 0.0) {
-            continue;
-        }
-        const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, rest.area, seconds);
-        const double acrossWarp = std::max(now.strain.warp, 0.0) / now.warpLength;
-        const double acrossWeft = std::max(now.strain.weft, 0.0) / now.weftLength;
-        const std::array<std::array<double, 2>, 3> shares{
-            {{-rest.warpB - rest.warpC, -rest.weftB - rest.weftC}, {rest.warpB, rest.weftB}, {rest.warpC, rest.weftC}}};
-        for (std::size_t corner = 0; corner < 3; ++corner) {
-            const auto [ofWarp, ofWeft] = shares[corner];
-            const Vec3 warp = squared(now.alongWarp);
-            const Vec3 weft = squared(now.alongWeft);
-            Vec3& sum = alone[triangles[t][corner]];
-            sum = sum + (warp * (1.0 - acrossWarp) + Vec3{acrossWarp, acrossWarp, acrossWarp}) * (stiffness.warp * ofWarp * ofWarp) +
-                  (weft * (1.0 - acrossWeft) + Vec3{acrossWeft, acrossWeft, acrossWeft}) * (stiffness.weft * ofWeft * ofWeft) +
-                  squared(now.shearByWarp * ofWarp + now.shearByWeft * ofWeft) * stiffness.shear;
-        }
-    }
-    for (std::size_t s = 0; s < work.stretch.bent.size(); ++s) {
-        const SideAtRest& side = work.bendsAtRest.sides[s];
-        const auto& by = work.stretch.bent[s].turnsBy;
-        const double stiffness = work.stiffnessOfSideAlone[s] * seconds * seconds * held;
-        alone[side.a] = alone[side.a] + squared(by[0]) * stiffness;
-        alone[side.b] = alone[side.b] + squared(by[1]) * stiffness;
-        alone[side.left] = alone[side.left] + squared(by[2]) * stiffness;
-        alone[side.right] = alone[side.right] + squared(by[3]) * stiffness;
-    }
-    for (Vec3& each : alone) {
-        each = {1.0 / each.x, 1.0 / each.y, 1.0 / each.z};
-    }
-}
-
 // The grids of the multigrid preconditioner over a panel's pattern. O(particles) for each grid, when the cloth is
 // another, never in a step.
 void layGrids(std::vector<PatternGrid>& grids,
@@ -435,6 +390,51 @@ Symmetric3 inverseOf(const Symmetric3& m) {
 Vec3 operator*(const Symmetric3& m,
                Vec3 v) {
     return {m.xx * v.x + m.xy * v.y + m.xz * v.z, m.xy * v.x + m.yy * v.y + m.yz * v.z, m.xz * v.x + m.yz * v.y + m.zz * v.z};
+}
+
+// The simple preconditioner: every particle by itself, as if its neighbours stood still, each way it can move: cloth
+// that is not flat is stiff along its threads, which lie along no axis. O(particles + triangles).
+void particlesAlone(std::vector<Symmetric3>& alone,
+                    const PanelWork& work,
+                    std::span<const std::array<uint32_t, 3>> triangles,
+                    double seconds) {
+    for (std::size_t k = 0; k < alone.size(); ++k) {
+        alone[k] = {};
+        addEachWay(alone[k], work.masses[k]);
+    }
+    for (std::size_t t = 0; t < triangles.size(); ++t) {
+        const TriangleAtRest& rest = work.trianglesAtRest[t];
+        const StrainedTriangle& now = work.stretch.strained[t];
+        if (now.warpLength <= 0.0) {
+            continue;
+        }
+        const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, rest.area, seconds);
+        const double acrossWarp = std::max(now.strain.warp, 0.0) / now.warpLength;
+        const double acrossWeft = std::max(now.strain.weft, 0.0) / now.weftLength;
+        const std::array<std::array<double, 2>, 3> shares{
+            {{-rest.warpB - rest.warpC, -rest.weftB - rest.weftC}, {rest.warpB, rest.weftB}, {rest.warpC, rest.weftC}}};
+        for (std::size_t corner = 0; corner < 3; ++corner) {
+            const auto [ofWarp, ofWeft] = shares[corner];
+            Symmetric3& sum = alone[triangles[t][corner]];
+            add(sum, now.alongWarp, stiffness.warp * ofWarp * ofWarp * (1.0 - acrossWarp));
+            add(sum, now.alongWeft, stiffness.weft * ofWeft * ofWeft * (1.0 - acrossWeft));
+            addEachWay(sum, stiffness.warp * ofWarp * ofWarp * acrossWarp + stiffness.weft * ofWeft * ofWeft * acrossWeft);
+            add(sum, now.shearByWarp * ofWarp + now.shearByWeft * ofWeft, stiffness.shear);
+        }
+    }
+    const double held = heldAgainstAChange(work.dampingTime, seconds);
+    for (std::size_t s = 0; s < work.stretch.bent.size(); ++s) {
+        const SideAtRest& side = work.bendsAtRest.sides[s];
+        const auto& by = work.stretch.bent[s].turnsBy;
+        const double stiffness = work.stiffnessOfSideAlone[s] * seconds * seconds * held;
+        add(alone[side.a], by[0], stiffness);
+        add(alone[side.b], by[1], stiffness);
+        add(alone[side.left], by[2], stiffness);
+        add(alone[side.right], by[3], stiffness);
+    }
+    for (Symmetric3& each : alone) {
+        each = inverseOf(each);
+    }
 }
 
 // How easily the cloth that moves with each node of a grid is moved: the equations of keepLengths for a node alone,
@@ -535,8 +535,7 @@ void precondition(StretchSolve& solve,
                   Preconditioner preconditioner) {
     const std::size_t count = solve.left.size();
     for (std::size_t k = 0; k < count; ++k) {
-        solve.preconditioned[k] = {solve.left[k].x * solve.alone[k].x, solve.left[k].y * solve.alone[k].y,
-                                   solve.left[k].z * solve.alone[k].z};
+        solve.preconditioned[k] = solve.alone[k] * solve.left[k];
     }
     if (preconditioner != Preconditioner::Multigrid) {
         return;
@@ -1091,10 +1090,11 @@ void SimulationWorld::prepare() {
 
         layGrids(work.stretch.grids, mesh);
         for (std::vector<Vec3>* const each :
-             {&work.stretch.alone, &work.stretch.left, &work.stretch.preconditioned, &work.stretch.direction, &work.stretch.changed}) {
+             {&work.stretch.left, &work.stretch.preconditioned, &work.stretch.direction, &work.stretch.changed}) {
             each->resize(count);
         }
         work.stretch.moves.assign(count, Vec3{});
+        work.stretch.alone.resize(count);
         // g of cloth at each particle: a third of every triangle it is a corner of.
         work.masses.resize(count);
         work.inverseMasses.assign(count, 0.0);
