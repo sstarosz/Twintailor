@@ -71,9 +71,10 @@ struct Asked {
     std::string what;
     double right = 0.0, got = 0.0, halfAt = 1.0;
     std::string unit;
-    bool atMost = false;    // less than the right answer is as good
-    bool onTheWay = false;  // of the time before the cloth is sewn and at rest: shown, but not in the set-up's points
-    double within = 0.0;    // so far off is as good as right
+    bool atMost = false;           // less than the right answer is as good
+    bool onTheWay = false;         // of the time before the cloth is sewn and at rest: shown, but not in the set-up's points
+    double within = 0.0;           // so far off is as good as right
+    std::string shownOnlyBecause;  // not empty: shown, but not in the set-up's points, and this is why
     double off() const { return std::max(0.0, (atMost ? got - right : std::abs(got - right)) - within); }
     double points() const { return std::isfinite(got) ? 100.0 * std::pow(0.5, off() / halfAt) : 0.0; }
 };
@@ -1658,6 +1659,10 @@ Case hanging(HungCut cut,
     // Stiff cloth is asked to the half millimetre: less cannot be seen.
     const double half = stiff ? std::max(0.05, right * 0.2) : std::max(0.2, right * 0.2);
     made.asked.push_back({"longer by", right, lengthOf(bench) - hungTall, half, "cm"});
+    if (cut == HungCut::Bias) {
+        // Later, with a hold that lets the upper edge slide sideways (a curtain rod), the whole strip can be asked.
+        made.asked.back().shownOnlyBecause = "the pinned edge cannot get narrower, so the cloth beside it gives less";
+    }
     // Away from both ends: the pinned edge cannot get narrower, so cloth on the bias gives less beside it. Above the
     // middle half hangs a quarter of the strip and below it three quarters of its weight pull, so it gets longer by
     // half of what the whole strip does.
@@ -5766,7 +5771,8 @@ void writeJson(std::ostream& out,
         each(c.asked, [&](const Asked& a) {
             out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0)
                 << ",\"half\":" << a.halfAt << ",\"atMost\":" << (a.atMost ? "true" : "false")
-                << ",\"onTheWay\":" << (a.onTheWay ? "true" : "false") << ",\"unit\":\"" << a.unit << "\",\"points\":" << a.points() << '}';
+                << ",\"onTheWay\":" << (a.onTheWay || !a.shownOnlyBecause.empty() ? "true" : "false") << ",\"why\":\"" << a.shownOnlyBecause
+                << '"' << ",\"unit\":\"" << a.unit << "\",\"points\":" << a.points() << '}';
         });
         // Each number of a fabric, and whether the set-up has it other than a new document does.
         out << ",\"fabrics\":", each(c.fabrics, [&](const auto& cut) {
