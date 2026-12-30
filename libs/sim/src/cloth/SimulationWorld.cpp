@@ -932,6 +932,7 @@ struct Moved {
     int lengthSolves = 0;
     int lengthIterations = 0;
     int lengthSolvesAtLimit = 0;
+    std::size_t squeezed = 0;
     std::array<double, stepParts> milliseconds{};  // by StepPart; Rest is not filled here
 };
 
@@ -1066,11 +1067,14 @@ Moved moveParticles(PanelMotion& motion,
         lowestHeight = std::min(lowestHeight, position.y);
     }
     motion.pressedOn.assign(count, 0.0F);
+    motion.squeezed.assign(count, 0);
     for (const HeldOnPlane& held : work.stretch.onPlanes) {
         // What is left along the normal is the push times part²; a particle's share of the cloth is its mass by the
         // fabric's weight, which is in g/m²; 1 Pa is 10 dyn/cm².
         const double push = (held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left)) / (part * part);
         motion.pressedOn[held.particle] = static_cast<float>(push * mesh.weight * 1e-4 / work.masses[held.particle] * 0.1);
+        motion.squeezed[held.particle] = held.squeezed ? 1 : 0;
+        moved.squeezed += held.squeezed ? 1 : 0;
     }
     work.lowestHeight = lowestHeight;
     work.fastestSpeed = std::sqrt(fastestSquared);
@@ -1501,6 +1505,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         diagnostics.lengthSolves += moved.lengthSolves;
         diagnostics.lengthIterations += moved.lengthIterations;
         diagnostics.lengthSolvesAtLimit += moved.lengthSolvesAtLimit;
+        diagnostics.squeezed += moved.squeezed;
         diagnostics.smallSteps = std::max(diagnostics.smallSteps, moved.smallSteps);
         diagnostics.particles += motion.positions.size();
         for (std::size_t part = 0; part < stepParts; ++part) {

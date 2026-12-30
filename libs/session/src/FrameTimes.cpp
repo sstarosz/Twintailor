@@ -158,8 +158,9 @@ std::string FrameTimes::looked(const cloth::Diagnostics& step) {
     const int panels = step.smallSteps > 0 ? step.lengthSolves / step.smallSteps : 0;
     return std::format(
         "{} particles, lengths solved {} times ({} panels \u00d7 {} small steps) with {} iterations each on average, {} of them "
-        "stopped at the limit, {} particles brought out of the floor or the avatar",
-        count(step.particles), step.lengthSolves, panels, step.smallSteps, count(each), step.lengthSolvesAtLimit, count(step.broughtOut));
+        "stopped at the limit, {} particles brought out of the floor or the avatar, {} held between two parts of the avatar",
+        count(step.particles), step.lengthSolves, panels, step.smallSteps, count(each), step.lengthSolvesAtLimit, count(step.broughtOut),
+        count(step.squeezed));
 }
 
 std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {

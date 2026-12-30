@@ -1234,6 +1234,17 @@ Scene sceneOf(const session::Session& session,
         } else {
             if (options.colouring == ClothColouring::Length) {
                 addColoured(scene, surface, values[i], shorterToLonger, -scene.hottest, scene.hottest);
+            } else if (options.colouring == ClothColouring::PressedOn && states[i].squeezed.size() == values[i].size()) {
+                // One colour more, past the hottest, for the particles held between two parts of the avatar.
+                std::array<Colour, heat.size() + 1> withSqueezed{};
+                std::ranges::copy(heat, withSqueezed.begin());
+                withSqueezed.back() = squeezedColour;
+                const double past = scene.hottest * static_cast<double>(withSqueezed.size()) / static_cast<double>(heat.size());
+                for (std::size_t k = 0; k < values[i].size(); ++k) {
+                    values[i][k] = states[i].squeezed[k] ? static_cast<float>(past)
+                                                         : std::min(values[i][k], static_cast<float>(scene.hottest) * 0.999F);
+                }
+                addColoured(scene, surface, values[i], withSqueezed, 0.0, past);
             } else {
                 addColoured(scene, surface, values[i], heat, 0.0, scene.hottest);
             }

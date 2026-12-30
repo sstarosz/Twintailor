@@ -336,7 +336,8 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         "it is longer. Sheared: from blue (not at all) to red, where warp and weft are turned against each other.\n"
         "Bent: red where the cloth is bent most sharply, more or less than a crease is cut; the scale gives the radius.\n"
         "Speed: red where the cloth moves fastest. Cloth at rest is all blue.\n"
-        "Pressed on: red where the floor or the avatar presses hardest on the cloth, blue where nothing carries it.");
+        "Pressed on: red where the floor or the avatar presses hardest on the cloth, blue where nothing carries it, purple where "
+        "it is held between two parts of the avatar.");
     connect(m_watch, &QComboBox::activated, this,
             [this](int chosen) { emit colouringChosen(static_cast<render::ClothColouring>(chosen)); });
     colouring->addWidget(m_watch, 1);

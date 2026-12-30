@@ -77,6 +77,9 @@ inline constexpr std::array<Colour, 8> heat{
     Colour{0.55F, 0.85F, 0.35F}, Colour{0.93F, 0.85F, 0.25F}, Colour{0.98F, 0.55F, 0.18F}, Colour{0.90F, 0.20F, 0.15F},
 };
 
+// Of a particle that is held between two parts of the avatar, in ClothColouring::PressedOn.
+inline constexpr Colour squeezedColour{0.62F, 0.25F, 0.80F};
+
 // And of cloth coloured by the length of its threads, from as much shorter as Scene::hottest to as much longer.
 inline constexpr std::array<Colour, 9> shorterToLonger{
     Colour{0.13F, 0.25F, 0.70F}, Colour{0.22F, 0.42F, 0.82F}, Colour{0.40F, 0.58F, 0.86F},

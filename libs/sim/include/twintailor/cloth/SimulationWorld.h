@@ -27,6 +27,8 @@ struct PanelMotion {
     // How hard the floor or the avatar presses on the cloth at each particle after the last step, in Pa; 0 where
     // nothing carries it. Not part of the drape: it is found again by the next step.
     std::vector<float> pressedOn{};
+    // 1 for each particle that is held between two parts of the skin (Plane::squeezed) after the last step. As pressedOn.
+    std::vector<std::uint8_t> squeezed{};
 };
 
 // Its panels are those of its rest shape, in the same order.
@@ -122,6 +124,7 @@ struct Diagnostics {
     int lengthIterations = 0;     // of all those solves together
     int lengthSolvesAtLimit = 0;  // that stopped at SolverSettings::mostLengthIterations, short of the tolerance
     std::size_t broughtOut = 0;   // particles that the repair moved out of the floor or the avatar
+    std::size_t squeezed = 0;     // particles held between two parts of the skin after the step (Plane::squeezed)
     bool finite = true;
 
     double whole() const { return milliseconds[0] + milliseconds[1] + milliseconds[2] + milliseconds[3]; }
