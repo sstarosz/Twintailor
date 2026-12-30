@@ -992,10 +992,47 @@ BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
 
 namespace {
 
-// Of each particle of a panel, how its triangles are deformed that way: the value furthest from none. O(triangles).
+// Of each particle of a panel, how sharply the cloth is bent across the sides it is on, more or less than as cut: the
+// sharpest. Two triangles turned against each other by an angle are cloth bent round a radius of the distance between
+// their middles, for each rad. O(triangles), and it asks for memory: for a developer's eyes, not in a step.
+std::vector<float> bent(const PanelMesh& mesh,
+                        std::span<const Vec3> positions) {
+    std::vector<float> sharpest(positions.size(), 0.0F);
+    const auto areaOf = [&](std::uint32_t a, std::uint32_t b, std::uint32_t far) {
+        return std::abs(cross(mesh.points[b] - mesh.points[a], mesh.points[far] - mesh.points[a])) / 2.0;
+    };
+    for (const cloth::SideAtRest& side : cloth::bendsAtRest(mesh, {}).sides) {
+        const double areas = areaOf(side.a, side.b, side.left) + areaOf(side.a, side.b, side.right);
+        if (areas <= 0.0) {
+            continue;
+        }
+        const double turned =
+            std::remainder(cloth::turnOf(positions[side.a], positions[side.b], positions[side.left], positions[side.right]) - side.turn,
+                           2.0 * std::numbers::pi);
+        const auto curvature = static_cast<float>(std::abs(turned) * length(mesh.points[side.b] - mesh.points[side.a]) / areas);
+        for (const std::uint32_t end : {side.a, side.b}) {
+            sharpest[end] = std::max(sharpest[end], curvature);
+        }
+    }
+    return sharpest;
+}
+
+// Of each particle of a panel, what the colouring shows: for threads, the value of its triangles furthest from none.
+// O(triangles).
 std::vector<float> deformed(const PanelMesh& mesh,
-                            std::span<const Vec3> positions,
+                            const cloth::PanelMotion& motion,
                             ClothColouring by) {
+    const std::span<const Vec3> positions = motion.positions;
+    if (by == ClothColouring::Bent) {
+        return bent(mesh, positions);
+    }
+    if (by == ClothColouring::Speed) {
+        std::vector<float> speeds(positions.size(), 0.0F);
+        for (std::size_t k = 0; k < speeds.size() && k < motion.velocities.size(); ++k) {
+            speeds[k] = static_cast<float>(length(motion.velocities[k]));
+        }
+        return speeds;
+    }
     std::vector<cloth::TriangleAtRest> atRest;
     cloth::trianglesAtRest(atRest, mesh);
     std::vector<float> furthest(positions.size(), 0.0F);
@@ -1131,11 +1168,11 @@ Scene sceneOf(const session::Session& session,
     }
     std::vector<std::vector<float>> values(panels.size());  // of each panel's particles, for a colouring
     if (options.colouring != ClothColouring::Fabric) {
-        constexpr double least = 0.001;  // red never stands for less: cloth at rest is not all red by its noise
-        scene.hottest = least;
+        // Red never stands for less: cloth at rest is not all red by its noise. A bend round 2 m, or 0.1 cm/s, is none.
+        scene.hottest = options.colouring == ClothColouring::Bent ? 0.005 : options.colouring == ClothColouring::Speed ? 0.1 : 0.001;
         for (std::size_t i = 0; i < panels.size() && i < states.size(); ++i) {
             if (states[i].positions.size() == panels[i].mesh->points.size() && !states[i].positions.empty()) {
-                values[i] = deformed(*panels[i].mesh, states[i].positions, options.colouring);
+                values[i] = deformed(*panels[i].mesh, states[i], options.colouring);
                 for (const float value : values[i]) {
                     scene.hottest = std::max<double>(scene.hottest, std::abs(value));
                 }

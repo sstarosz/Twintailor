@@ -37,7 +37,8 @@ const std::array<QColor, cloth::stepParts> partColours{
     QColor{130, 134, 142},  // Rest
 };
 
-const std::array<const char*, render::clothColourings> colouringNames{"Its fabric", "Length of its threads", "Sheared threads"};
+const std::array<const char*, render::clothColourings> colouringNames{"Its fabric", "Length of its threads", "Sheared threads", "Bent",
+                                                                      "Speed"};
 
 constexpr double aSixtieth = 1000.0 / 60.0;  // ms: a step that takes longer cannot keep up with the clock
 
@@ -67,6 +68,8 @@ ScaleEnds endsOf(render::ClothColouring colouring,
     case render::ClothColouring::Sheared:
         return {"0",
                 QString::fromStdString(std::format("turned by {:.2f} degrees", std::asin(std::min(top, 1.0)) * 180.0 / std::numbers::pi))};
+    case render::ClothColouring::Bent: return {"flat", QString::fromStdString(std::format("bent round {:.2f} cm", 1.0 / top))};
+    case render::ClothColouring::Speed: return {"0", QString::fromStdString(std::format("{:.1f} cm/s", top))};
     case render::ClothColouring::Fabric: break;
     }
     return {"", "The cloth has its own colours."};
@@ -326,9 +329,11 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         m_watch->addItem(name);
     }
     m_watch->setToolTip(
-        "Colours the cloth in 3D by how far its threads are from how they were cut. The scale names what its ends stand for:\n"
-        "the most on the cloth now. Length: blue where warp or weft is shorter, grey where it is as cut, red where it is longer.\n"
-        "Sheared: from blue (not at all) to red, where warp and weft are turned against each other.");
+        "Colours the cloth in 3D by how far it is from how it was cut, or by how fast it moves. The scale names what its ends\n"
+        "stand for: the most on the cloth now. Length: blue where warp or weft is shorter, grey where it is as cut, red where\n"
+        "it is longer. Sheared: from blue (not at all) to red, where warp and weft are turned against each other.\n"
+        "Bent: red where the cloth is bent most sharply, more or less than a crease is cut; the scale gives the radius.\n"
+        "Speed: red where the cloth moves fastest. Cloth at rest is all blue.");
     connect(m_watch, &QComboBox::activated, this,
             [this](int chosen) { emit colouringChosen(static_cast<render::ClothColouring>(chosen)); });
     colouring->addWidget(m_watch, 1);

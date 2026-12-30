@@ -22,13 +22,15 @@ class Session;
 
 namespace twintailor::render {
 
-// What the cloth is coloured by (View > Developer): its fabric, or how far its threads are from how they were cut.
+// What the cloth is coloured by (View > Developer): its fabric, how far it is from how it was cut, or how fast it moves.
 enum class ClothColouring : std::uint8_t {
     Fabric,
     Length,   // its warp or weft longer or shorter, whichever is further off: 0.01 is 1 % longer, -0.01 shorter
     Sheared,  // warp and weft turned against each other: the sine of the angle
+    Bent,     // its curvature across a side of a triangle, less the side's as cut: 1 / the radius of the bend in cm
+    Speed,    // cm/s
 };
-inline constexpr std::size_t clothColourings = 3;
+inline constexpr std::size_t clothColourings = 5;
 
 struct SceneOptions {
     std::optional<PanelId> selected{};
