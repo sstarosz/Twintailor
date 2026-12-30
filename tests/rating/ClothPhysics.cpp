@@ -4747,6 +4747,48 @@ Case curtainLetGo(double particles) {
     return made;
 }
 
+// A pin set while the cloth moves holds the particle where it is at that moment: an artist pins a sleeve that is still
+// swinging. A solver that keeps something of the particle's motion carries it off.
+Case pinnedOnTheWay(double particles) {
+    Case made{.test = "rest",
+              .group = "rest",
+              .title = "A pin set on moving cloth holds",
+              .name = "a sheet swings down and a corner of it is pinned on the way",
+              .particles = particles,
+              .properties = {Property::Hand, Property::Weight},
+              .added = "2026-12-30 18:30",
+              .says = "A sheet is held level by one edge and let fall. After a quarter of a second, while it swings down, its "
+                      "front right corner is pinned. The corner should stay exactly where it was at that moment, and the sheet "
+                      "should hang from the edge and from the corner, at rest after 6 s."};
+    constexpr double side = 30.0;
+    Setup setup;
+    setup.sheet(side, side, setup.document.add(Fabric{}), particles, {{0, 100, 0}, {1, 0, 0}, {0, 0, -1}});
+    constexpr int before = 15;
+    constexpr int after = 345;
+    Bench bench(setup, made, before + after);
+    uint32_t corner = 0;
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        const Vec2 flat = bench.flat()[0][i];
+        if (flat.y > side / 2.0 - 0.01) {
+            bench.pin(0, i);
+        }
+        if (flat.x - flat.y > bench.flat()[0][corner].x - bench.flat()[0][corner].y) {
+            corner = i;
+        }
+    }
+    bench.step(before);
+    const Vec3 pinnedAt = bench.at(0)[corner];
+    bench.pin(0, corner);
+    double furthest = 0.0;
+    for (int i = 0; i < after; ++i) {
+        bench.step();
+        furthest = std::max(furthest, length(bench.at(0)[corner] - pinnedAt));
+    }
+    made.asked.push_back({"furthest the corner went from where it was pinned", 0, furthest, 0.05, "cm"});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    return made;
+}
+
 // A worn sleeve is pulled away from the arm by its hem and let go, as an artist sets it right.
 Case sleeveLetGo(double particles) {
     Case made{
@@ -6507,6 +6549,9 @@ int main(int argc,
                 ask([=] { return crossedOnTheFloor(particles); });
                 ask([=] { return loopThroughItself(particles); });
                 ask([=] { return pleatCaught(particles); });
+            }
+            if (wanted("rest") || only == "pinned") {
+                ask([=] { return pinnedOnTheWay(particles); });
             }
             if (wanted("rest")) {
                 for (const Elsewhere what : {Elsewhere::SeamCannotShut, Elsewhere::HandLetsGo}) {

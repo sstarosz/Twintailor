@@ -784,6 +784,14 @@ Moved moveParticles(PanelMotion& motion,
     return moved;
 }
 
+// Nothing moves the particle from now on: the solve of the lengths leaves it out, and what the solve moved it by in the
+// step before, which it starts from, is forgotten with it. O(1).
+void holdStill(PanelWork& work,
+               uint32_t particle) {
+    work.inverseMasses[particle] = 0.0;
+    work.stretch.moves[particle] = {};
+}
+
 }  // namespace
 
 std::string_view nameOf(StepPart part) {
@@ -1031,9 +1039,9 @@ void SimulationWorld::takeInHand() {
     const auto nearest =
         std::ranges::min_element(panel->mesh->points, {}, [&](Vec2 point) { return length(point - m_grab->materialPoint); });
     m_grabbedParticle = static_cast<uint32_t>(nearest - panel->mesh->points.begin());
-    double& inverseMass = m_work[static_cast<std::size_t>(panel - m_scene.restShape->panels.data())].inverseMasses[*m_grabbedParticle];
-    m_grabbedInverseMass = inverseMass;
-    inverseMass = 0.0;
+    PanelWork& work = m_work[static_cast<std::size_t>(panel - m_scene.restShape->panels.data())];
+    m_grabbedInverseMass = work.inverseMasses[*m_grabbedParticle];
+    holdStill(work, *m_grabbedParticle);
 }
 
 void SimulationWorld::letOutOfHand() {
@@ -1057,9 +1065,8 @@ void SimulationWorld::pin(const Pin& pin) {
     const PanelRestShape* const panel = m_scene.restShape->find(pin.panel);
     if (panel && pin.particle < panel->mesh->points.size() && !std::ranges::contains(m_pins, pin)) {
         m_pins.push_back(pin);
-        // Nothing moves it from now on. O(1).
         const auto index = static_cast<std::size_t>(panel - m_scene.restShape->panels.data());
-        m_work[index].inverseMasses[pin.particle] = 0.0;
+        holdStill(m_work[index], pin.particle);
         m_bendsKnowThePins = false;
         m_motion.panels[index].velocities[pin.particle] = {};
         if (m_grab && m_grab->panel == pin.panel && m_grabbedParticle == pin.particle) {
