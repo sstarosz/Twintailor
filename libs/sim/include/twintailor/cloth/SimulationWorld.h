@@ -79,7 +79,7 @@ struct SolverSettings {
     int mostSmallSteps = 32;
     // The lengths of cloth are worked out until what is left would move no particle by more than this in a part of a
     // step, or for this many iterations.
-    double lengthTolerance = 1e-5_cm;
+    double lengthTolerance = 1e-4_cm;
     int mostLengthIterations = 50;
     Preconditioner lengthPreconditioner = Preconditioner::Multigrid;
     friend bool operator==(const SolverSettings&,
