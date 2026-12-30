@@ -5809,6 +5809,7 @@ int main(int argc,
         std::string atOnce = "1";
         std::string sizes = usualSizes;
         std::string smallSteps;
+        std::string preconditioner;
         bool again = false;
         bool chance = false;
         for (int i = 1; i < argc; ++i) {
@@ -5821,17 +5822,18 @@ int main(int argc,
                 chance = true;
                 continue;
             }
-            std::string* const value = arg == "--name"          ? &name
-                                       : arg == "--out"         ? &out
-                                       : arg == "--beside"      ? &beside
-                                       : arg == "--only"        ? &only
-                                       : arg == "--at-once"     ? &atOnce
-                                       : arg == "--sizes"       ? &sizes
-                                       : arg == "--small-steps" ? &smallSteps
-                                                                : nullptr;
+            std::string* const value = arg == "--name"             ? &name
+                                       : arg == "--out"            ? &out
+                                       : arg == "--beside"         ? &beside
+                                       : arg == "--only"           ? &only
+                                       : arg == "--at-once"        ? &atOnce
+                                       : arg == "--sizes"          ? &sizes
+                                       : arg == "--small-steps"    ? &smallSteps
+                                       : arg == "--preconditioner" ? &preconditioner
+                                                                   : nullptr;
             if (!value || i + 1 == argc) {
                 throw std::invalid_argument(
-                    "Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, --sizes 2,1 for the cm between particles, --small-steps 4 for the parts the solver takes a step in, --chance for the scored set-ups alone that end by chance, and --only fold, turned, layers, over, slope, seam, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled, rest, or strips for the hung strips of stretch alone.");
+                    "Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, --sizes 2,1 for the cm between particles, --small-steps 4 for the parts the solver takes a step in, --preconditioner particles or multigrid for its solve of the lengths, --chance for the scored set-ups alone that end by chance, and --only fold, turned, layers, over, slope, seam, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled, rest, or strips for the hung strips of stretch alone.");
             }
             *value = argv[++i];
         }
@@ -5839,6 +5841,13 @@ int main(int argc,
             throw std::invalid_argument("Say where the results go, as in --out out/physics/main.");
         }
 
+        if (!preconditioner.empty()) {
+            if (preconditioner != "particles" && preconditioner != "multigrid") {
+                throw std::invalid_argument("Say --preconditioner particles or --preconditioner multigrid.");
+            }
+            solverSettings.lengthPreconditioner =
+                preconditioner == "particles" ? cloth::Preconditioner::ParticlesAlone : cloth::Preconditioner::Multigrid;
+        }
         if (!smallSteps.empty()) {
             solverSettings.smallSteps = std::atoi(smallSteps.c_str());
             if (solverSettings.smallSteps < 1) {

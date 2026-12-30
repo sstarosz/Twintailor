@@ -61,6 +61,12 @@ struct Pin {
                            const Pin&) = default;
 };
 
+// What makes the solve of a panel's lengths need fewer iterations (keepLengths).
+enum class Preconditioner : std::uint8_t {
+    ParticlesAlone,  // every particle as if its neighbours stood still: a pull crosses one particle in an iteration
+    Multigrid,       // and grids over the pattern, each twice as coarse as the last: a pull crosses the panel in one
+};
+
 struct SolverSettings {
     double deltaTime = 1.0_s / 60.0;
     int smallSteps = 4;  // in how many parts a step is taken, at least
@@ -68,6 +74,7 @@ struct SolverSettings {
     // step, or for this many iterations.
     double lengthTolerance = 1e-5_cm;
     int mostLengthIterations = 1000;
+    Preconditioner lengthPreconditioner = Preconditioner::Multigrid;
 };
 
 struct Diagnostics {
@@ -85,11 +92,29 @@ struct StrainedTriangle {
     double warpLength = 0.0, weftLength = 0.0;  // over what it was cut; 0: it has no cloth
 };
 
+// A symmetric 3 by 3 matrix.
+struct Symmetric3 {
+    double xx = 0.0, xy = 0.0, xz = 0.0, yy = 0.0, yz = 0.0, zz = 0.0;
+};
+
+// A square grid laid over a panel's pattern, for the multigrid preconditioner. A particle moves with the four nodes of
+// the cell it lies in, by its shares of them (bilinear). The grids of a panel are each twice as coarse as the last.
+struct PatternGrid {
+    std::vector<std::array<uint32_t, 4>> nodesOfParticle;
+    std::vector<std::array<float, 4>> sharesOfParticle;
+    // The same for the nodes of the grid before, which is twice as fine; none for the finest grid.
+    std::vector<std::array<uint32_t, 4>> nodesOfFinerNode;
+    std::vector<std::array<float, 4>> sharesOfFinerNode;
+    std::vector<Symmetric3> easeOfNode;  // how easily the cloth that moves with a node is moved, each way
+    std::vector<Vec3> ofNode;            // what the solve gathers at the nodes
+};
+
 // What the solve of a panel's lengths works in (keepLengths).
 struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as PanelMesh::triangles
     std::vector<Vec3> moves;                 // of each particle; kept from step to step, to start the next one from
-    std::vector<Vec3> alone, left, direction, changed;
+    std::vector<Vec3> alone, left, preconditioned, direction, changed;
+    std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one cell over the whole pattern
 };
 
 // What a step works in for one panel. Made before the step (SimulationWorld::prepare), never inside it.

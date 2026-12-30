@@ -233,6 +233,233 @@ void particlesAlone(std::vector<Vec3>& alone,
     }
 }
 
+// The grids of the multigrid preconditioner over a panel's pattern. O(particles) for each grid, when the cloth is
+// another, never in a step.
+void layGrids(std::vector<PatternGrid>& grids,
+              const PanelMesh& mesh) {
+    constexpr std::size_t mostGrids = 16;
+    grids.clear();
+    if (mesh.points.empty()) {
+        return;
+    }
+    Vec2 low = mesh.points.front();
+    Vec2 high = low;
+    for (const Vec2 point : mesh.points) {
+        low = {std::min(low.x, point.x), std::min(low.y, point.y)};
+        high = {std::max(high.x, point.x), std::max(high.y, point.y)};
+    }
+    std::vector<uint32_t> nodeOf;  // of a place in the whole grid: its number among the nodes that carry cloth
+    std::vector<std::array<uint32_t, 2>> finerNodes, placedNodes;  // column and row of each node, of the grid before and of this
+    for (double cell = 2.0 * mesh.particleDistance; grids.size() < mostGrids; cell *= 2.0) {
+        const auto cellsAcross = static_cast<uint32_t>((high.x - low.x) / cell) + 1;
+        const auto cellsUp = static_cast<uint32_t>((high.y - low.y) / cell) + 1;
+        constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
+        nodeOf.assign(static_cast<std::size_t>(cellsAcross + 1) * (cellsUp + 1), none);
+        PatternGrid grid;
+        placedNodes.clear();
+        // The cell a place lies in, in cells from the grid's corner, and its shares of the cell's four nodes.
+        const auto lay = [&](double across, double up, std::vector<std::array<uint32_t, 4>>& nodesOf,
+                             std::vector<std::array<float, 4>>& sharesOf) {
+            const uint32_t column = std::min(static_cast<uint32_t>(across), cellsAcross - 1);
+            const uint32_t row = std::min(static_cast<uint32_t>(up), cellsUp - 1);
+            const double u = across - column;
+            const double v = up - row;
+            const std::array<double, 4> shares{(1.0 - u) * (1.0 - v), u * (1.0 - v), (1.0 - u) * v, u * v};
+            std::array<uint32_t, 4> corners{};
+            std::array<float, 4> kept{};
+            for (uint32_t corner = 0; corner < 4; ++corner) {
+                if (shares[corner] <= 0.0) {
+                    continue;  // it does not move with that node, which may carry no cloth at all
+                }
+                uint32_t& node = nodeOf[static_cast<std::size_t>(row + corner / 2) * (cellsAcross + 1) + column + corner % 2];
+                if (node == none) {
+                    node = static_cast<uint32_t>(placedNodes.size());
+                    placedNodes.push_back({column + corner % 2, row + corner / 2});
+                }
+                corners[corner] = node;
+                kept[corner] = static_cast<float>(shares[corner]);
+            }
+            nodesOf.push_back(corners);
+            sharesOf.push_back(kept);
+        };
+        for (const Vec2 point : mesh.points) {
+            lay((point.x - low.x) / cell, (point.y - low.y) / cell, grid.nodesOfParticle, grid.sharesOfParticle);
+        }
+        if (!grids.empty()) {
+            for (const auto& [column, row] : finerNodes) {
+                lay(column / 2.0, row / 2.0, grid.nodesOfFinerNode, grid.sharesOfFinerNode);
+            }
+        }
+        grid.easeOfNode.resize(placedNodes.size());
+        grid.ofNode.resize(placedNodes.size());
+        finerNodes = placedNodes;
+        grids.push_back(std::move(grid));
+        if (cellsAcross == 1 && cellsUp == 1) {
+            break;
+        }
+    }
+}
+
+void add(Symmetric3& to,
+         Vec3 way,
+         double times) {
+    to.xx += times * way.x * way.x, to.xy += times * way.x * way.y, to.xz += times * way.x * way.z;
+    to.yy += times * way.y * way.y, to.yz += times * way.y * way.z, to.zz += times * way.z * way.z;
+}
+
+void addEachWay(Symmetric3& to,
+                double amount) {
+    to.xx += amount, to.yy += amount, to.zz += amount;
+}
+
+Symmetric3 inverseOf(const Symmetric3& m) {
+    const double a = m.yy * m.zz - m.yz * m.yz;
+    const double b = m.xz * m.yz - m.xy * m.zz;
+    const double c = m.xy * m.yz - m.xz * m.yy;
+    const double determinant = m.xx * a + m.xy * b + m.xz * c;
+    if (!(determinant > 0.0)) {
+        return {};
+    }
+    const double by = 1.0 / determinant;
+    return {a * by, b * by, c * by, (m.xx * m.zz - m.xz * m.xz) * by, (m.xy * m.xz - m.xx * m.yz) * by, (m.xx * m.yy - m.xy * m.xy) * by};
+}
+
+Vec3 operator*(const Symmetric3& m,
+               Vec3 v) {
+    return {m.xx * v.x + m.xy * v.y + m.xz * v.z, m.xy * v.x + m.yy * v.y + m.yz * v.z, m.xz * v.x + m.yz * v.y + m.zz * v.z};
+}
+
+// How easily the cloth that moves with each node of a grid is moved: the equations of keepLengths for a node alone,
+// as if the other nodes stood still. O(particles + triangles) for a grid, once in a solve.
+void easeOfNodes(PatternGrid& grid,
+                 const PanelWork& work,
+                 std::span<const std::array<uint32_t, 3>> triangles,
+                 double seconds) {
+    std::ranges::fill(grid.easeOfNode, Symmetric3{});
+    // A pinned particle moves with no node.
+    const auto shareOf = [&](uint32_t particle, uint32_t node) {
+        double share = 0.0;
+        if (work.inverseMasses[particle] > 0.0) {
+            for (std::size_t slot = 0; slot < 4; ++slot) {
+                if (grid.nodesOfParticle[particle][slot] == node) {
+                    share += grid.sharesOfParticle[particle][slot];
+                }
+            }
+        }
+        return share;
+    };
+    for (uint32_t k = 0; k < grid.nodesOfParticle.size(); ++k) {
+        if (work.inverseMasses[k] > 0.0) {
+            for (std::size_t slot = 0; slot < 4; ++slot) {
+                const double share = grid.sharesOfParticle[k][slot];
+                addEachWay(grid.easeOfNode[grid.nodesOfParticle[k][slot]], share * share * work.masses[k]);
+            }
+        }
+    }
+    for (std::size_t t = 0; t < triangles.size(); ++t) {
+        const TriangleAtRest& rest = work.trianglesAtRest[t];
+        const StrainedTriangle& now = work.stretch.strained[t];
+        if (now.warpLength <= 0.0) {
+            continue;
+        }
+        const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, rest.area, seconds);
+        const double acrossWarp = std::max(now.strain.warp, 0.0) / now.warpLength;
+        const double acrossWeft = std::max(now.strain.weft, 0.0) / now.weftLength;
+        const auto& [a, b, c] = triangles[t];
+        std::array<uint32_t, 12> done{};
+        std::size_t count = 0;
+        // On a coarse grid the three corners mostly lie in one cell: then its four nodes are all there is to do.
+        const bool oneCell = grid.nodesOfParticle[a] == grid.nodesOfParticle[b] && grid.nodesOfParticle[a] == grid.nodesOfParticle[c];
+        for (const uint32_t corner : triangles[t]) {
+            if (oneCell && corner != a) {
+                break;
+            }
+            for (const uint32_t node : grid.nodesOfParticle[corner]) {
+                if (std::find(done.begin(), done.begin() + count, node) != done.begin() + count) {
+                    continue;
+                }
+                done[count++] = node;
+                // How much the triangle's threads change as the node moves by 1.
+                const double ofA = shareOf(a, node);
+                const double ofB = shareOf(b, node) - ofA;
+                const double ofC = shareOf(c, node) - ofA;
+                const double warp = ofB * rest.warpB + ofC * rest.warpC;
+                const double weft = ofB * rest.weftB + ofC * rest.weftC;
+                Symmetric3& ease = grid.easeOfNode[node];
+                add(ease, now.alongWarp, stiffness.warp * warp * warp * (1.0 - acrossWarp));
+                add(ease, now.alongWeft, stiffness.weft * weft * weft * (1.0 - acrossWeft));
+                addEachWay(ease, stiffness.warp * warp * warp * acrossWarp + stiffness.weft * weft * weft * acrossWeft);
+                add(ease, now.shearByWarp * warp + now.shearByWeft * weft, stiffness.shear);
+            }
+        }
+    }
+    for (Symmetric3& each : grid.easeOfNode) {
+        each = inverseOf(each);
+    }
+}
+
+// What is left of the equations, made into moves that are near the ones that would clear it: each particle by itself,
+// and with the multigrid preconditioner also each node of each grid by itself, all added. O(particles) for each grid.
+void precondition(StretchSolve& solve,
+                  const PanelWork& work,
+                  Preconditioner preconditioner) {
+    const std::size_t count = solve.left.size();
+    for (std::size_t k = 0; k < count; ++k) {
+        solve.preconditioned[k] = {solve.left[k].x * solve.alone[k].x, solve.left[k].y * solve.alone[k].y,
+                                   solve.left[k].z * solve.alone[k].z};
+    }
+    if (preconditioner != Preconditioner::Multigrid) {
+        return;
+    }
+    if (solve.grids.empty()) {
+        return;
+    }
+    // What is left is gathered at the nodes of the finest grid, and from each grid at the nodes of the next.
+    for (PatternGrid& grid : solve.grids) {
+        std::ranges::fill(grid.ofNode, Vec3{});
+    }
+    PatternGrid& finest = solve.grids.front();
+    for (std::size_t k = 0; k < count; ++k) {
+        for (std::size_t slot = 0; slot < 4; ++slot) {
+            Vec3& node = finest.ofNode[finest.nodesOfParticle[k][slot]];
+            node = node + solve.left[k] * static_cast<double>(finest.sharesOfParticle[k][slot]);
+        }
+    }
+    for (std::size_t g = 1; g < solve.grids.size(); ++g) {
+        PatternGrid& grid = solve.grids[g];
+        const std::vector<Vec3>& finer = solve.grids[g - 1].ofNode;
+        for (std::size_t n = 0; n < finer.size(); ++n) {
+            for (std::size_t slot = 0; slot < 4; ++slot) {
+                Vec3& node = grid.ofNode[grid.nodesOfFinerNode[n][slot]];
+                node = node + finer[n] * static_cast<double>(grid.sharesOfFinerNode[n][slot]);
+            }
+        }
+    }
+    // From the coarsest grid back: each node's own move, and what the coarser grids move it by.
+    for (std::size_t g = solve.grids.size(); g-- > 0;) {
+        PatternGrid& grid = solve.grids[g];
+        for (std::size_t n = 0; n < grid.ofNode.size(); ++n) {
+            Vec3 moved = grid.easeOfNode[n] * grid.ofNode[n];
+            if (g + 1 < solve.grids.size()) {
+                const PatternGrid& coarser = solve.grids[g + 1];
+                for (std::size_t slot = 0; slot < 4; ++slot) {
+                    moved =
+                        moved + coarser.ofNode[coarser.nodesOfFinerNode[n][slot]] * static_cast<double>(coarser.sharesOfFinerNode[n][slot]);
+                }
+            }
+            grid.ofNode[n] = moved;
+        }
+    }
+    for (std::size_t k = 0; k < count; ++k) {
+        if (work.inverseMasses[k] > 0.0) {
+            for (std::size_t slot = 0; slot < 4; ++slot) {
+                solve.preconditioned[k] = solve.preconditioned[k] + finest.ofNode[finest.nodesOfParticle[k][slot]] *
+                                                                        static_cast<double>(finest.sharesOfParticle[k][slot]);
+            }
+        }
+    }
+}
+
 // Cloth keeps its lengths: the moves of all particles of a panel that take every strain back as far as its fabric's
 // stiffness lets it in `seconds`. These are XPBD's equations for the three strains of every triangle (along the warp,
 // along the weft, sheared), with the compliance of the material's energy, 1 / (stiffness * area), written for the
@@ -250,9 +477,6 @@ int keepLengths(PanelMotion& motion,
     const std::size_t count = motion.positions.size();
     strainTriangles(solve.strained, work.trianglesAtRest, motion.positions, triangles);
     particlesAlone(solve.alone, work, triangles, seconds);
-    const auto preconditioned = [&](std::size_t k) {
-        return Vec3{solve.left[k].x * solve.alone[k].x, solve.left[k].y * solve.alone[k].y, solve.left[k].z * solve.alone[k].z};
-    };
     // What is left: the pulls of the strained cloth as they are, less what the moves so far change of them.
     changeOfPulls(solve.changed, solve.moves, work, triangles, seconds);
     for (std::size_t k = 0; k < count; ++k) {
@@ -272,7 +496,10 @@ int keepLengths(PanelMotion& motion,
         if (work.inverseMasses[k] <= 0.0) {
             solve.left[k] = {};
         }
-        solve.direction[k] = preconditioned(k);
+    }
+    precondition(solve, work, settings.lengthPreconditioner);
+    for (std::size_t k = 0; k < count; ++k) {
+        solve.direction[k] = solve.preconditioned[k];
         before += dot(solve.left[k], solve.direction[k]);
         offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * work.inverseMasses[k] * work.inverseMasses[k]);
     }
@@ -293,12 +520,15 @@ int keepLengths(PanelMotion& motion,
         for (std::size_t k = 0; k < count; ++k) {
             solve.moves[k] = solve.moves[k] + solve.direction[k] * far;
             solve.left[k] = solve.left[k] - solve.changed[k] * far;
-            now += dot(solve.left[k], preconditioned(k));
             offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * work.inverseMasses[k] * work.inverseMasses[k]);
+        }
+        precondition(solve, work, settings.lengthPreconditioner);
+        for (std::size_t k = 0; k < count; ++k) {
+            now += dot(solve.left[k], solve.preconditioned[k]);
         }
         const double turn = now / before;
         for (std::size_t k = 0; k < count; ++k) {
-            solve.direction[k] = preconditioned(k) + solve.direction[k] * turn;
+            solve.direction[k] = solve.preconditioned[k] + solve.direction[k] * turn;
         }
         before = now;
         ++iterations;
@@ -341,6 +571,13 @@ Moved moveParticles(PanelMotion& motion,
     double largestSquared = 0.0;
     double sum = 0.0;  // not finite if a position is not
     int stretchIterations = 0;
+    if (settings.lengthPreconditioner == Preconditioner::Multigrid) {
+        // The grids are made ready once for all parts of the step: the threads turn little in a step.
+        strainTriangles(work.stretch.strained, work.trianglesAtRest, work.positionsBefore, mesh.triangles);
+        for (PatternGrid& grid : work.stretch.grids) {
+            easeOfNodes(grid, work, mesh.triangles, part);
+        }
+    }
     for (int p = 0; p < parts; ++p) {
         if (p > 0) {
             std::swap(motion.positions, work.positionsAsPartBegan);  // no copy
@@ -668,7 +905,9 @@ void SimulationWorld::prepare() {
         work.stretchStiffness = stretchStiffnessOf(mesh);
         trianglesAtRest(work.trianglesAtRest, mesh);
         work.stretch.strained.resize(mesh.triangles.size());
-        for (std::vector<Vec3>* const each : {&work.stretch.alone, &work.stretch.left, &work.stretch.direction, &work.stretch.changed}) {
+        layGrids(work.stretch.grids, mesh);
+        for (std::vector<Vec3>* const each :
+             {&work.stretch.alone, &work.stretch.left, &work.stretch.preconditioned, &work.stretch.direction, &work.stretch.changed}) {
             each->resize(count);
         }
         work.stretch.moves.assign(count, Vec3{});
