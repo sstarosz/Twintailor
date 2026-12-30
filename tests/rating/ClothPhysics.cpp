@@ -1636,15 +1636,32 @@ Case hanging(HungCut cut,
             {"furthest it was longer on the way, twice what it hangs at, at most", 2.0 * right, furthest, half, "cm", true});
     }
     if (cut == HungCut::Bias) {
-        double left = 1e9;
-        double rightmost = -1e9;
-        for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
-            if (std::abs(bench.flat()[0][i].y) < 1.5 * particles) {
-                left = std::min(left, bench.at(0)[i].x), rightmost = std::max(rightmost, bench.at(0)[i].x);
+        // Each side edge exactly half way down: between the two particles of the edge that lie next above and below it.
+        const auto& flat = bench.flat()[0];
+        const auto [leftmost, rightmost] = std::ranges::minmax(flat, {}, &Vec2::x);
+        const auto [lowest, highest] = std::ranges::minmax(flat, {}, &Vec2::y);
+        const double middle = 0.5 * (lowest.y + highest.y);
+        const auto edgeAt = [&](double side) {
+            uint32_t above = 0;
+            uint32_t below = 0;
+            double aboveBy = 1e9;
+            double belowBy = 1e9;
+            for (uint32_t i = 0; i < flat.size(); ++i) {
+                if (std::abs(flat[i].x - side) < 1e-6) {
+                    const double by = flat[i].y - middle;
+                    if (by >= 0.0 && by < aboveBy) {
+                        above = i, aboveBy = by;
+                    }
+                    if (by < 0.0 && -by < belowBy) {
+                        below = i, belowBy = -by;
+                    }
+                }
             }
-        }
-        made.asked.push_back(
-            {"narrower by, half way down", narrower, hungWide - (rightmost - left), std::max(0.05, narrower * 0.25), "cm"});
+            const double share = aboveBy / (aboveBy + belowBy);
+            return bench.at(0)[above].x + (bench.at(0)[below].x - bench.at(0)[above].x) * share;
+        };
+        made.asked.push_back({"narrower by, half way down", narrower, hungWide - (edgeAt(rightmost.x) - edgeAt(leftmost.x)),
+                              std::max(0.05, narrower * 0.25), "cm"});
     }
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     made.right.push_back(outline({{0, 100 - right / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, hungWide, hungTall + right));
