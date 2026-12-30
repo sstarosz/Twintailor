@@ -61,6 +61,8 @@ set-up has 0 points. Only how a set-up ends counts: crossings while pieces are b
   of their own and count in no other.
 - A right answer is worked out from the equation of the physics, never from what a solver gave, and never from the
   solver's own steps.
+- A set-up always runs the whole solver, never a part of it alone. A group has at least three tests.
+- The page works nothing out: it shows what the program wrote.
 - A set-up names its group in `.group`, one of the list `groups` there. A set-up is renamed only when its shape changes, as
   its history goes by its name.
 - Its `.title` puts it beside those that ask the same question, and its `.label` tells it from them. The page shows what the program

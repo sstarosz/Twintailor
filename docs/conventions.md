@@ -14,6 +14,9 @@ with the reason stands above that one line.
 - Few verbs, each doing one thing. Implementation is hidden in `src/` or in the `.cpp`.
 - No `bool` parameter that chooses what a function does: `play()` and `pause()`, not `run(bool)`.
 - Errors a caller must handle are `std::expected<T, std::string>`. `std::optional` and small structs, not out-parameters.
+  Where one cannot be avoided, its name ends with `Out` (`pushesOut`).
+- No pimpl, and no class that only wraps another. Members are plain values, and a constructor does not configure: what a verb
+  needs to know is handed to it.
 - A `std::variant` or a table, not inheritance, where one will do.
 - No global or hidden state and no macros but the tests' `EXPECT`, `EXPECT_NEAR` and `EXPECT_THROWS`.
 - What does not change is `const`; a constant is `constexpr`, and so is a function that can run while compiling and whose body is

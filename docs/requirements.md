@@ -68,6 +68,10 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 - A step goes over the same data once where once is enough. Each pass of it says in the code what it goes over and what it costs
   (as O(particles), O(triangles)), and why a second one is needed where there is one.
 - A solver has its own place and knows of no other.
+- What a fabric is like is worked out from the fabric alone, apart from the solver (`cloth/Material.h`).
+- A pin and a hand that holds cloth are two things, and stay two.
+- No number of the solver is saved with the garment.
+- The program has two threads, the window's and the simulation's, and no more.
 
 ## Files and export
 
