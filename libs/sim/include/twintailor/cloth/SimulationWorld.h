@@ -144,7 +144,6 @@ struct PatternGrid {
 struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as PanelMesh::triangles
     std::vector<BentSide> bent;              // indexed as BendsAtRest::sides
-    std::vector<double> turnsAsPartBegan;    // of each side: what the fabric's damping holds against leaving
     std::vector<Vec3> moves;                 // of each particle; kept from step to step, to start the next one from
     std::vector<Symmetric3> alone;           // how easily each particle is moved, each way, as if its neighbours stood still
     std::vector<Vec3> left, preconditioned, direction, changed;

@@ -605,23 +605,22 @@ int keepLengths(PanelMotion& motion,
                 double seconds) {
     StretchSolve& solve = work.stretch;
     const std::size_t count = motion.positions.size();
-    // The fabric's damping holds against how far the sides have turned since the part began: one more pass over them.
-    // TODO(refactor/solver): the threads are not damped yet. Damped the same way the solve of a large cloth needs 260
-    // iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
-    const double lags = work.dampingTime / seconds;
-    if (lags > 0.0) {
-        bendSides(solve.bent, work.bendsAtRest.sides, asPartBegan);
-        for (std::size_t s = 0; s < solve.bent.size(); ++s) {
-            solve.turnsAsPartBegan[s] = solve.bent[s].turn;
-        }
-    }
-    strainTriangles(solve.strained, work.trianglesAtRest, motion.positions, triangles);
-    bendSides(solve.bent, work.bendsAtRest.sides, motion.positions);
+    // TODO(refactor/solver): the threads are not damped yet. Damped as the bends are, the solve of a large cloth needs
+    // 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
+    // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its pulls
+    // are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would fall to,
+    // the cloth beside a held particle is strained by the whole fall, far from anything the equations are right for.
+    strainTriangles(solve.strained, work.trianglesAtRest, asPartBegan, triangles);
+    bendSides(solve.bent, work.bendsAtRest.sides, asPartBegan);
     particlesAlone(solve.alone, work, triangles, seconds);
-    // What is left: the pulls of the strained cloth as they are, less what the moves so far change of them.
-    changeOfPulls(solve.changed, solve.moves, work, triangles, seconds);
+    // What is left: the pulls of the cloth as the part begins, and what a particle's weight times its fall asks for,
+    // less what the fall and the moves so far change of the pulls. A held particle's fall is the way its hand takes it.
     for (std::size_t k = 0; k < count; ++k) {
-        solve.left[k] = solve.changed[k] * -1.0;
+        solve.direction[k] = motion.positions[k] - asPartBegan[k] + solve.moves[k];
+    }
+    changeOfPulls(solve.changed, solve.direction, work, triangles, seconds);
+    for (std::size_t k = 0; k < count; ++k) {
+        solve.left[k] = (motion.positions[k] - asPartBegan[k]) * work.masses[k] - solve.changed[k];
     }
     for (std::size_t t = 0; t < triangles.size(); ++t) {
         const StrainedTriangle& now = solve.strained[t];
@@ -631,10 +630,9 @@ int keepLengths(PanelMotion& motion,
                      (now.alongWarp * (stiffness.warp * now.strain.warp) + now.shearByWarp * sheared) * -1.0,
                      (now.alongWeft * (stiffness.weft * now.strain.weft) + now.shearByWeft * sheared) * -1.0);
     }
-    for (std::size_t s = 0; s < solve.bent.size(); ++s) {
-        // A side folded shut jumps from one half turn to the other: it has turned the short way round.
-        const double turned = std::remainder(solve.bent[s].turn - solve.turnsAsPartBegan[s], 2.0 * std::numbers::pi);
-        solve.bent[s].change = solve.bent[s].turn + lags * turned;
+    // The fabric's damping holds against a turn since the part began: none yet, so it is in changeOfPulls alone.
+    for (BentSide& side : solve.bent) {
+        side.change = side.turn;
     }
     gatherMoments(solve.bent, work.bendsAtRest.triangles, &BentSide::change);
     for (std::size_t s = 0; s < solve.bent.size(); ++s) {
@@ -1157,7 +1155,6 @@ void SimulationWorld::prepareBends() {
         }
         work.bendsAtRest = bendsAtRest(mesh, held);
         work.stretch.bent.resize(work.bendsAtRest.sides.size());
-        work.stretch.turnsAsPartBegan.assign(work.bendsAtRest.sides.size(), 0.0);
         work.stiffnessOfSideAlone.assign(work.bendsAtRest.sides.size(), 0.0);
         for (const TriangleBendAtRest& triangle : work.bendsAtRest.triangles) {
             constexpr std::array<std::size_t, 3> ofItself{0, 3, 5};
