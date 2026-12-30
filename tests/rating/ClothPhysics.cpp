@@ -1592,6 +1592,32 @@ double longerByItsWeight(HungCut cut,
     return hungTall * givesAlong(cut, gives) * pull / 2.0;
 }
 
+// Where a place on a side edge of the hung strip is now: side -1 the left edge and 1 the right, down 0 at the upper
+// edge and 1 at the lower. Between the two particles of that edge that hung next above and below the place at the start.
+Vec3 onSideEdge(const Bench& bench,
+                std::span<const Vec3> atTheStart,
+                double side,
+                double down) {
+    const double x = side * hungWide / 2.0;
+    const double y = hungTop - hungTall * down;
+    uint32_t above = 0;
+    uint32_t below = 0;
+    double aboveBy = 1e9;
+    double belowBy = 1e9;
+    for (uint32_t i = 0; i < atTheStart.size(); ++i) {
+        if (std::abs(atTheStart[i].x - x) < 1e-6) {
+            const double by = atTheStart[i].y - y;
+            if (by >= 0.0 && by < aboveBy) {
+                above = i, aboveBy = by;
+            }
+            if (by < 0.0 && -by < belowBy) {
+                below = i, belowBy = -by;
+            }
+        }
+    }
+    return bench.at(0)[above] + (bench.at(0)[below] - bench.at(0)[above]) * (aboveBy / (aboveBy + belowBy));
+}
+
 // A strip hangs from its upper edge and is stretched by its own weight: by as much as its fabric gives for that pull
 // along the way it is cut, and half as much at half the weight. Stiff cloth as exactly as cloth that gives: a solver
 // that makes stiff cloth soft shows here.
@@ -1623,6 +1649,7 @@ Case hanging(HungCut cut,
                 (cut == HungCut::Bias ? " On the bias its threads turn against each other, so it should also get narrower." : "");
     Bench bench(hungStrip(cut, gives, weight, particles), made, 300);
     pinUpperEdge(bench);
+    const std::vector<Vec3> atTheStart(bench.at(0).begin(), bench.at(0).end());
     double furthest = 0.0;
     for (int i = 0; i < 300; ++i) {
         bench.step();
@@ -1631,36 +1658,20 @@ Case hanging(HungCut cut,
     // Stiff cloth is asked to the half millimetre: less cannot be seen.
     const double half = stiff ? std::max(0.05, right * 0.2) : std::max(0.2, right * 0.2);
     made.asked.push_back({"longer by", right, lengthOf(bench) - hungTall, half, "cm"});
+    // Away from both ends: the pinned edge cannot get narrower, so cloth on the bias gives less beside it. Above the
+    // middle half hangs a quarter of the strip and below it three quarters of its weight pull, so it gets longer by
+    // half of what the whole strip does.
+    const auto heightAt = [&](double down) {
+        return 0.5 * (onSideEdge(bench, atTheStart, -1.0, down).y + onSideEdge(bench, atTheStart, 1.0, down).y);
+    };
+    made.asked.push_back({"its middle half longer by", right / 2.0, heightAt(0.25) - heightAt(0.75) - hungTall / 2.0, half / 2.0, "cm"});
     if (stiff) {
         made.asked.push_back(
             {"furthest it was longer on the way, twice what it hangs at, at most", 2.0 * right, furthest, half, "cm", true});
     }
     if (cut == HungCut::Bias) {
-        // Each side edge exactly half way down: between the two particles of the edge that lie next above and below it.
-        const auto& flat = bench.flat()[0];
-        const auto [leftmost, rightmost] = std::ranges::minmax(flat, {}, &Vec2::x);
-        const auto [lowest, highest] = std::ranges::minmax(flat, {}, &Vec2::y);
-        const double middle = 0.5 * (lowest.y + highest.y);
-        const auto edgeAt = [&](double side) {
-            uint32_t above = 0;
-            uint32_t below = 0;
-            double aboveBy = 1e9;
-            double belowBy = 1e9;
-            for (uint32_t i = 0; i < flat.size(); ++i) {
-                if (std::abs(flat[i].x - side) < 1e-6) {
-                    const double by = flat[i].y - middle;
-                    if (by >= 0.0 && by < aboveBy) {
-                        above = i, aboveBy = by;
-                    }
-                    if (by < 0.0 && -by < belowBy) {
-                        below = i, belowBy = -by;
-                    }
-                }
-            }
-            const double share = aboveBy / (aboveBy + belowBy);
-            return bench.at(0)[above].x + (bench.at(0)[below].x - bench.at(0)[above].x) * share;
-        };
-        made.asked.push_back({"narrower by, half way down", narrower, hungWide - (edgeAt(rightmost.x) - edgeAt(leftmost.x)),
+        made.asked.push_back({"narrower by, half way down", narrower,
+                              hungWide - (onSideEdge(bench, atTheStart, 1.0, 0.5).x - onSideEdge(bench, atTheStart, -1.0, 0.5).x),
                               std::max(0.05, narrower * 0.25), "cm"});
     }
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
