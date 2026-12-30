@@ -233,9 +233,12 @@ BendsAtRest bendsAtRest(const PanelMesh& mesh,
             }
             return inverseOf(m, n);
         };
+        // Sides that do not tell the curvature at all have no inverse, or by rounding one that is no size: both are
+        // told as too thin for any limit.
         const auto told = [&](std::span<const int> which) {
             const std::optional<Small> inverse = holds(which, {1.0, 1.0, 1.0});
-            return inverse ? std::sqrt(((*inverse)[0] + (*inverse)[4] + (*inverse)[8]) * area) : std::numeric_limits<double>::infinity();
+            const double size2 = inverse ? ((*inverse)[0] + (*inverse)[4] + (*inverse)[8]) * area : 0.0;
+            return size2 > 0.0 ? std::sqrt(size2) : std::numeric_limits<double>::infinity();
         };
         std::vector<int> which;
         for (int i = 0; i < 3; ++i) {

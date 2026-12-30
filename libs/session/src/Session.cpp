@@ -56,6 +56,7 @@ twintailor::ClothSnapshot fileOf(const cloth::ClothSnapshot& cloth) {
         mesh.panels.push_back(*cloth.restShape->panels[i].mesh);
         file.positions.push_back(cloth.motion.panels[i].positions);
         file.speeds.push_back(cloth.motion.panels[i].velocities);
+        file.turns.push_back(cloth.motion.panels[i].turns);
     }
     file.mesh = std::make_shared<const ClothMesh>(std::move(mesh));
     return file;
@@ -78,7 +79,8 @@ cloth::Shared<cloth::ClothSnapshot> snapshotOf(const twintailor::ClothSnapshot& 
         const bool moving = i < file.speeds.size() && file.speeds[i].size() == mesh.points.size();
         state.panels.push_back({.id = mesh.panel,
                                 .positions = file.positions[i],
-                                .velocities = moving ? file.speeds[i] : std::vector<Vec3>(mesh.points.size())});
+                                .velocities = moving ? file.speeds[i] : std::vector<Vec3>(mesh.points.size()),
+                                .turns = i < file.turns.size() ? file.turns[i] : std::vector<double>()});
     }
     return std::make_shared<const cloth::ClothSnapshot>(std::make_shared<const cloth::ClothRestShape>(std::move(model)), std::move(state));
 }

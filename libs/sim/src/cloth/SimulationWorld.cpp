@@ -39,12 +39,12 @@ Vec3 airPushOn(Vec3 normal,
 
 // O(particles + triangles), one pass over each: every corner of a triangle has a third of its area, and the air pushes
 // on that third by the speed of that corner. The particles are gone over first only to start their sums at nothing.
-void gatherAirPushes(std::vector<Vec3>& pushes,
+void gatherAirPushes(std::vector<Vec3>& pushesOut,
                      std::span<const Vec3> positions,
                      std::span<const Vec3> velocities,
                      std::span<const std::array<uint32_t, 3>> triangles,
                      const Air& air) {
-    std::ranges::fill(pushes, Vec3{});
+    std::ranges::fill(pushesOut, Vec3{});
     for (const auto& [a, b, c] : triangles) {
         const Vec3 twiceArea = cross(positions[b] - positions[a], positions[c] - positions[a]);
         const double twice = length(twiceArea);
@@ -53,9 +53,9 @@ void gatherAirPushes(std::vector<Vec3>& pushes,
         }
         const Vec3 normal = twiceArea * (1.0 / twice);
         const double third = twice / 6.0;
-        pushes[a] = pushes[a] + airPushOn(normal, third, velocities[a], air);
-        pushes[b] = pushes[b] + airPushOn(normal, third, velocities[b], air);
-        pushes[c] = pushes[c] + airPushOn(normal, third, velocities[c], air);
+        pushesOut[a] = pushesOut[a] + airPushOn(normal, third, velocities[a], air);
+        pushesOut[b] = pushesOut[b] + airPushOn(normal, third, velocities[b], air);
+        pushesOut[c] = pushesOut[c] + airPushOn(normal, third, velocities[c], air);
     }
 }
 
@@ -102,7 +102,7 @@ int partsOfAStep(double fastestSpeed,
 }
 
 // The threads of every triangle where the particles are now, and how far they are strained. O(triangles).
-void strainTriangles(std::vector<StrainedTriangle>& strained,
+void strainTriangles(std::vector<StrainedTriangle>& strainedOut,
                      std::span<const TriangleAtRest> atRest,
                      std::span<const Vec3> positions,
                      std::span<const std::array<uint32_t, 3>> triangles) {
@@ -112,27 +112,55 @@ void strainTriangles(std::vector<StrainedTriangle>& strained,
         const double warp = length(threads.warp);
         const double weft = length(threads.weft);
         if (atRest[t].area <= 0.0 || warp <= 0.0 || weft <= 0.0) {
-            strained[t] = {};  // no cloth: nothing to keep
+            strainedOut[t] = {};  // no cloth: nothing to keep
             continue;
         }
         const Vec3 alongWarp = threads.warp * (1.0 / warp);
         const Vec3 alongWeft = threads.weft * (1.0 / weft);
         const double sine = dot(alongWarp, alongWeft);
-        strained[t] = {.alongWarp = alongWarp,
-                       .alongWeft = alongWeft,
-                       .shearByWarp = (alongWeft - alongWarp * sine) * (1.0 / warp),
-                       .shearByWeft = (alongWarp - alongWeft * sine) * (1.0 / weft),
-                       .strain = {warp - 1.0, weft - 1.0, sine},
-                       .warpLength = warp,
-                       .weftLength = weft};
+        strainedOut[t] = {.alongWarp = alongWarp,
+                          .alongWeft = alongWeft,
+                          .shearByWarp = (alongWeft - alongWarp * sine) * (1.0 / warp),
+                          .shearByWeft = (alongWarp - alongWeft * sine) * (1.0 / weft),
+                          .strain = {warp - 1.0, weft - 1.0, sine},
+                          .warpLength = warp,
+                          .weftLength = weft};
     }
+}
+
+// How far every side inside the panel is turned from how it was cut, for cloth that is looked at for the first time.
+// Cloth does not go through itself, so a side is turned no further than shut, either way. Shut, the two ways look
+// alike but for rounding: then it is shut the way it was cut to fold. O(sides).
+std::vector<double> turnsSeenFirst(std::span<const SideAtRest> atRest,
+                                   std::span<const Vec3> positions) {
+    constexpr double rounding = 1e-6;
+    std::vector<double> turns(atRest.size(), 0.0);
+    for (std::size_t s = 0; s < atRest.size(); ++s) {
+        const SideAtRest& rest = atRest[s];
+        const Vec3 side = positions[rest.b] - positions[rest.a];
+        const Vec3 ofLeft = cross(side, positions[rest.left] - positions[rest.a]);
+        const Vec3 ofRight = cross(positions[rest.right] - positions[rest.a], side);
+        const double along = length(side);
+        if (along <= 0.0 || dot(ofLeft, ofLeft) <= 0.0 || dot(ofRight, ofRight) <= 0.0) {
+            continue;
+        }
+        double seen = std::atan2(dot(cross(ofRight, ofLeft), side) / along, dot(ofRight, ofLeft));
+        if (seen > std::numbers::pi - rounding && rest.turn < 0.0) {
+            seen -= 2.0 * std::numbers::pi;
+        }
+        if (seen < -std::numbers::pi + rounding && rest.turn > 0.0) {
+            seen += 2.0 * std::numbers::pi;
+        }
+        turns[s] = seen - rest.turn;
+    }
+    return turns;
 }
 
 // How far every side inside the panel is turned from how it was cut, where the particles are now, and how its turn
 // grows as they move. Where the particles are says a turn only up to a whole one round: a side goes on from the turn it
-// had (`bent`, from the last time), by the shorter way, so one folded past shut on either side stays past it.
-// O(sides).
-void bendSides(std::vector<BentSide>& bent,
+// had (`turnsInOut`, the drape's), by the shorter way, and writes the new one there. O(sides).
+void bendSides(std::vector<BentSide>& bentOut,
+               std::span<double> turnsInOut,
                std::span<const SideAtRest> atRest,
                std::span<const Vec3> positions) {
     for (std::size_t s = 0; s < atRest.size(); ++s) {
@@ -147,21 +175,22 @@ void bendSides(std::vector<BentSide>& bent,
         const double left2 = dot(ofLeft, ofLeft);
         const double right2 = dot(ofRight, ofRight);
         if (along2 <= 0.0 || left2 <= 0.0 || right2 <= 0.0) {
-            bent[s].turnsBy = {};  // a triangle with no area turns nothing, and its side stays as it was turned
+            bentOut[s] = {.turn = turnsInOut[s]};  // a triangle with no area turnsInOut nothing, and its side stays as it was turned
             continue;
         }
         const double along = std::sqrt(along2);
         const double seen = std::atan2(dot(cross(ofRight, ofLeft), side) / along, dot(ofRight, ofLeft)) - rest.turn;
-        const double turn = bent[s].turn + std::remainder(seen - bent[s].turn, 2.0 * std::numbers::pi);
-        // A far corner moved along its triangle's normal by its height over the side turns the triangle by 1; the
+        const double turn = turnsInOut[s] + std::remainder(seen - turnsInOut[s], 2.0 * std::numbers::pi);
+        turnsInOut[s] = turn;
+        // A far corner moved along its triangle's normal by its height over the side turnsInOut the triangle by 1; the
         // side's ends the other way, by how near the corner's foot on the side is to each.
         const Vec3 byLeft = ofLeft * (along / left2);
         const Vec3 byRight = ofRight * (along / right2);
         const double footOfLeft = dot(toLeft, side) / along2;
         const double footOfRight = dot(toRight, side) / along2;
-        bent[s] = {.turnsBy = {byLeft * (footOfLeft - 1.0) + byRight * (footOfRight - 1.0), byLeft * -footOfLeft + byRight * -footOfRight,
-                               byLeft, byRight},
-                   .turn = turn};
+        bentOut[s] = {.turnsBy = {byLeft * (footOfLeft - 1.0) + byRight * (footOfRight - 1.0),
+                                  byLeft * -footOfLeft + byRight * -footOfRight, byLeft, byRight},
+                      .turn = turn};
     }
 }
 
@@ -239,14 +268,14 @@ void addToCorners(std::vector<Vec3>& forces,
 // The left side of the equations of keepLengths, for the moves `of`: what a particle weighs times its move, and how
 // the pulls of the strained cloth and the moments of the bent cloth change by the moves. O(particles + triangles), one
 // pass over each and two over the sides.
-void changeOfPulls(std::vector<Vec3>& changed,
+void changeOfPulls(std::vector<Vec3>& changedOut,
                    std::span<const Vec3> of,
                    PanelWork& work,
                    std::span<const std::array<uint32_t, 3>> triangles,
                    double seconds) {
     const double held = heldAgainstAChange(work.dampingTime, seconds);
     for (std::size_t k = 0; k < of.size(); ++k) {
-        changed[k] = of[k] * work.masses[k];
+        changedOut[k] = of[k] * work.masses[k];
     }
     for (std::size_t t = 0; t < triangles.size(); ++t) {
         const TriangleAtRest& rest = work.trianglesAtRest[t];
@@ -271,7 +300,7 @@ void changeOfPulls(std::vector<Vec3>& changed,
         const Vec3 onWeft = now.alongWeft * (stiffness.weft * longerWeft) +
                             (weftMoves - now.alongWeft * longerWeft) * (stiffness.weft * std::max(now.strain.weft, 0.0) / now.weftLength) +
                             now.shearByWeft * sheared;
-        addToCorners(changed, triangles[t], rest, onWarp, onWeft);
+        addToCorners(changedOut, triangles[t], rest, onWarp, onWeft);
     }
     // A side's turn changes by its particles' moves, and its triangles hold against that as against the turn itself.
     std::vector<BentSide>& bent = work.stretch.bent;
@@ -282,21 +311,21 @@ void changeOfPulls(std::vector<Vec3>& changed,
     }
     gatherMoments(bent, work.bendsAtRest.triangles, &BentSide::change);
     for (std::size_t s = 0; s < bent.size(); ++s) {
-        addToParticles(changed, work.bendsAtRest.sides[s], bent[s], bent[s].moment * seconds * seconds * held);
+        addToParticles(changedOut, work.bendsAtRest.sides[s], bent[s], bent[s].moment * seconds * seconds * held);
     }
     for (std::size_t k = 0; k < of.size(); ++k) {
         if (work.inverseMasses[k] <= 0.0) {
-            changed[k] = {};  // nothing moves a pinned particle
+            changedOut[k] = {};  // nothing moves a pinned particle
         }
     }
 }
 
 // The grids of the multigrid preconditioner over a panel's pattern. O(particles) for each grid, when the cloth is
 // another, never in a step.
-void layGrids(std::vector<PatternGrid>& grids,
+void layGrids(std::vector<PatternGrid>& gridsOut,
               const PanelMesh& mesh) {
     constexpr std::size_t mostGrids = 16;
-    grids.clear();
+    gridsOut.clear();
     if (mesh.points.empty()) {
         return;
     }
@@ -308,7 +337,7 @@ void layGrids(std::vector<PatternGrid>& grids,
     }
     std::vector<uint32_t> nodeOf;  // of a place in the whole grid: its number among the nodes that carry cloth
     std::vector<std::array<uint32_t, 2>> finerNodes, placedNodes;  // column and row of each node, of the grid before and of this
-    for (double cell = 2.0 * mesh.particleDistance; grids.size() < mostGrids; cell *= 2.0) {
+    for (double cell = 2.0 * mesh.particleDistance; gridsOut.size() < mostGrids; cell *= 2.0) {
         const auto cellsAcross = static_cast<uint32_t>((high.x - low.x) / cell) + 1;
         const auto cellsUp = static_cast<uint32_t>((high.y - low.y) / cell) + 1;
         constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
@@ -343,7 +372,7 @@ void layGrids(std::vector<PatternGrid>& grids,
         for (const Vec2 point : mesh.points) {
             lay((point.x - low.x) / cell, (point.y - low.y) / cell, grid.nodesOfParticle, grid.sharesOfParticle);
         }
-        if (!grids.empty()) {
+        if (!gridsOut.empty()) {
             for (const auto& [column, row] : finerNodes) {
                 lay(column / 2.0, row / 2.0, grid.nodesOfFinerNode, grid.sharesOfFinerNode);
             }
@@ -351,7 +380,7 @@ void layGrids(std::vector<PatternGrid>& grids,
         grid.easeOfNode.resize(placedNodes.size());
         grid.ofNode.resize(placedNodes.size());
         finerNodes = placedNodes;
-        grids.push_back(std::move(grid));
+        gridsOut.push_back(std::move(grid));
         if (cellsAcross == 1 && cellsUp == 1) {
             break;
         }
@@ -389,13 +418,13 @@ Vec3 operator*(const Symmetric3& m,
 
 // The simple preconditioner: every particle by itself, as if its neighbours stood still, each way it can move: cloth
 // that is not flat is stiff along its threads, which lie along no axis. O(particles + triangles).
-void particlesAlone(std::vector<Symmetric3>& alone,
+void particlesAlone(std::vector<Symmetric3>& aloneOut,
                     const PanelWork& work,
                     std::span<const std::array<uint32_t, 3>> triangles,
                     double seconds) {
-    for (std::size_t k = 0; k < alone.size(); ++k) {
-        alone[k] = {};
-        addEachWay(alone[k], work.masses[k]);
+    for (std::size_t k = 0; k < aloneOut.size(); ++k) {
+        aloneOut[k] = {};
+        addEachWay(aloneOut[k], work.masses[k]);
     }
     for (std::size_t t = 0; t < triangles.size(); ++t) {
         const TriangleAtRest& rest = work.trianglesAtRest[t];
@@ -410,7 +439,7 @@ void particlesAlone(std::vector<Symmetric3>& alone,
             {{-rest.warpB - rest.warpC, -rest.weftB - rest.weftC}, {rest.warpB, rest.weftB}, {rest.warpC, rest.weftC}}};
         for (std::size_t corner = 0; corner < 3; ++corner) {
             const auto [ofWarp, ofWeft] = shares[corner];
-            Symmetric3& sum = alone[triangles[t][corner]];
+            Symmetric3& sum = aloneOut[triangles[t][corner]];
             add(sum, now.alongWarp, stiffness.warp * ofWarp * ofWarp * (1.0 - acrossWarp));
             add(sum, now.alongWeft, stiffness.weft * ofWeft * ofWeft * (1.0 - acrossWeft));
             addEachWay(sum, stiffness.warp * ofWarp * ofWarp * acrossWarp + stiffness.weft * ofWeft * ofWeft * acrossWeft);
@@ -422,12 +451,12 @@ void particlesAlone(std::vector<Symmetric3>& alone,
         const SideAtRest& side = work.bendsAtRest.sides[s];
         const auto& by = work.stretch.bent[s].turnsBy;
         const double stiffness = work.stiffnessOfSideAlone[s] * seconds * seconds * held;
-        add(alone[side.a], by[0], stiffness);
-        add(alone[side.b], by[1], stiffness);
-        add(alone[side.left], by[2], stiffness);
-        add(alone[side.right], by[3], stiffness);
+        add(aloneOut[side.a], by[0], stiffness);
+        add(aloneOut[side.b], by[1], stiffness);
+        add(aloneOut[side.left], by[2], stiffness);
+        add(aloneOut[side.right], by[3], stiffness);
     }
-    for (Symmetric3& each : alone) {
+    for (Symmetric3& each : aloneOut) {
         each = inverseOf(each);
     }
 }
@@ -606,7 +635,7 @@ int keepLengths(PanelMotion& motion,
     // are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would fall to,
     // the cloth beside a held particle is strained by the whole fall, far from anything the equations are right for.
     strainTriangles(solve.strained, work.trianglesAtRest, asPartBegan, triangles);
-    bendSides(solve.bent, work.bendsAtRest.sides, asPartBegan);
+    bendSides(solve.bent, motion.turns, work.bendsAtRest.sides, asPartBegan);
     particlesAlone(solve.alone, work, triangles, seconds);
     // What is left: the pulls of the cloth as the part begins, and what a particle's weight times its fall asks for,
     // less what the fall and the moves so far change of the pulls. A held particle's fall is the way its hand takes it.
@@ -796,14 +825,6 @@ void holdStill(PanelWork& work,
                uint32_t particle) {
     work.inverseMasses[particle] = 0.0;
     work.stretch.moves[particle] = {};
-}
-
-// The cloth was laid anew, so what the solve keeps from the step before says nothing of it: each particle's move, which
-// the solve starts from, and each side's turn, which it goes on from. Every side is taken to be turned the shorter way
-// from how it was cut. O(particles + sides).
-void startAnew(PanelWork& work) {
-    std::ranges::fill(work.stretch.moves, Vec3{});
-    std::ranges::fill(work.stretch.bent, BentSide{});
 }
 
 }  // namespace
@@ -1034,7 +1055,7 @@ void SimulationWorld::resetPanels(std::span<const PanelId> panels) {
     for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
         if (std::ranges::contains(panels, m_motion.panels[i].id)) {
             m_motion.panels[i] = std::move(flat.panels[i]);
-            startAnew(m_work[i]);
+            std::ranges::fill(m_work[i].stretch.moves, Vec3{});  // the solve starts from none: the cloth was laid anew
         }
     }
 }
@@ -1115,8 +1136,7 @@ void SimulationWorld::prepare() {
              {&work.stretch.left, &work.stretch.preconditioned, &work.stretch.direction, &work.stretch.changed}) {
             each->resize(count);
         }
-        work.stretch.moves.resize(count);
-        startAnew(work);
+        work.stretch.moves.assign(count, Vec3{});
         work.stretch.alone.resize(count);
         // g of cloth at each particle: a third of every triangle it is a corner of.
         work.masses.resize(count);
@@ -1192,6 +1212,9 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         }
         PanelMotion& motion = m_motion.panels[i];
         PanelWork& work = m_work[i];
+        if (motion.turns.size() != work.bendsAtRest.sides.size()) {
+            motion.turns = turnsSeenFirst(work.bendsAtRest.sides, motion.positions);
+        }
         std::swap(motion.positions, work.positionsBefore);  // no copy: where the particles are becomes where they were
         // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
         std::optional<LedByHand> led;

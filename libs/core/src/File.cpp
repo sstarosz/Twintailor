@@ -396,6 +396,9 @@ void write(std::string& out,
         for (const Vec3& speed : ofEach(cloth.speeds)) {
             add(out, "s {} {} {}\n", speed.x, speed.y, speed.z);
         }
+        for (const double turn : p < cloth.turns.size() ? std::span<const double>(cloth.turns[p]) : std::span<const double>()) {
+            add(out, "u {}\n", turn);
+        }
         for (const auto& [from, further] : ofEach(memory.searchedAt)) {
             add(out, "n {} {} {} {}\n", from.x, from.y, from.z, further);
         }
@@ -928,6 +931,7 @@ private:
             {"d", &Reader::readParticle},
             {"f", &Reader::readClothTriangle},
             {"s", &Reader::readSpeed},
+            {"u", &Reader::readTurn},
             {"n", &Reader::readSearchedAt},
             {"r", &Reader::readStopped},
             {"k", &Reader::readSkinFoundAt},
@@ -1445,6 +1449,7 @@ private:
         m_cloth.goesWith.push_back(with);
         m_cloth.cloth.positions.emplace_back();
         m_cloth.cloth.speeds.emplace_back();
+        m_cloth.cloth.turns.emplace_back();
         SolverMemory& memory = m_cloth.cloth.memory;
         memory.eagernessOfParts.push_back(eagerness);
         memory.leastOfParts.push_back(least);
@@ -1476,6 +1481,13 @@ private:
             throw Problem{"there is a speed more than the cloth has particles"};
         }
         m_cloth.cloth.speeds.back().push_back(words.vec3());
+    }
+
+    void readTurn(Words& words) {
+        if (m_cloth.mesh.panels.empty()) {
+            throw Problem{"a side's turn comes before any cloth"};
+        }
+        m_cloth.cloth.turns.back().push_back(words.real());
     }
 
     void readSearchedAt(Words& words) {

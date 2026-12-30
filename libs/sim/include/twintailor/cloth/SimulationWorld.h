@@ -21,6 +21,9 @@ namespace twintailor::cloth {
 struct PanelMotion {
     PanelId id;
     std::vector<Vec3> positions, velocities;  // indexed as PanelMesh::points
+    // How far each side inside the panel is turned from how it was cut, indexed as BendsAtRest::sides. Where the
+    // particles are says a turn only up to a whole one round, so it is part of the drape. None: not looked at yet.
+    std::vector<double> turns{};
 };
 
 // Its panels are those of its rest shape, in the same order.

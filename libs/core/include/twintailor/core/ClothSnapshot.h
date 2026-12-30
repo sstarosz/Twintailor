@@ -77,6 +77,9 @@ struct ClothSnapshot {
     // How fast each particle goes, in cm per second, panel by panel; none: at rest. Cloth that hangs still has speeds
     // too: what pulls and what holds it push a particle to and fro between sub-steps.
     std::vector<std::vector<Vec3>> speeds{};
+    // How far each side inside a panel is turned from how it was cut, in radians, panel by panel (cloth::PanelMotion::turns);
+    // none: it is seen from where the particles are.
+    std::vector<std::vector<double>> turns{};
     double time = 0.0_s;
     bool sewing = false;                  // whether seams are still being drawn closed
     std::vector<std::uint32_t> draped{};  // the panels that have hung: they keep their weight and friction while seams close
