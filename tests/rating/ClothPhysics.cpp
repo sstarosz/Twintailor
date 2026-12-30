@@ -3335,6 +3335,68 @@ double rangeOf(const std::vector<Vec3>& way,
     return length(high - low);
 }
 
+// A crease that is bent back, the other way than it was pressed, and let go: it goes back to its own angle, as a pressed
+// trouser crease does when the leg is bent against it. A solver that takes the fold for one that went all the way round
+// pushes it on, shut on its wrong side.
+Case creaseBentBack(double angle,
+                    double back,
+                    double particles) {
+    Case made{
+        .test = "fold",
+        .group = "folds",
+        .title = "Crease bent back returns",
+        .label = words("%.0f°, ", angle) + words("back %.0f°", back),
+        .name = words("a crease of %.0f degrees, ", angle) + words("bent back %.0f degrees and let go", back),
+        .particles = particles,
+        .properties = {Property::Fold},
+        .added = "2026-12-30 19:30",
+        .says =
+            words("A sheet of card has a crease of %.0f degrees. Its lower half is held still, and its upper half starts ", angle) +
+            words(
+                "bent %.0f degrees the other way. Let go, it should turn back the way it came and stand at the crease's angle, as dashed.",
+                back)};
+    constexpr double width = 16.0;
+    constexpr double tall = 5.0;
+    Setup setup;
+    const FabricId fabric = setup.document.add(asStiffAs(1000.0));
+    OpRef<Rect> rect;
+    const PanelId sheet = setup.sheet(width, 2.0 * tall, fabric, particles, {}, &rect);
+    setup.document.add(
+        sheet, Crease{.line = lineOnEdges(setup.document, sheet, {rect.left(), 0.5}, {rect.right(), 0.5}).line.line(), .angle = angle});
+    const double began = -back * pi / 180.0;
+    setup.bent.back() = [=](Vec2 at) {
+        return at.y > 0.0 ? Vec3{at.x, 100.0 + at.y * std::cos(began), at.y * std::sin(began)} : Vec3{at.x, 100.0 + at.y, 0.0};
+    };
+    Bench bench(setup, made, 240);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        if (bench.flat()[0][i].y < 0.01) {
+            bench.pin(0, i);
+        }
+    }
+    const auto turned = [&] {
+        Vec3 facing{};
+        for (const auto& t : bench.mesh().panels[0].triangles) {
+            if (bench.flat()[0][t[0]].y + bench.flat()[0][t[1]].y + bench.flat()[0][t[2]].y > 0.03) {  // not of the half held still
+                facing = facing + cross(bench.at(0)[t[1]] - bench.at(0)[t[0]], bench.at(0)[t[2]] - bench.at(0)[t[0]]);
+            }
+        }
+        return -std::atan2(facing.y, facing.z) * 180.0 / pi;
+    };
+    // Turning on from where it began it would go through the half that is held, shut on its wrong side.
+    bool wentOn = false;
+    for (int i = 0; i < 240; ++i) {
+        bench.step();
+        wentOn = wentOn || turned() < -back - 10.0 || turned() > 170.0;
+    }
+    made.asked.push_back({"angle of the half that turns", angle, turned(), 10.0, "degrees"});
+    made.asked.push_back({"it turned on the wrong way, through the half that is held (1 if so)", 0, wentOn ? 1.0 : 0.0, 0.1, ""});
+    askAtRest(made, bench);
+    const double turn = angle * pi / 180.0;
+    const Vec3 up{0, std::cos(turn), std::sin(turn)};
+    made.right.push_back(outline({Vec3{0, 100, 0} + up * (tall / 2.0), {1, 0, 0}, up}, width, tall));
+    return made;
+}
+
 // The end of a strip held at one end, on its way to rest: from the second half second to a time later it should lose of
 // its swing what the damping of its fabric, which works as it bends, and the air take.
 void askSwingOut(Case& made,
@@ -6349,6 +6411,10 @@ int main(int argc,
                     }
                 }
                 ask([=] { return fold(180, true, false, particles); });
+                for (const double back : {60.0, 120.0, 160.0}) {
+                    ask([=] { return creaseBentBack(10, back, particles); });
+                }
+                ask([=] { return creaseBentBack(90, 60, particles); });
                 for (const double angle : {140.0, 180.0}) {
                     ask([=] { return pleated(angle, particles); }, true);
                 }

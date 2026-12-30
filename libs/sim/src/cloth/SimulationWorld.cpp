@@ -130,7 +130,9 @@ void strainTriangles(std::vector<StrainedTriangle>& strained,
 }
 
 // How far every side inside the panel is turned from how it was cut, where the particles are now, and how its turn
-// grows as they move. O(sides).
+// grows as they move. Where the particles are says a turn only up to a whole one round: a side goes on from the turn it
+// had (`bent`, from the last time), by the shorter way, so one folded past shut on either side stays past it.
+// O(sides).
 void bendSides(std::vector<BentSide>& bent,
                std::span<const SideAtRest> atRest,
                std::span<const Vec3> positions) {
@@ -146,18 +148,12 @@ void bendSides(std::vector<BentSide>& bent,
         const double left2 = dot(ofLeft, ofLeft);
         const double right2 = dot(ofRight, ofRight);
         if (along2 <= 0.0 || left2 <= 0.0 || right2 <= 0.0) {
-            bent[s] = {};  // a triangle with no area turns nothing
+            bent[s].turnsBy = {};  // a triangle with no area turns nothing, and its side stays as it was turned
             continue;
         }
         const double along = std::sqrt(along2);
-        double turn = std::atan2(dot(cross(ofRight, ofLeft), side) / along, dot(ofRight, ofLeft));
-        // A crease folded past shut is still on its own side of flat.
-        if (rest.turn > 0.0 && turn < -std::numbers::pi / 2.0) {
-            turn += 2.0 * std::numbers::pi;
-        }
-        if (rest.turn < 0.0 && turn > std::numbers::pi / 2.0) {
-            turn -= 2.0 * std::numbers::pi;
-        }
+        const double seen = std::atan2(dot(cross(ofRight, ofLeft), side) / along, dot(ofRight, ofLeft)) - rest.turn;
+        const double turn = bent[s].turn + std::remainder(seen - bent[s].turn, 2.0 * std::numbers::pi);
         // A far corner moved along its triangle's normal by its height over the side turns the triangle by 1; the
         // side's ends the other way, by how near the corner's foot on the side is to each.
         const Vec3 byLeft = ofLeft * (along / left2);
@@ -166,7 +162,7 @@ void bendSides(std::vector<BentSide>& bent,
         const double footOfRight = dot(toRight, side) / along2;
         bent[s] = {.turnsBy = {byLeft * (footOfLeft - 1.0) + byRight * (footOfRight - 1.0), byLeft * -footOfLeft + byRight * -footOfRight,
                                byLeft, byRight},
-                   .turn = turn - rest.turn};
+                   .turn = turn};
     }
 }
 
@@ -803,6 +799,14 @@ void holdStill(PanelWork& work,
     work.stretch.moves[particle] = {};
 }
 
+// The cloth was laid anew, so what the solve keeps from the step before says nothing of it: each particle's move, which
+// the solve starts from, and each side's turn, which it goes on from. Every side is taken to be turned the shorter way
+// from how it was cut. O(particles + sides).
+void startAnew(PanelWork& work) {
+    std::ranges::fill(work.stretch.moves, Vec3{});
+    std::ranges::fill(work.stretch.bent, BentSide{});
+}
+
 }  // namespace
 
 std::string_view nameOf(StepPart part) {
@@ -1031,6 +1035,7 @@ void SimulationWorld::resetPanels(std::span<const PanelId> panels) {
     for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
         if (std::ranges::contains(panels, m_motion.panels[i].id)) {
             m_motion.panels[i] = std::move(flat.panels[i]);
+            startAnew(m_work[i]);
         }
     }
 }
@@ -1111,7 +1116,8 @@ void SimulationWorld::prepare() {
              {&work.stretch.left, &work.stretch.preconditioned, &work.stretch.direction, &work.stretch.changed}) {
             each->resize(count);
         }
-        work.stretch.moves.assign(count, Vec3{});
+        work.stretch.moves.resize(count);
+        startAnew(work);
         work.stretch.alone.resize(count);
         // g of cloth at each particle: a third of every triangle it is a corner of.
         work.masses.resize(count);
