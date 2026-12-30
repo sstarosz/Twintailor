@@ -716,11 +716,18 @@ double millisecondsSince(std::chrono::steady_clock::time_point& last) {
 //   over the triangles twice for the air, where the particles are and where they are half a part on, and twice in each
 //                                   iteration of the cloth's lengths (keepLengths),
 //   over the particles three times: to half a part on, to the end, and the ground.
+// The particle a hand has taken, and where the hand is at the end of the step.
+struct LedByHand {
+    uint32_t particle = 0;
+    Vec3 to;
+};
+
 Moved moveParticles(PanelMotion& motion,
                     PanelWork& work,
                     const PanelMesh& mesh,
                     const Environment& environment,
-                    const SolverSettings& settings) {
+                    const SolverSettings& settings,
+                    const std::optional<LedByHand>& led) {
     const double deltaTime = settings.deltaTime;
     const std::size_t count = motion.positions.size();
     const int parts = partsOfAStep(work.fastestSpeed, mesh.weight, environment, settings);
@@ -757,6 +764,12 @@ Moved moveParticles(PanelMotion& motion,
             motion.positions[k] = from[k] + work.midVelocities[k] * part;
             motion.velocities[k] = motion.velocities[k] +
                                    accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k], work.midVelocities[k], part) * part;
+        }
+        if (led) {
+            // The hand goes its way evenly through the step, as far in each part as in any other: all of it in the
+            // first part would be a jerk at several times its speed, which throws the cloth.
+            const Vec3 began = work.positionsBefore[led->particle];
+            motion.positions[led->particle] = began + (led->to - began) * (static_cast<double>(p + 1) / parts);
         }
         moved.milliseconds[static_cast<std::size_t>(StepPart::WeightAndAir)] += millisecondsSince(clock);
         const int iterations = keepLengths(motion, work, from, mesh.triangles, settings, part);
@@ -1178,13 +1191,13 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         PanelMotion& motion = m_motion.panels[i];
         PanelWork& work = m_work[i];
         std::swap(motion.positions, work.positionsBefore);  // no copy: where the particles are becomes where they were
-        // The hand: the particle it took is where the hand is, through all of the step, and the cloth follows it. O(1).
+        // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
+        std::optional<LedByHand> led;
         if (m_grab && m_grab->panel == motion.id) {
-            diagnostics.largestMove = std::max(diagnostics.largestMove, length(m_grab->target - work.positionsBefore[*m_grabbedParticle]));
-            work.positionsBefore[*m_grabbedParticle] = m_grab->target;
+            led = LedByHand{*m_grabbedParticle, m_grab->target};
             motion.velocities[*m_grabbedParticle] = {};
         }
-        const Moved moved = moveParticles(motion, work, *restShape.mesh, m_scene.environment, settings);
+        const Moved moved = moveParticles(motion, work, *restShape.mesh, m_scene.environment, settings, led);
         diagnostics.largestMove = std::max(diagnostics.largestMove, moved.largestMove);
         diagnostics.finite = diagnostics.finite && moved.finite;
         diagnostics.lengthSolves += moved.lengthSolves;
