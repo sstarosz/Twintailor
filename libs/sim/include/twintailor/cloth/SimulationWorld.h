@@ -6,8 +6,11 @@
 //   const cloth::Diagnostics diagnostics = world.step({});
 //   const cloth::Shared<cloth::ClothSnapshot> snapshot = world.snapshot();
 
+#include <array>
+#include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "twintailor/cloth/Material.h"
@@ -75,13 +78,33 @@ struct SolverSettings {
     double lengthTolerance = 1e-5_cm;
     int mostLengthIterations = 1000;
     Preconditioner lengthPreconditioner = Preconditioner::Multigrid;
+    friend bool operator==(const SolverSettings&,
+                           const SolverSettings&) = default;
 };
 
+// What a step is made of, for finding what is slow (Diagnostics::milliseconds).
+enum class StepPart : std::uint8_t {
+    WeightAndAir,  // the particles go as their speed, their weight and the air take them
+    Lengths,       // the cloth keeps its lengths
+    Ground,        // the particles stay above the ground
+    Rest,          // the hand, and what is between the others
+};
+inline constexpr std::size_t stepParts = 4;
+std::string_view nameOf(StepPart part);  // in words, for a person
+
 struct Diagnostics {
-    double milliseconds = 0.0;
-    double largestMove = 0.0_cm;  // of any particle in the step
-    int stretchIterations = 0;    // of all panels and all parts of the step
+    std::array<double, stepParts> milliseconds{};  // by StepPart
+    double seconds = 0.0_s;                        // the cloth's time after the step (ClothMotion::seconds)
+    double largestMove = 0.0_cm;                   // of any particle in the step
+    std::size_t particles = 0;                     // that the step moved
+    int smallSteps = 0;                            // the most parts a panel's step was taken in
+    // The lengths are solved once for each panel in each part of the step.
+    int lengthSolves = 0;
+    int lengthIterations = 0;     // of all those solves together
+    int lengthSolvesAtLimit = 0;  // that stopped at SolverSettings::mostLengthIterations, short of the tolerance
     bool finite = true;
+
+    double whole() const { return milliseconds[0] + milliseconds[1] + milliseconds[2] + milliseconds[3]; }
 };
 
 // A triangle's threads where its corners are now.
@@ -149,6 +172,12 @@ public:
     void endGrab();
     // Until the cloth is restored or reset, or its rest shape is another.
     void pin(const Pin& pin);
+    // The weight and the air of the scene as it is. A scene applied later has its own.
+    void setWeightAndAir(Vec3 gravity,
+                         const Air& air) {
+        m_scene.environment.gravity = gravity;
+        m_scene.environment.air = air;
+    }
 
     Diagnostics step(const SolverSettings& settings);
     Shared<ClothSnapshot> snapshot() const;  // null for an empty world

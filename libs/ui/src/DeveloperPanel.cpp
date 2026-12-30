@@ -10,12 +10,15 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
+#include <QSlider>
 #include <QToolTip>
 #include <QVBoxLayout>
 
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <numbers>
+#include <span>
 #include <vector>
 
 #include "twintailor/render/SceneOf.h"
@@ -25,44 +28,16 @@ namespace twintailor::ui {
 
 namespace {
 
-// A colour for each part of a step, in sim::StepPart's order, told apart on the dark panel. They mean
+// A colour for each part of a step, in cloth::StepPart's order, told apart on the dark panel. They mean
 // nothing beyond this dock.
-const std::array<QColor, sim::stepParts> partColours{
-    QColor{130, 134, 142},  // Start
-    QColor{150, 52, 58},    // Boxes
-    QColor{255, 118, 108},  // Search
-    QColor{255, 178, 170},  // Order
-    QColor{112, 58, 66},    // Room
-    QColor{190, 100, 35},   // Crossings
-    QColor{255, 190, 130},  // MoveOut
-    QColor{96, 110, 140},   // Move
-    QColor{191, 158, 242},  // Bends
-    QColor{255, 191, 69},   // Edges
-    QColor{198, 226, 92},   // Folds
-    QColor{70, 120, 215},   // Stitches
-    QColor{150, 195, 255},  // Layers
-    QColor{200, 222, 255},  // Front
-    QColor{185, 85, 145},   // StayInRoom
-    QColor{255, 170, 222},  // PushApart
-    QColor{30, 145, 135},   // Body
-    QColor{125, 228, 218},  // Friction
-    QColor{60, 165, 95},    // Speed
-    QColor{150, 232, 172},  // SlowBending
-    QColor{205, 246, 215},  // Turning
-    QColor{200, 190, 150},  // Seams and hand-out
-};
-// Of each of sim::stepGroups, its parts together.
-const std::array<QColor, sim::stepGroups.size()> groupColours{
-    QColor{226, 82, 78},    // the search
-    QColor{240, 140, 60},   // untangling
-    QColor{255, 191, 69},   // the shape
-    QColor{115, 173, 255},  // stitches
-    QColor{242, 128, 199},  // cloth off cloth
-    QColor{57, 197, 187},   // body and floor
-    QColor{110, 214, 140},  // speed
+const std::array<QColor, cloth::stepParts> partColours{
+    QColor{96, 110, 140},   // WeightAndAir
+    QColor{255, 191, 69},   // Lengths
+    QColor{57, 197, 187},   // Ground
+    QColor{130, 134, 142},  // Rest
 };
 
-std::size_t indexOf(const sim::StepGroup& group) { return static_cast<std::size_t>(&group - sim::stepGroups.data()); }
+const std::array<const char*, render::clothColourings> colouringNames{"Its fabric", "Length of its threads", "Sheared threads"};
 
 constexpr double aSixtieth = 1000.0 / 60.0;  // ms: a step that takes longer cannot keep up with the clock
 
@@ -79,28 +54,33 @@ QString count(std::size_t value) {
     return digits;
 }
 
-// The hottest colour's meaning, with its unit.
-QString topText(sim::Watched what,
-                double top) {
-    switch (what) {
-    case sim::Watched::PairsLookedAt: return QString("%1 pairs").arg(count(static_cast<std::size_t>(std::lround(top))));
-    case sim::Watched::PushedOffCloth:
-    case sim::Watched::PushedOutOfBody: return QString::fromStdString(std::format("{:.2f} cm in a step", top));
-    case sim::Watched::Stretch: return QString::fromStdString(std::format("{:.0f} % longer", 100.0 * top));
-    case sim::Watched::Tangled: return "tangled";
-    case sim::Watched::Nothing: break;
+// What the two ends of the scale stand for, with their unit.
+struct ScaleEnds {
+    QString low, top;
+};
+ScaleEnds endsOf(render::ClothColouring colouring,
+                 double top) {
+    switch (colouring) {
+    case render::ClothColouring::Length:
+        return {QString::fromStdString(std::format("{:.2f} % shorter", 100.0 * top)),
+                QString::fromStdString(std::format("{:.2f} % longer", 100.0 * top))};
+    case render::ClothColouring::Sheared:
+        return {"0",
+                QString::fromStdString(std::format("turned by {:.2f} degrees", std::asin(std::min(top, 1.0)) * 180.0 / std::numbers::pi))};
+    case render::ClothColouring::Fabric: break;
     }
-    return {};
+    return {"", "The cloth has its own colours."};
 }
 
-// A strip of the colours of heat, coolest on the left.
-QPixmap heatStrip(int width,
-                  int height) {
+// A strip of the colours of a scale, its low end on the left.
+QPixmap stripOf(std::span<const render::Colour> scale,
+                int width,
+                int height) {
     QPixmap strip(width, height);
     QPainter painter(&strip);
-    const auto colours = static_cast<int>(render::heat.size());
+    const auto colours = static_cast<int>(scale.size());
     for (int c = 0; c < colours; ++c) {
-        const render::Colour& colour = render::heat[static_cast<std::size_t>(c)];
+        const render::Colour& colour = scale[static_cast<std::size_t>(c)];
         painter.fillRect(QRect(c * width / colours, 0, (c + 1) * width / colours - c * width / colours, height),
                          QColor::fromRgbF(colour.red, colour.green, colour.blue));
     }
@@ -126,16 +106,17 @@ public:
         setMinimumSize(300, 140);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     }
-    void showSteps(std::vector<sim::StepTimes> steps,
+    // The step looked back at stands out; 0 steps back: none does.
+    void showLookedAt(std::size_t stepsBack) {
+        if (m_lookingBack != stepsBack) {
+            m_lookingBack = stepsBack;
+            update();
+        }
+    }
+    void showSteps(std::vector<cloth::Diagnostics> steps,
                    std::vector<std::size_t> clothStarts) {
         m_steps = std::move(steps);
         m_clothStarts = std::move(clothStarts);
-        update();
-    }
-    // Whether a group's parts are told apart, or stand as one.
-    void showParts(const sim::StepGroup& group,
-                   bool shown) {
-        m_opened[indexOf(group)] = shown;
         update();
     }
 
@@ -150,13 +131,13 @@ protected:
         const double first = area.right() - slot * static_cast<double>(m_steps.size());
         for (std::size_t i = 0; i < m_steps.size(); ++i) {
             double bottom = area.bottom();
-            for (std::size_t part = 0; part < sim::stepParts; ++part) {
+            for (std::size_t part = 0; part < cloth::stepParts; ++part) {
                 const double height = m_steps[i].milliseconds[part] / top * area.height();
                 if (height <= 0.0) {
                     continue;
                 }
                 painter.fillRect(QRectF(first + slot * static_cast<double>(i), bottom - height, std::max(slot, 1.0), height),
-                                 colourOf(part));
+                                 partColours[part]);
                 bottom -= height;
             }
         }
@@ -166,6 +147,21 @@ protected:
             const double x = first + slot * static_cast<double>(start);
             painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
             painter.drawText(QPointF(x + 3.0, area.top() + fontMetrics().ascent()), "new cloth");
+        }
+        // Where each second of the cloth's time starts.
+        painter.setPen(QPen(theme::quiet, 1.0));
+        for (std::size_t i = 1; i < m_steps.size(); ++i) {
+            const double second = std::floor(m_steps[i].seconds + 1e-9);
+            if (second > std::floor(m_steps[i - 1].seconds + 1e-9) && m_steps[i].seconds >= m_steps[i - 1].seconds) {
+                const double x = first + slot * static_cast<double>(i);
+                painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
+                painter.drawText(QPointF(x + 3.0, area.top() + 2.0 * fontMetrics().ascent() + 4.0), QString("%1 s").arg(second, 0, 'f', 0));
+            }
+        }
+        if (m_lookingBack > 0 && m_lookingBack < m_steps.size()) {
+            const double x = first + slot * (static_cast<double>(m_steps.size() - 1 - m_lookingBack) + 0.5);
+            painter.setPen(QPen(theme::text, 2.0));
+            painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
         }
         // A sixtieth of a second, and the scale.
         painter.setPen(QPen(theme::text, 1.0, Qt::DashLine));
@@ -179,37 +175,37 @@ protected:
         }
     }
     void mouseMoveEvent(QMouseEvent* event) override {
-        const QRectF area = plotArea();
-        const double slot = area.width() / static_cast<double>(session::FrameTimes::keptSteps);
-        const double fromRight = (area.right() - event->position().x()) / slot;
-        if (fromRight < 0.0 || fromRight >= static_cast<double>(m_steps.size())) {
+        if (const cloth::Diagnostics* const step = stepAt(event->position())) {
+            QToolTip::showText(event->globalPosition().toPoint(), textOf(*step) + "\nClick to copy this.", this);
+        } else {
             QToolTip::hideText();
-            return;
         }
-        const sim::StepTimes& step = m_steps[m_steps.size() - 1 - static_cast<std::size_t>(fromRight)];
-        QString text = QString("Step of %1").arg(milliseconds(step.whole()));
-        for (std::size_t part = 0; part < sim::stepParts; ++part) {
-            const sim::StepGroup* group = sim::groupOf(static_cast<sim::StepPart>(part));
-            if (group && group->first == static_cast<sim::StepPart>(part) && step.of(*group) > 0.0) {
-                text += QString("\n%1  %2").arg(QString::fromUtf8(group->name), milliseconds(step.of(*group)));
-            }
-            if (step.milliseconds[part] > 0.0 && !isPutAway(part)) {
-                text += QString("\n%1%2  %3")
-                            .arg(group ? "    " : "", QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))),
-                                 milliseconds(step.milliseconds[part]));
-            }
+    }
+    void mousePressEvent(QMouseEvent* event) override {
+        if (const cloth::Diagnostics* const step = stepAt(event->position()); step && event->button() == Qt::LeftButton) {
+            QApplication::clipboard()->setText(textOf(*step));
+            QToolTip::showText(event->globalPosition().toPoint(), "Copied.", this);
         }
-        QToolTip::showText(event->globalPosition().toPoint(), text, this);
     }
 
 private:
-    bool isPutAway(std::size_t part) const {
-        const sim::StepGroup* group = sim::groupOf(static_cast<sim::StepPart>(part));
-        return group != nullptr && !m_opened[indexOf(*group)];
+    // The step whose bar is at that place; none where no bar is.
+    const cloth::Diagnostics* stepAt(QPointF place) const {
+        const QRectF area = plotArea();
+        const double slot = area.width() / static_cast<double>(session::FrameTimes::keptSteps);
+        const double fromRight = (area.right() - place.x()) / slot;
+        if (fromRight < 0.0 || fromRight >= static_cast<double>(m_steps.size())) {
+            return nullptr;
+        }
+        return &m_steps[m_steps.size() - 1 - static_cast<std::size_t>(fromRight)];
     }
-    QColor colourOf(std::size_t part) const {
-        const sim::StepGroup* group = sim::groupOf(static_cast<sim::StepPart>(part));
-        return group && !m_opened[indexOf(*group)] ? groupColours[indexOf(*group)] : partColours[part];
+    static QString textOf(const cloth::Diagnostics& step) {
+        QString text = QString("Step of %1, to the cloth's time %2 s").arg(milliseconds(step.whole())).arg(step.seconds, 0, 'f', 3);
+        for (std::size_t part = 0; part < cloth::stepParts; ++part) {
+            text += QString("\n%1  %2")
+                        .arg(QString::fromUtf8(cloth::nameOf(static_cast<cloth::StepPart>(part))), milliseconds(step.milliseconds[part]));
+        }
+        return text + "\n" + QString::fromStdString(session::FrameTimes::looked(step));
     }
     QRectF plotArea() const {
         const double scale = fontMetrics().horizontalAdvance("100.0 ms") + 8.0;
@@ -218,14 +214,14 @@ private:
     // The height of the chart: room for a sixtieth of a second and for the slowest step kept.
     double topMilliseconds() const {
         double slowest = aSixtieth * 1.25;
-        for (const sim::StepTimes& step : m_steps) {
+        for (const cloth::Diagnostics& step : m_steps) {
             slowest = std::max(slowest, step.whole() * 1.05);
         }
         return slowest;
     }
-    std::vector<sim::StepTimes> m_steps;
-    std::vector<std::size_t> m_clothStarts;               // where in m_steps another cloth starts
-    std::array<bool, sim::stepGroups.size()> m_opened{};  // of each group, whether its parts are told apart
+    std::vector<cloth::Diagnostics> m_steps;
+    std::vector<std::size_t> m_clothStarts;  // where in m_steps another cloth starts
+    std::size_t m_lookingBack = 0;
 };
 
 DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
@@ -245,6 +241,14 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     column->addWidget(quiet("Cloth steps, the last five seconds:", this));
     m_chart = new StepChart(this);
     column->addWidget(m_chart, 1);
+    m_past = new QSlider(Qt::Horizontal, this);
+    m_past->setObjectName("pastSteps");
+    m_past->setToolTip("Shows the cloth as it was after each of the last steps kept, with its time. Looking back changes nothing:\n"
+                       "the next step shows the cloth as it is again.");
+    m_past->setEnabled(false);
+    connect(m_past, &QSlider::valueChanged, this,
+            [this](int value) { emit lookBackAsked(static_cast<std::size_t>(m_past->maximum() - value)); });
+    column->addWidget(m_past);
 
     auto* side = new QVBoxLayout;
     across->addLayout(side);
@@ -255,10 +259,10 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     table->addWidget(quiet("mean", this), 0, 1, Qt::AlignRight);
     table->addWidget(quiet("1 in 20 over", this), 0, 2, Qt::AlignRight);
     table->addWidget(quiet("share", this), 0, 3, Qt::AlignRight);
-    const auto row = [&](int at, QWidget* name, std::optional<QColor> colour, int inset = 0) {
+    const auto row = [&](int at, QWidget* name, std::optional<QColor> colour) {
         Row made{.name = new QWidget(this), .mean = new QLabel(this), .slowest = new QLabel(this), .share = new QLabel(this)};
         auto* line = new QHBoxLayout(made.name);
-        line->setContentsMargins(inset, 0, 0, 0);
+        line->setContentsMargins(0, 0, 0, 0);
         line->setSpacing(8);
         auto* swatch = new QLabel(made.name);
         swatch->setFixedSize(10, 10);
@@ -274,44 +278,15 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         table->addWidget(made.share, at, 3, Qt::AlignRight);
         return made;
     };
-    // The top of the bars first, as they stand. A group is one row, a click on it shows its parts under it.
-    std::array<QPushButton*, sim::stepGroups.size()> folds{};
+    // The top of the bars first, as they stand.
     int at = 1;
-    for (std::size_t part = sim::stepParts; part-- > 0;) {
-        const auto which = static_cast<sim::StepPart>(part);
-        const sim::StepGroup* group = sim::groupOf(which);
-        if (group && group->last == which) {
-            auto* fold = new QPushButton(this);
-            fold->setObjectName(QString("fold: %1").arg(QString::fromUtf8(group->name)));
-            fold->setToolTip("Shows or puts away its parts, here and in the chart.");
-            fold->setCheckable(true);
-            fold->setStyleSheet(
-                "QPushButton, QPushButton:hover, QPushButton:checked { border: none; padding: 0; margin: 0; min-width: 0; background: transparent; text-align: left; }");
-            folds[indexOf(*group)] = fold;
-            m_groups[indexOf(*group)] = row(at++, fold, groupColours[indexOf(*group)]);
-        }
-        constexpr int insetOfAPart = 18;  // pixels: its colour stands under its group's name
-        m_rows[part] = row(at++, new QLabel(QString::fromUtf8(sim::nameOf(which)), this), partColours[part], group ? insetOfAPart : 0);
-        m_rows[part].name->setObjectName(QString("part: %1").arg(QString::fromUtf8(sim::nameOf(which))));
+    for (std::size_t part = cloth::stepParts; part-- > 0;) {
+        const QString name = QString::fromUtf8(cloth::nameOf(static_cast<cloth::StepPart>(part)));
+        m_rows[part] = row(at++, new QLabel(name, this), partColours[part]);
+        m_rows[part].name->setObjectName(QString("part: %1").arg(name));
     }
     m_whole = row(at, new QLabel("Whole step", this), std::nullopt);
     table->setColumnStretch(0, 1);
-    for (const sim::StepGroup& group : sim::stepGroups) {
-        QPushButton* fold = folds[indexOf(group)];
-        const auto showParts = [this, fold, &group](bool shown) {
-            fold->setText(QString::fromUtf8(group.name) + (shown ? "  ▾" : "  ▸"));
-            for (auto part = static_cast<std::size_t>(group.first); part <= static_cast<std::size_t>(group.last); ++part) {
-                const Row& of = m_rows[part];
-                for (QWidget* widget :
-                     {of.name, static_cast<QWidget*>(of.mean), static_cast<QWidget*>(of.slowest), static_cast<QWidget*>(of.share)}) {
-                    widget->setVisible(shown);
-                }
-            }
-            m_chart->showParts(group, shown);
-        };
-        connect(fold, &QPushButton::toggled, this, showParts);
-        showParts(false);
-    }
     side->addLayout(table);
 
     m_latest = quiet({}, this);
@@ -326,7 +301,17 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     reset->setObjectName("resetTimes");
     reset->setToolTip("Forgets the frames and steps kept so far, to time a new case from nothing.");
     connect(reset, &QPushButton::clicked, this, &DeveloperPanel::resetAsked);
+    auto* oneStep = new QPushButton("One step", this);
+    oneStep->setObjectName("oneStep");
+    oneStep->setToolTip("The cloth goes one step of a sixtieth of a second on and stands: to look at what a step does.");
+    connect(oneStep, &QPushButton::clicked, this, [this] { emit stepsAsked(0.0); });
+    auto* oneSecond = new QPushButton("One second", this);
+    oneSecond->setObjectName("oneSecond");
+    oneSecond->setToolTip("The cloth goes one second of its time on, step by step, and stands. Pause stops it before.");
+    connect(oneSecond, &QPushButton::clicked, this, [this] { emit stepsAsked(1.0); });
     auto* buttons = new QHBoxLayout;
+    buttons->addWidget(oneStep);
+    buttons->addWidget(oneSecond);
     buttons->addWidget(copy);
     buttons->addWidget(reset);
     buttons->addStretch(1);
@@ -337,22 +322,22 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     colouring->addWidget(quiet("Colour the cloth by", this));
     m_watch = new QComboBox(this);
     m_watch->setObjectName("watch");
-    for (std::size_t what = 0; what < sim::watchedKinds; ++what) {
-        m_watch->addItem(QString::fromUtf8(sim::nameOf(static_cast<sim::Watched>(what))));
+    for (const char* const name : colouringNames) {
+        m_watch->addItem(name);
     }
     m_watch->setToolTip(
-        "Colours the cloth in 3D by what each step does to each particle, from blue (nothing) to red (the most of any).\n"
-        "Pairs looked at: how many pairs of cloth near cloth the search put it in. Pushed off cloth, pushed out of the body: how far,\n"
-        "in all, over a step. Stretch: its most stretched side, red from 10 % on. Tangled: cloth that goes through cloth.\n"
-        "Paused, it shows what the latest step did.");
-    connect(m_watch, &QComboBox::activated, this, [this](int chosen) { emit watchChosen(static_cast<sim::Watched>(chosen)); });
+        "Colours the cloth in 3D by how far its threads are from how they were cut. The scale names what its ends stand for:\n"
+        "the most on the cloth now. Length: blue where warp or weft is shorter, grey where it is as cut, red where it is longer.\n"
+        "Sheared: from blue (not at all) to red, where warp and weft are turned against each other.");
+    connect(m_watch, &QComboBox::activated, this,
+            [this](int chosen) { emit colouringChosen(static_cast<render::ClothColouring>(chosen)); });
     colouring->addWidget(m_watch, 1);
     side->addLayout(colouring);
     auto* scale = new QHBoxLayout;
-    auto* strip = new QLabel(this);
-    strip->setPixmap(heatStrip(120, 10));
-    scale->addWidget(quiet("0", this));
-    scale->addWidget(strip);
+    m_scaleLow = quiet({}, this);
+    m_scaleStrip = new QLabel(this);
+    scale->addWidget(m_scaleLow);
+    scale->addWidget(m_scaleStrip);
     m_scale = quiet({}, this);
     m_scale->setObjectName("watchScale");
     scale->addWidget(m_scale, 1);
@@ -360,15 +345,32 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     side->addStretch(1);
 }
 
-void DeveloperPanel::showScale(sim::Watched watching,
+void DeveloperPanel::showScale(render::ClothColouring colouring,
                                double top) {
-    const QString text = watching == sim::Watched::Nothing ? QString("The cloth has its own colours.") : topText(watching, top);
-    if (m_scale->text() != text) {
-        m_scale->setText(text);
+    const ScaleEnds ends = endsOf(colouring, top);
+    if (m_scale->text() == ends.top && m_scaleLow->text() == ends.low) {
+        return;
     }
+    m_scale->setText(ends.top);
+    m_scaleLow->setText(ends.low);
+    m_scaleStrip->setVisible(colouring != render::ClothColouring::Fabric);
+    m_scaleStrip->setPixmap(colouring == render::ClothColouring::Length ? stripOf(render::shorterToLonger, 120, 10)
+                                                                        : stripOf(render::heat, 120, 10));
 }
 
-sim::Watched DeveloperPanel::chosenWatch() const { return static_cast<sim::Watched>(m_watch->currentIndex()); }
+void DeveloperPanel::showPast(std::size_t kept,
+                              std::size_t lookingBack) {
+    const QSignalBlocker quietly(m_past);
+    const int last = static_cast<int>(std::max<std::size_t>(kept, 1) - 1);
+    m_past->setEnabled(kept > 1);
+    m_past->setRange(0, last);
+    if (!m_past->isSliderDown()) {
+        m_past->setValue(last - static_cast<int>(lookingBack));
+    }
+    m_chart->showLookedAt(lookingBack);
+}
+
+render::ClothColouring DeveloperPanel::chosenColouring() const { return static_cast<render::ClothColouring>(m_watch->currentIndex()); }
 
 void DeveloperPanel::showTimes(const session::FrameTimes& times,
                                const std::optional<session::FrameTimes::Cloth>& cloth) {
@@ -381,23 +383,18 @@ void DeveloperPanel::showTimes(const session::FrameTimes& times,
         row.slowest->setText(any ? milliseconds(t.slowest) : "–");
         row.share->setText(any && whole.mean > 0.0 ? QString("%1 %").arg(100.0 * t.mean / whole.mean, 0, 'f', 0) : "–");
     };
-    for (std::size_t part = 0; part < sim::stepParts; ++part) {
-        show(m_rows[part], times.of(static_cast<sim::StepPart>(part)));
-    }
-    for (const sim::StepGroup& group : sim::stepGroups) {
-        show(m_groups[indexOf(group)], times.of(group));
+    for (std::size_t part = 0; part < cloth::stepParts; ++part) {
+        show(m_rows[part], times.of(static_cast<cloth::StepPart>(part)));
     }
     show(m_whole, whole);
-    const std::vector<sim::StepTimes> steps = times.steps();
+    const std::vector<cloth::Diagnostics> steps = times.steps();
     if (steps.empty()) {
         m_latest->setText("No cloth steps yet.");
     } else {
-        const sim::StepTimes& last = steps.back();
-        m_latest->setText(QString("Latest step: %1 particles, %2 sub-steps, %3 pairs of cloth near cloth looked at, %4 particles tangled.")
-                              .arg(count(last.particles))
-                              .arg(last.substeps)
-                              .arg(count(last.pairsLookedAt))
-                              .arg(count(last.tangled)));
+        const cloth::Diagnostics& last = steps.back();
+        m_latest->setText(
+            (cloth ? QString::fromStdString(std::format("Cloth's time {:.3f} s, step {}. ", cloth->seconds, cloth->steps)) : QString()) +
+            "Latest step: " + QString::fromStdString(session::FrameTimes::looked(last)) + ".");
     }
     m_report = times.report(cloth);
 }

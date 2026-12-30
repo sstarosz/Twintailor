@@ -992,40 +992,67 @@ BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
 
 namespace {
 
-// A panel's cloth coloured by what the steps watch: one surface for each colour of `heat`, with the
-// triangles whose hottest particle falls in it. A point of a layer shows particle k % particles(); one between
-// two particles, the hotter of them.
-// TODO(refactor/solver): used again when the steps tell what they watch.
-[[maybe_unused]] void addWatched(Scene& scene,
-                                 const Surface& surface,
-                                 const std::vector<float>& values,
-                                 double top) {
+// Of each particle of a panel, how its triangles are deformed that way: the value furthest from none. O(triangles).
+std::vector<float> deformed(const PanelMesh& mesh,
+                            std::span<const Vec3> positions,
+                            ClothColouring by) {
+    std::vector<cloth::TriangleAtRest> atRest;
+    cloth::trianglesAtRest(atRest, mesh);
+    std::vector<float> furthest(positions.size(), 0.0F);
+    for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
+        if (atRest[t].area <= 0.0) {
+            continue;
+        }
+        const auto& [a, b, c] = mesh.triangles[t];
+        const cloth::Strain strain = cloth::strainOf(cloth::threadsOf(atRest[t], positions[a], positions[b], positions[c]));
+        const double value = by == ClothColouring::Sheared                   ? std::abs(strain.shear)
+                             : std::abs(strain.warp) > std::abs(strain.weft) ? strain.warp
+                                                                             : strain.weft;
+        for (const std::uint32_t corner : mesh.triangles[t]) {
+            if (std::abs(value) > std::abs(furthest[corner])) {
+                furthest[corner] = static_cast<float>(value);
+            }
+        }
+    }
+    return furthest;
+}
+
+// A panel's cloth coloured by `values` of its particles, from `low` to `top`: one surface for each colour of `scale`,
+// with the triangles whose particle furthest from none falls in it. A point of a layer shows particle
+// k % particles(); one between two particles, the one of them that is further from none.
+void addColoured(Scene& scene,
+                 const Surface& surface,
+                 const std::vector<float>& values,
+                 std::span<const Colour> scale,
+                 double low,
+                 double top) {
     const std::size_t particles = surface.particles();
     const std::size_t layered = surface.points.size() - surface.between.size();
+    const auto further = [](float one, float other) { return std::abs(one) > std::abs(other) ? one : other; };
     const auto valueAt = [&](std::uint32_t point) {
         if (point < layered) {
             return values[point % particles];
         }
         const Surface::Between& between = surface.between[point - layered];
-        return std::max(values[between.from], values[between.to]);
+        return further(values[between.from], values[between.to]);
     };
-    std::array<std::vector<std::uint32_t>, heat.size()> byColour;
+    std::vector<std::vector<std::uint32_t>> byColour(scale.size());
     for (std::size_t t = 0; t + 2 < surface.triangles.size(); t += 3) {
-        const float hottest =
-            std::max({valueAt(surface.triangles[t]), valueAt(surface.triangles[t + 1]), valueAt(surface.triangles[t + 2])});
-        const double share = top > 0.0 ? static_cast<double>(hottest) / top : 0.0;
+        const float value =
+            further(further(valueAt(surface.triangles[t]), valueAt(surface.triangles[t + 1])), valueAt(surface.triangles[t + 2]));
+        const double share = top > low ? (static_cast<double>(value) - low) / (top - low) : 0.0;
         const auto at =
-            static_cast<std::size_t>(std::clamp(share * static_cast<double>(heat.size()), 0.0, static_cast<double>(heat.size() - 1)));
+            static_cast<std::size_t>(std::clamp(share * static_cast<double>(scale.size()), 0.0, static_cast<double>(scale.size() - 1)));
         byColour[at].insert(byColour[at].end(), surface.triangles.begin() + static_cast<std::ptrdiff_t>(t),
                             surface.triangles.begin() + static_cast<std::ptrdiff_t>(t) + 3);
     }
-    for (std::size_t c = 0; c < heat.size(); ++c) {
+    for (std::size_t c = 0; c < scale.size(); ++c) {
         if (byColour[c].empty()) {
             continue;
         }
         Surface coloured = surface;
         coloured.triangles = std::move(byColour[c]);
-        coloured.colour = Colour{heat[c].red, heat[c].green, heat[c].blue, surface.colour.alpha};
+        coloured.colour = Colour{scale[c].red, scale[c].green, scale[c].blue, surface.colour.alpha};
         coloured.back = behind(coloured.colour);
         scene.surfaces.push_back(std::move(coloured));
     }
@@ -1102,6 +1129,19 @@ Scene sceneOf(const session::Session& session,
             sewn[panel][point] = 1;
         }
     }
+    std::vector<std::vector<float>> values(panels.size());  // of each panel's particles, for a colouring
+    if (options.colouring != ClothColouring::Fabric) {
+        constexpr double least = 0.001;  // red never stands for less: cloth at rest is not all red by its noise
+        scene.hottest = least;
+        for (std::size_t i = 0; i < panels.size() && i < states.size(); ++i) {
+            if (states[i].positions.size() == panels[i].mesh->points.size() && !states[i].positions.empty()) {
+                values[i] = deformed(*panels[i].mesh, states[i].positions, options.colouring);
+                for (const float value : values[i]) {
+                    scene.hottest = std::max<double>(scene.hottest, std::abs(value));
+                }
+            }
+        }
+    }
     for (std::size_t i = 0; i < panels.size() && i < states.size(); ++i) {
         const PanelMesh& panel = *panels[i].mesh;
         if (states[i].positions.size() != panel.points.size() || panel.triangles.empty() || !session.panelShown(panel.panel)) {
@@ -1148,8 +1188,15 @@ Scene sceneOf(const session::Session& session,
                 }
             }
         }
-        // TODO(refactor/solver): what the steps watch of each particle (View > Developer) colours the cloth again.
-        scene.surfaces.push_back(std::move(surface));
+        if (values[i].empty()) {
+            scene.surfaces.push_back(std::move(surface));
+        } else {
+            if (options.colouring == ClothColouring::Length) {
+                addColoured(scene, surface, values[i], shorterToLonger, -scene.hottest, scene.hottest);
+            } else {
+                addColoured(scene, surface, values[i], heat, 0.0, scene.hottest);
+            }
+        }
     }
     if (options.floorGrid) {
         addFloor(scene, static_cast<float>(session.document().ground().height));

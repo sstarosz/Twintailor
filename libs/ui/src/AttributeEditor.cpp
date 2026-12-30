@@ -312,6 +312,42 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     m_simulationSection->setVisible(false);
     column->addWidget(m_simulationSection);
 
+    // What the cloth is stepped with. It changes how the cloth is worked out, not what the garment is, and is not saved.
+    m_advancedSection = new Section("Advanced", m_page);
+    QGridLayout* advanced = gridIn(*m_advancedSection);
+    int row = 0;
+    for (std::size_t i = 0; i < simulationNumbers().size(); ++i) {
+        const SimulationNumber& number = simulationNumbers()[i];
+        QLabel* label = quietLabel(number.name, m_advancedSection->content());
+        label->setToolTip(number.tip);
+        advanced->addWidget(label, row, 0);
+        auto* field = m_simulationFields[i] = new ValueField(number.unit, m_advancedSection->content());
+        field->setObjectName(QString("simulation: %1").arg(number.name));
+        field->setToolTip(number.tip);
+        field->setLimits(number.limits);
+        advanced->addWidget(field, row++, 1);
+        connect(field, &ValueField::typed, this, [this, i](const QString& text) { emit simulationNumberTyped(i, text); });
+    }
+    QLabel* solved = quietLabel("Lengths solved with", m_advancedSection->content());
+    const QString solvedTip =
+        "What makes the solve of the cloth's lengths need fewer iterations. Particles alone: each particle as if its\n"
+        "neighbours stood still. Multigrid: and grids over the pattern, each twice as coarse as the last.";
+    solved->setToolTip(solvedTip);
+    advanced->addWidget(solved, row, 0);
+    m_lengthPreconditioner = new QComboBox(m_advancedSection->content());
+    m_lengthPreconditioner->setObjectName("lengthPreconditioner");
+    m_lengthPreconditioner->addItems({"Particles alone", "Multigrid"});
+    m_lengthPreconditioner->setToolTip(solvedTip);
+    advanced->addWidget(m_lengthPreconditioner, row, 1);
+    connect(m_lengthPreconditioner, &QComboBox::activated, this, [this](int chosen) {
+        m_simulationSettings.solver.lengthPreconditioner = static_cast<cloth::Preconditioner>(chosen);
+        emit simulationSettingsChosen(m_simulationSettings);
+    });
+    advanced->setColumnStretch(1, 1);
+    m_advancedSection->setOpen(false);
+    m_advancedSection->setVisible(false);
+    column->addWidget(m_advancedSection);
+
     // A fabric's, shown when its row is chosen in the Outliner.
     m_lookSection = new Section("Look", m_page);
     QGridLayout* look = gridIn(*m_lookSection);
@@ -478,6 +514,7 @@ void AttributeEditor::show(const Document& doc,
     const SimulationNow* simulation = settingsAlone ? std::get_if<SimulationNow>(&*settings) : nullptr;
     const Fabric* fabric = settingsAlone ? std::get_if<Fabric>(&*settings) : nullptr;
     m_simulationSection->setVisible(simulation != nullptr);
+    m_advancedSection->setVisible(simulation != nullptr);
     m_lookSection->setVisible(fabric != nullptr);
     m_physicsSection->setVisible(fabric != nullptr);
     if (simulation) {
@@ -486,6 +523,11 @@ void AttributeEditor::show(const Document& doc,
         m_groundOn->setChecked(m_ground.on);
         m_groundHeight->show(m_ground.height);
         m_groundHeight->setEnabled(m_ground.on);
+        m_simulationSettings = simulation->settings;
+        for (std::size_t i = 0; i < simulationNumbers().size(); ++i) {
+            m_simulationFields[i]->show(simulationNumbers()[i].of(m_simulationSettings));
+        }
+        m_lengthPreconditioner->setCurrentIndex(static_cast<int>(m_simulationSettings.solver.lengthPreconditioner));
     }
     if (fabric) {
         for (std::size_t i = 0; i < fabricNumbers.size(); ++i) {
@@ -644,6 +686,35 @@ ValueField* AttributeEditor::field(OpId layer,
 }
 
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return m_space[static_cast<std::size_t>(field)]; }
+
+const std::array<AttributeEditor::SimulationNumber, 8>& AttributeEditor::simulationNumbers() {
+    using Stepped = session::SimulationSettings;
+    static const std::array<SimulationNumber, 8> numbers{{
+        {"Steps a second", "How many steps the cloth takes for a second of its time. A step is that part of a second long.", Unit::None,
+         Limits::between(10.0, 1000.0), [](const Stepped& s) { return 1.0 / s.solver.deltaTime; },
+         [](Stepped& s, double value) { s.solver.deltaTime = 1.0 / value; }},
+        {"Small steps", "In how many parts a step is taken, at least. More is nearer to the right motion, and slower.", Unit::None,
+         Limits::wholeBetween(1.0, 64.0), [](const Stepped& s) { return static_cast<double>(s.solver.smallSteps); },
+         [](Stepped& s, double value) { s.solver.smallSteps = static_cast<int>(value); }},
+        {"Length tolerance", "The lengths are solved until what is left would move no particle further than this in a small step.",
+         Unit::Length, Limits::moreThanUpTo(0.0, 1.0), [](const Stepped& s) { return s.solver.lengthTolerance; },
+         [](Stepped& s, double value) { s.solver.lengthTolerance = value; }},
+        {"Most iterations", "The most iterations the solve of the lengths takes in a small step, for each panel.", Unit::None,
+         Limits::wholeBetween(1.0, 100000.0), [](const Stepped& s) { return static_cast<double>(s.solver.mostLengthIterations); },
+         [](Stepped& s, double value) { s.solver.mostLengthIterations = static_cast<int>(value); }},
+        {"Gravity", "How fast what falls gets faster, in cm/s² downward. On the earth 981; 0 is no weight.", Unit::None,
+         Limits::between(0.0, 10000.0), [](const Stepped& s) { return s.gravity; }, [](Stepped& s, double value) { s.gravity = value; }},
+        {"Air density", "What a cm³ of the air weighs, in mg. At the sea 1.225; 0 is no air.", Unit::None, Limits::between(0.0, 1000.0),
+         [](const Stepped& s) { return s.air.density * 1000.0; }, [](Stepped& s, double value) { s.air.density = value / 1000.0; }},
+        {"Air drag on the face", "The drag coefficient of cloth that meets the air with its face. A flat plate has 1.28.", Unit::None,
+         Limits::between(0.0, 10.0), [](const Stepped& s) { return s.air.dragOnFace; },
+         [](Stepped& s, double value) { s.air.dragOnFace = value; }},
+        {"Air drag along the cloth", "The drag coefficient of air that runs along the cloth, over both its sides.", Unit::None,
+         Limits::between(0.0, 10.0), [](const Stepped& s) { return s.air.dragAlongCloth; },
+         [](Stepped& s, double value) { s.air.dragAlongCloth = value; }},
+    }};
+    return numbers;
+}
 
 ValueField* AttributeEditor::fabricField(FabricNumber::Of number) const {
     return m_fabricFields[static_cast<std::size_t>(std::ranges::find(fabricNumbers, number, &FabricNumber::number) -

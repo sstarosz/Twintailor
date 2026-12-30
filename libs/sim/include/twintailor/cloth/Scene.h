@@ -62,6 +62,8 @@ struct Air {
     double density = 0.001225_g_per_cm3;
     double dragOnFace = 1.28;      // the drag coefficient of a flat plate that meets the air with its face
     double dragAlongCloth = 0.02;  // and of air that runs along the cloth, over both its sides
+    friend bool operator==(const Air&,
+                           const Air&) = default;
 };
 
 struct Environment {

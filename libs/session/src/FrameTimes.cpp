@@ -72,7 +72,7 @@ FrameTimes::Times FrameTimes::of(View view) const { return m_frames[indexOf(view
 FrameTimes::Times FrameTimes::of(Work work) const { return m_work[indexOf(work)].times(); }
 
 void FrameTimes::stepped(std::uint64_t count,
-                         const sim::StepTimes& step,
+                         const cloth::Diagnostics& step,
                          std::uint64_t cloth) {
     if (count == 0 || m_steppedCount == count) {
         return;  // no step yet, or one already told of
@@ -84,8 +84,8 @@ void FrameTimes::stepped(std::uint64_t count,
     m_stepCount = std::min(m_stepCount + 1, keptSteps);
 }
 
-std::vector<sim::StepTimes> FrameTimes::steps() const {
-    std::vector<sim::StepTimes> oldestFirst;
+std::vector<cloth::Diagnostics> FrameTimes::steps() const {
+    std::vector<cloth::Diagnostics> oldestFirst;
     oldestFirst.reserve(m_stepCount);
     const std::size_t first = (m_nextStep + keptSteps - m_stepCount) % keptSteps;
     for (std::size_t i = 0; i < m_stepCount; ++i) {
@@ -111,20 +111,11 @@ void FrameTimes::forget() {
     m_steppedCount = told;
 }
 
-FrameTimes::Times FrameTimes::of(sim::StepPart part) const {
+FrameTimes::Times FrameTimes::of(cloth::StepPart part) const {
     std::vector<double> times;
     times.reserve(m_stepCount);
     for (std::size_t i = 0; i < m_stepCount; ++i) {
-        times.push_back(m_steps[i].of(part));
-    }
-    return timesOf(times);
-}
-
-FrameTimes::Times FrameTimes::of(const sim::StepGroup& group) const {
-    std::vector<double> times;
-    times.reserve(m_stepCount);
-    for (std::size_t i = 0; i < m_stepCount; ++i) {
-        times.push_back(m_steps[i].of(group));
+        times.push_back(m_steps[i].milliseconds[static_cast<std::size_t>(part)]);
     }
     return timesOf(times);
 }
@@ -162,6 +153,15 @@ std::string FrameTimes::text(const std::optional<Cloth>& cloth) const {
     return line;
 }
 
+std::string FrameTimes::looked(const cloth::Diagnostics& step) {
+    const std::size_t each = step.lengthSolves > 0 ? static_cast<std::size_t>(step.lengthIterations / step.lengthSolves) : 0;
+    const int panels = step.smallSteps > 0 ? step.lengthSolves / step.smallSteps : 0;
+    return std::format(
+        "{} particles, lengths solved {} times ({} panels \u00d7 {} small steps) with {} iterations each on average, {} of them "
+        "stopped at the limit",
+        count(step.particles), step.lengthSolves, panels, step.smallSteps, count(each), step.lengthSolvesAtLimit);
+}
+
 std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {
     std::string lines = text(cloth) + "\n";
     const Times whole = ofSteps();
@@ -175,17 +175,12 @@ std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {
         lines +=
             std::format("  {:<24} {:>9}  1 in 20 over {:>9}  {:>3.0f} %\n", name, milliseconds(t.mean), milliseconds(t.slowest), share);
     };
-    for (std::size_t part = 0; part < sim::stepParts; ++part) {
-        const auto which = static_cast<sim::StepPart>(part);
-        const sim::StepGroup* group = sim::groupOf(which);
-        if (group && group->first == which) {
-            add(std::string(group->name), of(*group));
-        }
-        add(std::string(group ? "  " : "") + std::string(sim::nameOf(which)), of(which));
+    for (std::size_t part = 0; part < cloth::stepParts; ++part) {
+        const auto which = static_cast<cloth::StepPart>(part);
+        add(std::string(cloth::nameOf(which)), of(which));
     }
-    const sim::StepTimes& latest = m_steps[(m_nextStep + keptSteps - 1) % keptSteps];
-    lines += std::format("Latest step: {} particles, {} sub-steps, {} pairs of cloth near cloth looked at, {} particles tangled\n",
-                         count(latest.particles), latest.substeps, count(latest.pairsLookedAt), count(latest.tangled));
+    const cloth::Diagnostics& latest = m_steps[(m_nextStep + keptSteps - 1) % keptSteps];
+    lines += "Latest step: " + looked(latest) + "\n";
     return lines;
 }
 

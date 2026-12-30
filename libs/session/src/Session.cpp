@@ -210,6 +210,15 @@ std::optional<std::string> Session::update() {
         } else if (frame->cloth != m_visibleCloth) {
             m_visibleCloth = frame->cloth;  // an empty scene has none
             m_clothDiffersFromSaved = !clothAsSaved();
+            m_lookedAt.reset();
+            m_lookingBack = 0;
+        }
+        if (frame->steps != m_stepsKeptUpTo && frame->cloth && frame->activity != Activity::Failed) {
+            m_stepsKeptUpTo = frame->steps;
+            if (m_clothAfterSteps.size() == stepsKeptAtMost) {
+                m_clothAfterSteps.pop_front();
+            }
+            m_clothAfterSteps.push_back(frame->cloth);
         }
         if (m_avatarLoad && frame->generation >= m_avatarLoad->generation) {
             m_avatarLoad.reset();
@@ -320,14 +329,34 @@ void Session::play() {
     if (simulating() || loadingAvatar()) {
         return;
     }
+    readyToRun();
+    m_playback = Playback::Playing;
+    submitInput(Playback::Playing);
+}
+
+void Session::readyToRun() {
     note("Play");
     followHistory();
     if (!m_editor.unfinished()) {
         keepForPlay();
     }
     followDocument();
-    m_playback = Playback::Playing;
-    submitInput(Playback::Playing);
+}
+
+void Session::advance(int steps) {
+    if (loadingAvatar()) {
+        return;
+    }
+    if (!simulating()) {
+        readyToRun();
+    }
+    m_playback = Playback::Paused;
+    submitInput(Advance{steps});
+}
+
+void Session::setSimulationSettings(const SimulationSettings& settings) {
+    m_simulationSettings = settings;
+    submitInput(settings);
 }
 
 void Session::pause() {
@@ -548,6 +577,12 @@ void Session::cancelAvatarLoad() {
 }
 
 std::uint64_t Session::sceneVersion() const { return m_sceneVersion; }
+
+void Session::lookBack(std::size_t steps) {
+    m_lookingBack = m_clothAfterSteps.empty() ? 0 : std::min(steps, m_clothAfterSteps.size() - 1);
+    m_lookedAt = m_lookingBack == 0 ? nullptr : m_clothAfterSteps[m_clothAfterSteps.size() - 1 - m_lookingBack];
+    ++m_sceneVersion;
+}
 const BodySurface& Session::bodySurface() const { return *m_bodySurface; }
 bool Session::bodySeeThrough() const { return m_scene.bodySeeThrough; }
 bool Session::previewingBody() const { return m_previewedBody != nullptr; }

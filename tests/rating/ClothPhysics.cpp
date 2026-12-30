@@ -123,7 +123,7 @@ struct Case {
     std::string says{};   // one plain line under its title: what happens, and what should
     std::vector<Asked> asked{};
     double milliseconds = 0.0;  // a step, on average
-    double stretchIterations = 0.0;
+    double lengthIterations = 0.0;
     std::vector<std::array<uint32_t, 3>> triangles{};
     std::vector<std::size_t> panels{};                                   // where each panel's points begin
     std::vector<double> thick{};                                         // each panel's cloth, in cm
@@ -258,14 +258,14 @@ public:
     void step(int times = 1) {
         for (int i = 0; i < times; ++i) {
             m_last = m_world.step(solverSettings);
-            m_spent += m_last.milliseconds;
-            m_iterations += m_last.stretchIterations;
+            m_spent += m_last.whole();
+            m_iterations += m_last.lengthIterations;
             ++m_taken;
             m_now = m_world.snapshot();
             keep();
         }
         m_into.milliseconds = m_spent / m_taken;
-        m_into.stretchIterations = static_cast<double>(m_iterations) / m_taken;
+        m_into.lengthIterations = static_cast<double>(m_iterations) / m_taken;
     }
     // An outfit is put on one garment at a time: `later` wait where they are laid while the others drape for so many
     // steps, and are then sewn over them.
@@ -5734,7 +5734,7 @@ void writeJson(std::ostream& out,
             << ",\"name\":\"" << c.name << "\",\"particles\":" << c.particles << ",\"properties\":";
         each(c.properties, [&](Property p) { out << '"' << nameOf(p) << '"'; });
         out << ",\"added\":\"" << c.added << "\",\"says\":\"" << c.says << "\",\"ms\":" << c.milliseconds
-            << ",\"stretchIterations\":" << c.stretchIterations << ",\"asked\":";
+            << ",\"stretchIterations\":" << c.lengthIterations << ",\"asked\":";
         each(c.asked, [&](const Asked& a) {
             out << "{\"what\":\"" << a.what << "\",\"right\":" << a.right << ",\"got\":" << (std::isfinite(a.got) ? a.got : -999.0)
                 << ",\"half\":" << a.halfAt << ",\"atMost\":" << (a.atMost ? "true" : "false")

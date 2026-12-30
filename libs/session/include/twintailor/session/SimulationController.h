@@ -48,7 +48,20 @@ struct MoveGrab {
 };
 struct EndGrab {};
 enum class Playback : std::uint8_t { Paused, Playing };
-using Action = std::variant<ApplyDocument, Restore, ResetAll, ResetPanels, BeginGrab, MoveGrab, EndGrab, Playback>;
+// So many steps, and paused after them.
+struct Advance {
+    int steps = 1;
+};
+// What the cloth is stepped with: the solver's numbers, and the weight and the air of the world. Not a part of a garment.
+struct SimulationSettings {
+    cloth::SolverSettings solver;
+    double gravity = 981.0_cm_per_s2;  // downward
+    cloth::Air air;
+    friend bool operator==(const SimulationSettings&,
+                           const SimulationSettings&) = default;
+};
+using Action =
+    std::variant<ApplyDocument, Restore, ResetAll, ResetPanels, BeginGrab, MoveGrab, EndGrab, Playback, Advance, SimulationSettings>;
 
 struct Request {
     Generation generation = 0;
@@ -104,7 +117,8 @@ private:
 
     cloth::SimulationWorld m_world;
     cloth::SceneSource m_source;  // what the world's scene was built from
-    cloth::SolverSettings m_settings;
+    SimulationSettings m_settings;
+    int m_stepsLeft = 0;  // of an Advance
     SleepSettings m_sleep;
     Playback m_playback = Playback::Paused;
     Generation m_generation = 0;

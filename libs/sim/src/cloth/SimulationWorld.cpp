@@ -544,8 +544,19 @@ int keepLengths(PanelMotion& motion,
 struct Moved {
     double largestMove = 0.0_cm;
     bool finite = true;
-    int stretchIterations = 0;
+    int smallSteps = 0;
+    int lengthSolves = 0;
+    int lengthIterations = 0;
+    int lengthSolvesAtLimit = 0;
+    std::array<double, stepParts> milliseconds{};  // by StepPart; Rest is not filled here
 };
+
+double millisecondsSince(std::chrono::steady_clock::time_point& last) {
+    const auto now = std::chrono::steady_clock::now();
+    const double passed = std::chrono::duration<double, std::milli>(now - last).count();
+    last = now;
+    return passed;
+}
 
 // Moves the particles of a panel as their speed, their weight and the air take them in deltaTime, keeps the cloth's
 // lengths, and keeps the particles above the ground. It reads where they were (`work.positionsBefore`) and writes
@@ -570,7 +581,8 @@ Moved moveParticles(PanelMotion& motion,
     double fastestSquared = 0.0;
     double largestSquared = 0.0;
     double sum = 0.0;  // not finite if a position is not
-    int stretchIterations = 0;
+    Moved moved{.smallSteps = parts};
+    auto clock = std::chrono::steady_clock::now();
     if (settings.lengthPreconditioner == Preconditioner::Multigrid) {
         // The grids are made ready once for all parts of the step: the threads turn little in a step.
         strainTriangles(work.stretch.strained, work.trianglesAtRest, work.positionsBefore, mesh.triangles);
@@ -596,7 +608,12 @@ Moved moveParticles(PanelMotion& motion,
             motion.velocities[k] = motion.velocities[k] +
                                    accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k], work.midVelocities[k], part) * part;
         }
-        stretchIterations += keepLengths(motion, work, mesh.triangles, settings, part);
+        moved.milliseconds[static_cast<std::size_t>(StepPart::WeightAndAir)] += millisecondsSince(clock);
+        const int iterations = keepLengths(motion, work, mesh.triangles, settings, part);
+        ++moved.lengthSolves;
+        moved.lengthIterations += iterations;
+        moved.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
+        moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
         const bool last = p + 1 == parts;
         for (std::size_t k = 0; k < count; ++k) {
             Vec3& position = motion.positions[k];
@@ -604,17 +621,30 @@ Moved moveParticles(PanelMotion& motion,
             keepAboveGround(position, velocity, from[k], lowest);
             if (last) {
                 fastestSquared = std::max(fastestSquared, dot(velocity, velocity));
-                const Vec3 moved = position - work.positionsBefore[k];
-                largestSquared = std::max(largestSquared, dot(moved, moved));
+                const Vec3 inTheStep = position - work.positionsBefore[k];
+                largestSquared = std::max(largestSquared, dot(inTheStep, inTheStep));
                 sum += position.x + position.y + position.z;
             }
         }
+        moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
     }
     work.fastestSpeed = std::sqrt(fastestSquared);
-    return {.largestMove = std::sqrt(largestSquared), .finite = std::isfinite(sum), .stretchIterations = stretchIterations};
+    moved.largestMove = std::sqrt(largestSquared);
+    moved.finite = std::isfinite(sum);
+    return moved;
 }
 
 }  // namespace
+
+std::string_view nameOf(StepPart part) {
+    switch (part) {
+    case StepPart::WeightAndAir: return "Weight and air";
+    case StepPart::Lengths: return "Lengths";
+    case StepPart::Ground: return "Ground";
+    case StepPart::Rest: return "Rest of the step";
+    }
+    return {};
+}
 
 const PanelRestShape* ClothRestShape::find(PanelId id) const {
     const auto found = std::ranges::find(panels, id, &PanelRestShape::id);
@@ -964,10 +994,19 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         const Moved moved = moveParticles(motion, work, *restShape.mesh, m_scene.environment, settings);
         diagnostics.largestMove = std::max(diagnostics.largestMove, moved.largestMove);
         diagnostics.finite = diagnostics.finite && moved.finite;
-        diagnostics.stretchIterations += moved.stretchIterations;
+        diagnostics.lengthSolves += moved.lengthSolves;
+        diagnostics.lengthIterations += moved.lengthIterations;
+        diagnostics.lengthSolvesAtLimit += moved.lengthSolvesAtLimit;
+        diagnostics.smallSteps = std::max(diagnostics.smallSteps, moved.smallSteps);
+        diagnostics.particles += motion.positions.size();
+        for (std::size_t part = 0; part < stepParts; ++part) {
+            diagnostics.milliseconds[part] += moved.milliseconds[part];
+        }
     }
     m_motion.seconds += settings.deltaTime;
-    diagnostics.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+    diagnostics.seconds = m_motion.seconds;
+    const double whole = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+    diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Rest)] = std::max(0.0, whole - diagnostics.whole());
     return diagnostics;
 }
 

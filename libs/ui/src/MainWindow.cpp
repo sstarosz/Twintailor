@@ -282,7 +282,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     addDockWidget(Qt::BottomDockWidgetArea, m_developerDock);
     resizeDocks({m_developerDock}, {320}, Qt::Vertical);
     m_developerDock->hide();
-    // TODO(refactor/solver): the cloth is coloured by what the steps watch only while the dock is shown.
     connect(m_developerDock, &QDockWidget::visibilityChanged, this, [this](bool shown) {
         if (!shown) {
             return;
@@ -290,7 +289,16 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         m_developerShownAt.reset();  // at once, not at the next quarter second
         showDeveloper();
     });
-    // TODO(refactor/solver): DeveloperPanel::watchChosen colours the cloth by what the steps watch, once they tell it.
+    connect(m_developer, &DeveloperPanel::stepsAsked, this, [this](double seconds) {
+        m_shelf->simulate()->setChecked(false);
+        const double deltaTime = m_session.simulationSettings().solver.deltaTime;
+        m_session.advance(std::max(1, static_cast<int>(std::lround(seconds / deltaTime))));
+    });
+    connect(m_developer, &DeveloperPanel::lookBackAsked, this, [this](std::size_t steps) {
+        m_session.lookBack(steps);
+        m_developerShownAt.reset();  // at once
+        showDeveloper();
+    });
     connect(m_developer, &DeveloperPanel::resetAsked, this, [this] {
         m_frameTimes.forget();
         m_developerShownAt.reset();  // at once
@@ -378,7 +386,9 @@ void MainWindow::showSpace() {
                    .spotsSoFar = choosing ? std::vector<SurfaceSpot>{} : m_drafting.spotsSoFar(),
                    .litMeasurement = choosing ? std::nullopt : m_litMeasurement,
                    .sewing = choosing ? std::nullopt : m_table->sewingNow(),
-                   .clothSpot = choosing ? std::nullopt : m_drafting.clothSpot()});
+                   .clothSpot = choosing ? std::nullopt : m_drafting.clothSpot(),
+                   // Only while the dock is shown: a closed dock leaves no cloth in colours nobody chose.
+                   .colouring = m_developerDock->isHidden() ? render::ClothColouring::Fabric : m_developer->chosenColouring()});
 }
 
 Outliner::Body MainWindow::bodyNow() const {
@@ -493,7 +503,9 @@ void MainWindow::tick() {
     }
     showUnsaved();  // the cloth moves without a change of the document
     m_frameTimes.took(session::FrameTimes::Work::Tick, static_cast<double>(took.nsecsElapsed()) / 1e6);
-    // TODO(refactor/solver): m_frameTimes.stepped() with the time of each part of a step, once the steps have parts.
+    if (const cloth::Shared<session::SimulationSnapshot>& status = m_session.status()) {
+        m_frameTimes.stepped(status->steps, status->diagnostics, status->generation);
+    }
     showDeveloper();
     paceTicks();
 }
@@ -559,13 +571,16 @@ void MainWindow::showDeveloper() {
         for (const cloth::PanelMotion& panel : m_session.cloth()->motion.panels) {
             particles += panel.positions.size();
         }
-        cloth = session::FrameTimes::Cloth{.stepMilliseconds = m_session.status() ? m_session.status()->diagnostics.milliseconds : 0.0,
+        cloth = session::FrameTimes::Cloth{.stepMilliseconds = m_session.status() ? m_session.status()->diagnostics.whole() : 0.0,
                                            .particles = particles,
+                                           .seconds = m_session.cloth()->motion.seconds,
+                                           .steps = m_session.status() ? m_session.status()->steps : 0,
                                            .running = m_session.simulating(),
                                            .sewing = false};
     }
     m_developer->showTimes(m_frameTimes, cloth);
-    m_developer->showScale(sim::Watched::Nothing, 0.0);
+    m_developer->showScale(m_developer->chosenColouring(), m_space->scene()->hottest);
+    m_developer->showPast(m_session.stepsKept(), m_session.lookingBack());
 }
 
 // What the selected panels' cloth came to. Worked out again only when a new
@@ -704,7 +719,7 @@ void MainWindow::refresh() {
     }
     std::optional<AttributeEditor::Settings> settings;
     if (m_settingChosen && std::holds_alternative<Outliner::Simulation>(*m_settingChosen)) {
-        settings = AttributeEditor::SimulationNow{.ground = m_session.document().ground()};
+        settings = AttributeEditor::SimulationNow{.ground = m_session.document().ground(), .settings = m_session.simulationSettings()};
     }
     if (const std::optional<FabricId> fabric = chosenFabric()) {
         settings = doc.get(*fabric);
@@ -1109,6 +1124,28 @@ void MainWindow::connectParts() {
                 return;
             }
             setGround(ground);
+        });
+    });
+    connect(m_attributes, &AttributeEditor::simulationSettingsChosen, this, [this](const session::SimulationSettings& settings) {
+        m_session.setSimulationSettings(settings);
+        refresh();
+    });
+    connect(m_attributes, &AttributeEditor::simulationNumberTyped, this, [this](std::size_t number, const QString& text) {
+        onceShown([this, number, text] {
+            ValueField* field = m_attributes->simulationField(number);
+            const std::optional<Expr> typed = read(text, field->unit(), field);
+            if (!typed) {
+                return;
+            }
+            const AttributeEditor::SimulationNumber& which = AttributeEditor::simulationNumbers()[number];
+            if (!field->limits().allows(*asNumber(*typed))) {
+                field->refuse(QString(which.name) + " " + QString::fromStdString(field->limits().rule()));
+                return;
+            }
+            session::SimulationSettings settings = m_session.simulationSettings();
+            which.set(settings, *asNumber(*typed));
+            m_session.setSimulationSettings(settings);
+            refresh();
         });
     });
     connect(m_attributes, &AttributeEditor::fabricTyped, this, [this](FabricNumber::Of number, const QString& text) {

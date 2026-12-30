@@ -93,8 +93,18 @@ void SimulationController::apply(Request request) {
                           [&](const ResetPanels& reset) { m_world.resetPanels(reset.panels); },
                           [&](const BeginGrab& begin) { m_world.beginGrab(begin.grab); },
                           [&](MoveGrab move) { m_world.moveGrab(move.target); }, [&](EndGrab) { m_world.endGrab(); },
-                          [&](Playback playback) { m_playback = playback; }},
+                          [&](Playback playback) {
+                              m_playback = playback;
+                              m_stepsLeft = 0;
+                          },
+                          [&](const SimulationSettings& settings) { m_settings = settings; },
+                          [&](Advance advance) {
+                              m_playback = Playback::Paused;
+                              m_stepsLeft = advance.steps;
+                          }},
                request.action);
+    // After a rebuild too: a scene that is built has the weight and the air of every scene.
+    m_world.setWeightAndAir({0.0, -m_settings.gravity, 0.0}, m_settings.air);
     if (!std::holds_alternative<Playback>(request.action)) {
         wake();
     }
@@ -135,11 +145,13 @@ void SimulationController::rebuild(const cloth::SceneSource& source,
 }
 
 bool SimulationController::shouldAdvance() const {
-    return (m_playback == Playback::Playing || m_world.grabbed()) && !m_resting && !m_problem && !m_world.empty();
+    const bool asked = m_playback == Playback::Playing || m_world.grabbed();
+    return (m_stepsLeft > 0 || (asked && !m_resting)) && !m_problem && !m_world.empty();
 }
 
 void SimulationController::advance() {
-    m_diagnostics = m_world.step(m_settings);
+    m_diagnostics = m_world.step(m_settings.solver);
+    m_stepsLeft = std::max(0, m_stepsLeft - 1);
     ++m_steps;
     m_published.reset();
     if (!m_diagnostics.finite) {
@@ -147,7 +159,7 @@ void SimulationController::advance() {
         m_problem = "The simulation went wrong and was reset.";
         m_playback = Playback::Paused;
     }
-    m_observedSeconds += m_settings.deltaTime;
+    m_observedSeconds += m_settings.solver.deltaTime;
     m_movedWhileObserved = std::max(m_movedWhileObserved, m_diagnostics.largestMove);
     if (m_observedSeconds >= m_sleep.observationSeconds) {
         m_resting = m_movedWhileObserved < m_sleep.displacement && !m_world.grabbed();

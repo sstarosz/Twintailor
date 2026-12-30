@@ -4,6 +4,7 @@
 // What it hands out stays valid until the next call that changes it; the cloth is shared, so a view may keep it as long as
 // it likes.
 
+#include <deque>
 #include <cstdint>
 #include <expected>
 #include <memory>
@@ -180,6 +181,10 @@ public:
     // the middle of an edit (a drag) it is no step of its own, and played again
     // with nothing done since the last Play it goes on in that one.
     void play();
+    void advance(int steps);  // the cloth goes so many steps on and stands: for looking at what a step does (View > Developer)
+    // What the cloth is stepped with from now on. Not saved with the garment.
+    const SimulationSettings& simulationSettings() const { return m_simulationSettings; }
+    void setSimulationSettings(const SimulationSettings& settings);
     void pause();  // the cloth stays where it is
     bool simulating() const { return m_playback == Playback::Playing; }
     // The cloth is held by one place and follows `target`; meanwhile it runs, also while paused. One undo step.
@@ -195,7 +200,14 @@ public:
 
     // The cloth last seen, with the model it is of: the panels as they are arranged, or as they hang. It may be of the
     // document a moment ago. Null: there is none (yet).
-    const cloth::Shared<cloth::ClothSnapshot>& cloth() const { return m_visibleCloth; }
+    // While a step is looked back at (lookBack), the cloth as it was after that step.
+    const cloth::Shared<cloth::ClothSnapshot>& cloth() const { return m_lookedAt ? m_lookedAt : m_visibleCloth; }
+    // The cloth after each of the latest steps is kept, for looking at what the steps did (View > Developer). Looking
+    // back shows it and changes nothing: the next step, or any change of the cloth, shows the cloth as it is again.
+    static constexpr std::size_t stepsKeptAtMost = 300;
+    std::size_t stepsKept() const { return m_clothAfterSteps.size(); }
+    std::size_t lookingBack() const { return m_lookingBack; }  // steps before the latest; 0: the cloth as it is
+    void lookBack(std::size_t steps);
     // Whether that cloth has moved since it stood as it is arranged.
     bool clothDraped() const { return m_visibleCloth && m_visibleCloth->motion.draped(); }
     // What the cloth's thread last told. Null: nothing yet.
@@ -276,6 +288,10 @@ private:
 
     cloth::Shared<cloth::ClothSnapshot> m_visibleCloth;
     cloth::Shared<SimulationSnapshot> m_frame;
+    std::deque<cloth::Shared<cloth::ClothSnapshot>> m_clothAfterSteps;  // oldest first
+    std::uint64_t m_stepsKeptUpTo = 0;                                  // SimulationSnapshot::steps of the newest
+    cloth::Shared<cloth::ClothSnapshot> m_lookedAt;                     // null: the cloth as it is
+    std::size_t m_lookingBack = 0;
     Generation m_generation = 0;
     Generation m_restoredAt = 0;
     std::uint64_t m_submittedVersion = 0;  // Editor::version of the document the cloth's thread was handed
@@ -286,6 +302,8 @@ private:
     };
     std::optional<AvatarLoad> m_avatarLoad;
     Playback m_playback = Playback::Paused;
+    SimulationSettings m_simulationSettings;
+    void readyToRun();                         // before the cloth moves by its steps: an undo step, on the document as it is
     std::optional<std::string> m_toldProblem;  // the last one update() handed out
     std::optional<std::uint64_t> m_undoStepOfPlay;
     std::optional<Edit> m_grabEdit;  // a grab is one undo step

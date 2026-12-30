@@ -8,9 +8,11 @@
 #include <variant>
 
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/session/Offers.h"
 #include "twintailor/session/SeamCommands.h"
 #include "twintailor/session/SettingCommands.h"
+#include "twintailor/session/SimulationController.h"
 #include "twintailor/sim/Simulator.h"
 
 class QCheckBox;
@@ -48,6 +50,7 @@ public:
     // The simulation's settings as they stand: what its section shows.
     struct SimulationNow {
         Ground ground;
+        session::SimulationSettings settings;
         friend bool operator==(const SimulationNow&,
                                const SimulationNow&) = default;
     };
@@ -63,6 +66,18 @@ public:
               const std::vector<SeamId>& seams = {},
               const std::optional<Settings>& settings = std::nullopt,
               const std::vector<PanelId>& others = {});
+    // A number of session::SimulationSettings as "Advanced" shows it.
+    struct SimulationNumber {
+        const char* name;
+        const char* tip;
+        Unit unit;
+        Limits limits;
+        double (*of)(const session::SimulationSettings&);
+        void (*set)(session::SimulationSettings&,
+                    double);
+    };
+    static const std::array<SimulationNumber, 8>& simulationNumbers();
+    ValueField* simulationField(std::size_t number) const { return m_simulationFields[number]; }  // in simulationNumbers' order
     QCheckBox* groundBox() const { return m_groundOn; }  // for tests; hidden unless the simulation's settings are shown
     ValueField* groundHeight() const { return m_groundHeight; }
     ValueField* fabricField(FabricNumber::Of number) const;  // hidden unless a fabric's settings are shown
@@ -109,6 +124,10 @@ signals:
     void groundDragged(twintailor::Ground ground,
                        twintailor::session::DragPhase phase);
     void groundHeightTyped(const QString& text);
+    // A number of simulationNumbers typed (Advanced), and the way the lengths are solved chosen.
+    void simulationNumberTyped(std::size_t number,
+                               const QString& text);
+    void simulationSettingsChosen(twintailor::session::SimulationSettings settings);
     // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
     void panelFabricChosen(twintailor::PanelId panel,
                            std::optional<twintailor::FabricId> fabric);
@@ -280,6 +299,10 @@ private:
     Ground m_ground;  // as shown
     QCheckBox* m_groundOn;
     ValueField* m_groundHeight;
+    Section* m_advancedSection;                        // the simulation's settings that are not the garment's, closed until it is opened
+    session::SimulationSettings m_simulationSettings;  // as shown
+    std::array<ValueField*, 8> m_simulationFields{};
+    QComboBox* m_lengthPreconditioner;
     std::array<ValueField*, fabricNumbers.size()> m_fabricFields{};  // in the order of fabricNumbers
     ValueField* m_wearOrder;
     ValueLine* m_wearOrderLine = nullptr;
