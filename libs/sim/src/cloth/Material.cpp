@@ -51,6 +51,8 @@ void trianglesAtRest(std::vector<TriangleAtRest>& made,
     }
 }
 
+double dampingTimeOf(const PanelMesh& fabric) { return fabric.damping / 100.0 / (2.0 * std::numbers::pi); }
+
 BendStiffness bendStiffnessOf(const PanelMesh& fabric) {
     constexpr double dynCmOfAMicroNewtonMetre = 10.0;
     const double warp = fabric.stiffnessWarp * dynCmOfAMicroNewtonMetre;

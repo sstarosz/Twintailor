@@ -84,6 +84,10 @@ struct BendStiffness {
 // From a fabric's bending rigidity (Fabric::stiffnessWarp, stiffnessWeft).
 BendStiffness bendStiffnessOf(const PanelMesh& fabric);
 
+// How long a fabric's moment lags behind its shape, in s: bent at a speed, it holds against that as if it were already
+// bent as far as it will be this much later. From its loss factor at one swing a second (Fabric::damping).
+double dampingTimeOf(const PanelMesh& fabric);
+
 // A side inside a panel, from particle a to particle b, with the far corners of its two triangles: `left` of the
 // triangle that has the side as a to b, counter-clockwise, and `right` of the other.
 struct SideAtRest {

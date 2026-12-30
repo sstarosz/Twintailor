@@ -144,6 +144,7 @@ struct PatternGrid {
 struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as PanelMesh::triangles
     std::vector<BentSide> bent;              // indexed as BendsAtRest::sides
+    std::vector<double> turnsAsPartBegan;    // of each side: what the fabric's damping holds against leaving
     std::vector<Vec3> moves;                 // of each particle; kept from step to step, to start the next one from
     std::vector<Vec3> alone, left, preconditioned, direction, changed;
     std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one cell over the whole pattern
@@ -157,6 +158,7 @@ struct PanelWork {
     std::vector<Vec3> positionsAsPartBegan;  // swapped with the panel's positions as a later part of a step begins
     std::vector<Vec3> midPositions, midVelocities;
     StretchStiffness stretchStiffness;
+    double dampingTime = 0.0_s;
     std::vector<TriangleAtRest> trianglesAtRest;  // indexed as PanelMesh::triangles
     BendsAtRest bendsAtRest;
     std::vector<double> stiffnessOfSideAlone;  // erg for each rad²: what its triangles hold when it alone is turned

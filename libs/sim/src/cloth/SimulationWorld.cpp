@@ -220,6 +220,13 @@ StiffnessInAStep stiffnessInAStep(const StretchStiffness& stiffness,
     return {std::min(stiffness.warp, stiffest) * by, std::min(stiffness.weft, stiffest) * by, std::min(stiffness.shear, stiffest) * by};
 }
 
+// How many times as hard a fabric holds against a turn made within a part of a step as against the turn itself: its
+// damping holds against the speed of the turning.
+double heldAgainstAChange(double dampingTime,
+                          double seconds) {
+    return 1.0 + dampingTime / seconds;
+}
+
 // A force on a triangle's warp and weft threads becomes forces on its corners (a's is what is left: a triangle moved
 // as a whole is not strained).
 void addToCorners(std::vector<Vec3>& forces,
@@ -242,6 +249,7 @@ void changeOfPulls(std::vector<Vec3>& changed,
                    PanelWork& work,
                    std::span<const std::array<uint32_t, 3>> triangles,
                    double seconds) {
+    const double held = heldAgainstAChange(work.dampingTime, seconds);
     for (std::size_t k = 0; k < of.size(); ++k) {
         changed[k] = of[k] * work.masses[k];
     }
@@ -279,7 +287,7 @@ void changeOfPulls(std::vector<Vec3>& changed,
     }
     gatherMoments(bent, work.bendsAtRest.triangles, &BentSide::change);
     for (std::size_t s = 0; s < bent.size(); ++s) {
-        addToParticles(changed, work.bendsAtRest.sides[s], bent[s], bent[s].moment * seconds * seconds);
+        addToParticles(changed, work.bendsAtRest.sides[s], bent[s], bent[s].moment * seconds * seconds * held);
     }
     for (std::size_t k = 0; k < of.size(); ++k) {
         if (work.inverseMasses[k] <= 0.0) {
@@ -297,6 +305,7 @@ void particlesAlone(std::vector<Vec3>& alone,
         alone[k] = {work.masses[k], work.masses[k], work.masses[k]};
     }
     const auto squared = [](Vec3 v) { return Vec3{v.x * v.x, v.y * v.y, v.z * v.z}; };
+    const double held = heldAgainstAChange(work.dampingTime, seconds);
     for (std::size_t t = 0; t < triangles.size(); ++t) {
         const TriangleAtRest& rest = work.trianglesAtRest[t];
         const StrainedTriangle& now = work.stretch.strained[t];
@@ -321,7 +330,7 @@ void particlesAlone(std::vector<Vec3>& alone,
     for (std::size_t s = 0; s < work.stretch.bent.size(); ++s) {
         const SideAtRest& side = work.bendsAtRest.sides[s];
         const auto& by = work.stretch.bent[s].turnsBy;
-        const double stiffness = work.stiffnessOfSideAlone[s] * seconds * seconds;
+        const double stiffness = work.stiffnessOfSideAlone[s] * seconds * seconds * held;
         alone[side.a] = alone[side.a] + squared(by[0]) * stiffness;
         alone[side.b] = alone[side.b] + squared(by[1]) * stiffness;
         alone[side.left] = alone[side.left] + squared(by[2]) * stiffness;
@@ -435,6 +444,7 @@ void easeOfNodes(PatternGrid& grid,
                  std::span<const std::array<uint32_t, 3>> triangles,
                  double seconds) {
     std::ranges::fill(grid.easeOfNode, Symmetric3{});
+    const double held = heldAgainstAChange(work.dampingTime, seconds);
     // A pinned particle moves with no node.
     const auto shareOf = [&](uint32_t particle, uint32_t node) {
         double share = 0.0;
@@ -509,7 +519,7 @@ void easeOfNodes(PatternGrid& grid,
                 for (std::size_t i = 0; i < 4; ++i) {
                     turns = turns + by[i] * shareOf(particles[i], node);
                 }
-                add(grid.easeOfNode[node], turns, work.stiffnessOfSideAlone[s] * seconds * seconds);
+                add(grid.easeOfNode[node], turns, work.stiffnessOfSideAlone[s] * seconds * seconds * held);
             }
         }
     }
@@ -590,11 +600,22 @@ void precondition(StretchSolve& solve,
 // Each iteration is O(particles + triangles); it returns how many it took.
 int keepLengths(PanelMotion& motion,
                 PanelWork& work,
+                std::span<const Vec3> asPartBegan,
                 std::span<const std::array<uint32_t, 3>> triangles,
                 const SolverSettings& settings,
                 double seconds) {
     StretchSolve& solve = work.stretch;
     const std::size_t count = motion.positions.size();
+    // The fabric's damping holds against how far the sides have turned since the part began: one more pass over them.
+    // TODO(refactor/solver): the threads are not damped yet. Damped the same way the solve of a large cloth needs 260
+    // iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
+    const double lags = work.dampingTime / seconds;
+    if (lags > 0.0) {
+        bendSides(solve.bent, work.bendsAtRest.sides, asPartBegan);
+        for (std::size_t s = 0; s < solve.bent.size(); ++s) {
+            solve.turnsAsPartBegan[s] = solve.bent[s].turn;
+        }
+    }
     strainTriangles(solve.strained, work.trianglesAtRest, motion.positions, triangles);
     bendSides(solve.bent, work.bendsAtRest.sides, motion.positions);
     particlesAlone(solve.alone, work, triangles, seconds);
@@ -611,7 +632,12 @@ int keepLengths(PanelMotion& motion,
                      (now.alongWarp * (stiffness.warp * now.strain.warp) + now.shearByWarp * sheared) * -1.0,
                      (now.alongWeft * (stiffness.weft * now.strain.weft) + now.shearByWeft * sheared) * -1.0);
     }
-    gatherMoments(solve.bent, work.bendsAtRest.triangles, &BentSide::turn);
+    for (std::size_t s = 0; s < solve.bent.size(); ++s) {
+        // A side folded shut jumps from one half turn to the other: it has turned the short way round.
+        const double turned = std::remainder(solve.bent[s].turn - solve.turnsAsPartBegan[s], 2.0 * std::numbers::pi);
+        solve.bent[s].change = solve.bent[s].turn + lags * turned;
+    }
+    gatherMoments(solve.bent, work.bendsAtRest.triangles, &BentSide::change);
     for (std::size_t s = 0; s < solve.bent.size(); ++s) {
         addToParticles(solve.left, work.bendsAtRest.sides[s], solve.bent[s], -solve.bent[s].moment * seconds * seconds);
     }
@@ -734,7 +760,7 @@ Moved moveParticles(PanelMotion& motion,
                                    accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k], work.midVelocities[k], part) * part;
         }
         moved.milliseconds[static_cast<std::size_t>(StepPart::WeightAndAir)] += millisecondsSince(clock);
-        const int iterations = keepLengths(motion, work, mesh.triangles, settings, part);
+        const int iterations = keepLengths(motion, work, from, mesh.triangles, settings, part);
         ++moved.lengthSolves;
         moved.lengthIterations += iterations;
         moved.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
@@ -1059,6 +1085,7 @@ void SimulationWorld::prepare() {
         work.midVelocities.resize(count);
         work.airPushes.resize(count);
         work.stretchStiffness = stretchStiffnessOf(mesh);
+        work.dampingTime = dampingTimeOf(mesh);
         trianglesAtRest(work.trianglesAtRest, mesh);
         work.stretch.strained.resize(mesh.triangles.size());
 
@@ -1110,6 +1137,7 @@ void SimulationWorld::prepareBends() {
         }
         work.bendsAtRest = bendsAtRest(mesh, held);
         work.stretch.bent.resize(work.bendsAtRest.sides.size());
+        work.stretch.turnsAsPartBegan.assign(work.bendsAtRest.sides.size(), 0.0);
         work.stiffnessOfSideAlone.assign(work.bendsAtRest.sides.size(), 0.0);
         for (const TriangleBendAtRest& triangle : work.bendsAtRest.triangles) {
             constexpr std::array<std::size_t, 3> ofItself{0, 3, 5};
