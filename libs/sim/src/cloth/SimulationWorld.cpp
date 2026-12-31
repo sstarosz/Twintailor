@@ -1033,10 +1033,7 @@ void precondition(JoinedPanels& cloth,
     for (std::size_t k = 0; k < count; ++k) {
         solve.preconditioned[k] = solve.alone[k] * solve.left[k];
     }
-    if (preconditioner != Preconditioner::Multigrid) {
-        return;
-    }
-    if (solve.grids.empty()) {
+    if (preconditioner != Preconditioner::Multigrid || solve.grids.empty()) {
         return;
     }
     // What is left is gathered at the nodes of the finest grid, and from each grid at the nodes of the next.
@@ -1151,26 +1148,34 @@ int keepLengths(JoinedPanels& cloth,
         solve.left[stitch.a] = solve.left[stitch.a] + pull;
         solve.left[stitch.b] = solve.left[stitch.b] - pull;
     }
-    // cm²: how far what is left would still take a particle, as near as the preconditioner can tell. As if nothing but its
-    // weight held it, it would be 20 to 60 times as far, and the solve would go on long after the cloth is where it goes.
-    double offMost = 0.0;
-    double before = 0.0;
     for (std::size_t k = 0; k < count; ++k) {
         if (cloth.inverseMasses[k] <= 0.0) {
             solve.left[k] = {};
         }
     }
-    leaveToPlanes(solve.left, solve.onPlanes);
-    precondition(cloth, settings.lengthPreconditioner);
-    keepOnPlanes(solve.preconditioned, solve.onPlanes);
-    for (std::size_t k = 0; k < count; ++k) {
-        solve.direction[k] = solve.preconditioned[k];
-        before += dot(solve.left[k], solve.direction[k]);
-        offMost = std::max(offMost, dot(solve.preconditioned[k], solve.preconditioned[k]));
-    }
     const double tolerance = settings.lengthTolerance * settings.lengthTolerance;
-    int iterations = 0;
-    while (offMost > tolerance && iterations < settings.mostLengthIterations && before > 0.0) {
+    double before = 0.0;
+    for (int iterations = 0;; ++iterations) {
+        leaveToPlanes(solve.left, solve.onPlanes);
+        precondition(cloth, settings.lengthPreconditioner);
+        keepOnPlanes(solve.preconditioned, solve.onPlanes);
+        // cm²: how far what is left would still take a particle, as near as the preconditioner can tell. As if nothing but
+        // its weight held it, it would be 20 to 60 times as far, and the solve would go on long after the cloth is where it
+        // goes.
+        double offMost = 0.0;
+        double now = 0.0;
+        for (std::size_t k = 0; k < count; ++k) {
+            now += dot(solve.left[k], solve.preconditioned[k]);
+            offMost = std::max(offMost, dot(solve.preconditioned[k], solve.preconditioned[k]));
+        }
+        if (offMost <= tolerance || iterations >= settings.mostLengthIterations || now <= 0.0) {
+            return iterations;
+        }
+        const double turn = iterations == 0 ? 0.0 : now / before;
+        for (std::size_t k = 0; k < count; ++k) {
+            solve.direction[k] = solve.preconditioned[k] + solve.direction[k] * turn;
+        }
+        before = now;
         changeOfPulls(solve.changed, solve.direction, cloth, seconds);
         addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
         double along = 0.0;
@@ -1178,30 +1183,14 @@ int keepLengths(JoinedPanels& cloth,
             along += dot(solve.direction[k], solve.changed[k]);
         }
         if (along <= 0.0) {
-            break;
+            return iterations;
         }
         const double far = before / along;
-        double now = 0.0;
-        offMost = 0.0;
         for (std::size_t k = 0; k < count; ++k) {
             solve.moves[k] = solve.moves[k] + solve.direction[k] * far;
             solve.left[k] = solve.left[k] - solve.changed[k] * far;
         }
-        leaveToPlanes(solve.left, solve.onPlanes);
-        precondition(cloth, settings.lengthPreconditioner);
-        keepOnPlanes(solve.preconditioned, solve.onPlanes);
-        for (std::size_t k = 0; k < count; ++k) {
-            now += dot(solve.left[k], solve.preconditioned[k]);
-            offMost = std::max(offMost, dot(solve.preconditioned[k], solve.preconditioned[k]));
-        }
-        const double turn = now / before;
-        for (std::size_t k = 0; k < count; ++k) {
-            solve.direction[k] = solve.preconditioned[k] + solve.direction[k] * turn;
-        }
-        before = now;
-        ++iterations;
     }
-    return iterations;
 }
 
 // What the solve of the lengths moves a particle by, its speed gains too. O(particles).
