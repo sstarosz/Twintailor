@@ -67,6 +67,8 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 - A step asks for no memory and copies no particle data. What it needs is made before, kept, and swapped.
 - A step goes over the same data once where once is enough. Each pass of it says in the code what it goes over and what it costs
   (as O(particles), O(triangles)), and why a second one is needed where there is one.
+- It is made fast first by the right algorithm, the right data structure and by doing no work twice. Code written for one kind of
+  processor, as instructions for two numbers at once written by hand, comes after that, and on the owner's word.
 - A solver has its own place and knows of no other.
 - What a fabric is like is worked out from the fabric alone, apart from the solver (`cloth/Material.h`).
 - A pin and a hand that holds cloth are two things, and stay two.
