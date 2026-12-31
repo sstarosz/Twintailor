@@ -206,6 +206,8 @@ struct Diagnostics {
     std::size_t stitchesClosing = 0;  // whose thread pulls, after the step
     std::size_t stitchesWaiting = 0;  // between cloth that nothing moves
     std::size_t stitchesShut = 0;     // whose particles are one: nothing of the step is for them
+    // Of those closing: near enough to shut, and open because cloth would go through cloth as their two particles become one.
+    std::size_t stitchesWithClothBetween = 0;
     // Cloth near cloth after the step (NearCloth): the pairs that were measured because their boxes met, those of them
     // that see each other, and those of them that are nearer than their fabrics need.
     std::size_t pairsMeasured = 0, pairsNear = 0, pairsTooNear = 0;
@@ -403,7 +405,6 @@ struct OpenStitch {
     double mostPull = 0.0;   // dyn, for a stretch of the softer of the two cloths of 1 (SolverSettings::seamStretchesAtMost)
     double threadLength = std::numeric_limits<double>::infinity();  // drawn in as far as this
     bool drawnInWhole = false;
-    bool clothIsBetween = false;  // as the step ends: its ends do not become one through it
     // As a part of the step begins.
     Vec3 between{};                              // from a to b, once it is drawn in whole
     Vec3 fromAToB{};                             // 1 long
@@ -558,7 +559,14 @@ private:
     int m_partOfSearch = 0;  // the part of the step that began where cloth near cloth was last looked for
     std::vector<SurfaceThatMoves> m_moving;            // the surfaces of m_nearCloth, in a part of a step
     std::vector<std::vector<Vec3>> m_unmovedStand;     // of each panel that does not move: no way, for each particle
-    std::vector<std::vector<std::uint8_t>> m_endOfAStitchThatMet;  // of each particle of each cloth, as a step ends
+    // While stitches shut: of each particle of each cloth that is an end of one, the first of its pairs to protect in
+    // m_pairsOfEnds, and the number of the next one; noPair after the last.
+    static constexpr uint32_t noPair = 0xffffffff;
+    std::vector<std::vector<uint32_t>> m_firstPairOfEnd;
+    std::vector<std::array<uint32_t, 2>> m_pairsOfEnds;
+    std::vector<uint32_t> m_togetherWith;  // of each particle of a cloth: one that stitches that met join it to, or itself
+    std::vector<std::array<uint32_t, 2>> m_endsTogether;  // the last of m_togetherWith, and an end that it stands for
+    std::vector<uint32_t> m_endsOfOne;
     std::vector<ClothContact> m_contacts;  // of this step, one group after the other
     std::vector<ClothsTogether> m_groups;
     std::vector<uint32_t> m_clothsByGroup, m_groupOfCloth;
@@ -593,7 +601,13 @@ private:
                              Diagnostics& stepInOut);
     double farthestFromForeseen(int p,
                                 int parts) const;
-    void findStitchesWithClothBetween(double meets);
+    bool shutStitchesThatMet(const SolverSettings& settings,
+                             Diagnostics& stepInOut);
+    bool becomeOneFreely(std::size_t cloth,
+                         std::span<const uint32_t> particles,
+                         const SolverSettings& settings) const;
+    void sewTogether(std::size_t cloth,
+                     std::span<const uint32_t> particles);
     void keepClothFromCloth(int p,
                             int parts,
                             const SolverSettings& settings,

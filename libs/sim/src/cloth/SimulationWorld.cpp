@@ -1874,6 +1874,8 @@ void becomeOne(JoinedPanels& cloth,
     const double share = oneIsHeld ? 0.0 : otherIsHeld ? 1.0 : byMass;
     cloth.positions[one] = mean(cloth.positions[one], cloth.positions[other], share);
     cloth.velocities[one] = mean(cloth.velocities[one], cloth.velocities[other], share);
+    cloth.positionsBefore[one] = mean(cloth.positionsBefore[one], cloth.positionsBefore[other], share);
+    cloth.velocitiesBefore[one] = mean(cloth.velocitiesBefore[one], cloth.velocitiesBefore[other], share);
     cloth.stretch.moves[one] = mean(cloth.stretch.moves[one], cloth.stretch.moves[other], share);
     cloth.frictions[one] = mean(cloth.frictions[one], cloth.frictions[other], byMass);
     cloth.masses[one] = mass;
@@ -1899,14 +1901,14 @@ void leaveOutParticles(JoinedPanels& cloth) {
             continue;
         }
         const auto move = [&](auto&... ofEach) { ((ofEach[kept] = ofEach[k]), ...); };
-        move(cloth.positions, cloth.velocities, cloth.aPointThere, cloth.masses, cloth.inverseMasses, cloth.pinned, cloth.areas,
-             cloth.frictions, cloth.pressedOn, cloth.squeezed, cloth.stretch.moves);
+        move(cloth.positions, cloth.velocities, cloth.positionsBefore, cloth.velocitiesBefore, cloth.aPointThere, cloth.masses,
+             cloth.inverseMasses, cloth.pinned, cloth.areas, cloth.frictions, cloth.pressedOn, cloth.squeezed, cloth.stretch.moves);
         newNumber[k] = kept++;
     }
     const auto shorten = [&](auto&... ofEach) { (ofEach.resize(kept), ...); };
     shorten(cloth.positions, cloth.velocities, cloth.aPointThere, cloth.shareOfPoint, cloth.masses, cloth.inverseMasses, cloth.pinned,
-            cloth.areas, cloth.frictions, cloth.pressedOn, cloth.squeezed, cloth.positionsBefore, cloth.positionsAsPartBegan,
-            cloth.midPositions, cloth.midVelocities, cloth.airPushes, cloth.stretch.moves, cloth.stretch.pulled, cloth.stretch.holding,
+            cloth.areas, cloth.frictions, cloth.pressedOn, cloth.squeezed, cloth.positionsBefore, cloth.velocitiesBefore,
+            cloth.positionsAsPartBegan, cloth.midPositions, cloth.midVelocities, cloth.airPushes, cloth.stretch.moves, cloth.stretch.pulled, cloth.stretch.holding,
             cloth.stretch.alone, cloth.stretch.left, cloth.stretch.preconditioned, cloth.stretch.direction, cloth.stretch.changed,
             cloth.stretch.nearestPlanes);
     cloth.stretch.inContact.clear();
@@ -1972,26 +1974,11 @@ void giveUpTrianglesSewnAway(JoinedPanels& cloth) {
     }
 }
 
-// Sewing ends here, stitch by stitch: the two particles of each open stitch that met become one, for good, and the
-// stitch is gone. Of two that nothing moves none is moved: they stay two, and so do two with cloth between them.
-// O(open stitches), and O(particles + triangles) in a step in which any met; nothing once all are shut.
-bool shutStitchesThatMet(JoinedPanels& cloth,
-                         double meets) {
-    const auto met = [&](const OpenStitch& stitch) {
-        return pulls(cloth, stitch) && !stitch.clothIsBetween &&
-               length(cloth.positions[stitch.b] - cloth.positions[stitch.a]) <= meets;
-    };
-    if (std::ranges::none_of(cloth.openStitches, met)) {
-        return false;
-    }
-    std::ranges::iota(cloth.newNumber, 0U);
+// The cloth without the particles that became others (newNumber, for its open stitches too), and without the stitches
+// between two that are one now. O(open stitches + particles + triangles).
+void leaveOutShutStitches(JoinedPanels& cloth) {
     for (OpenStitch& stitch : cloth.openStitches) {
         stitch.a = oneOf(cloth, stitch.a), stitch.b = oneOf(cloth, stitch.b);
-        if (stitch.a != stitch.b && met(stitch)) {
-            const auto [one, other] = std::minmax(stitch.a, stitch.b);
-            becomeOne(cloth, one, other);
-            cloth.newNumber[other] = one;
-        }
     }
     for (uint32_t& number : cloth.newNumber) {
         number = oneOf(cloth, number);
@@ -1999,7 +1986,25 @@ bool shutStitchesThatMet(JoinedPanels& cloth,
     leaveOutParticles(cloth);
     std::erase_if(cloth.openStitches, [](const OpenStitch& stitch) { return stitch.a == stitch.b; });
     sortStitches(cloth);
-    return true;
+}
+
+// Two particles of a stitch that are at one place, as in a drape that was sewn, are one. Nothing moves, so nothing goes
+// through anything. Stitches that are open, however little, are for the step to shut. O(open stitches), and O(particles +
+// triangles) where there is one.
+void takeUpWhatIsSewn(JoinedPanels& cloth) {
+    bool any = false;
+    std::ranges::iota(cloth.newNumber, 0U);
+    for (const OpenStitch& stitch : cloth.openStitches) {
+        const auto [one, other] = std::minmax({oneOf(cloth, stitch.a), oneOf(cloth, stitch.b)});
+        if (one != other && pulls(cloth, stitch) && cloth.positions[one] == cloth.positions[other]) {
+            becomeOne(cloth, one, other);
+            cloth.newNumber[other] = one;
+            any = true;
+        }
+    }
+    if (any) {
+        leaveOutShutStitches(cloth);
+    }
 }
 
 }  // namespace
@@ -2565,8 +2570,8 @@ void SimulationWorld::prepare(ClothMotion motion) {
         }
         cloth.inverseMasses.assign(count, 0.0);
         for (std::vector<Vec3>* const each :
-             {&cloth.positionsBefore, &cloth.positionsAsPartBegan, &cloth.midPositions, &cloth.midVelocities, &cloth.airPushes,
-              &cloth.stretch.moves, &cloth.stretch.left, &cloth.stretch.preconditioned, &cloth.stretch.direction, &cloth.stretch.changed}) {
+             {&cloth.positionsBefore, &cloth.velocitiesBefore, &cloth.positionsAsPartBegan, &cloth.midPositions,
+              &cloth.midVelocities, &cloth.airPushes, &cloth.stretch.moves, &cloth.stretch.left, &cloth.stretch.preconditioned, &cloth.stretch.direction, &cloth.stretch.changed}) {
             each->resize(count);
         }
         cloth.pressedOn.resize(count);
@@ -2605,7 +2610,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
     // The turns of the drape, and of cloth that has none yet as it is seen now.
     for (JoinedPanels& cloth : m_cloths) {
         giveUpTrianglesSewnAway(cloth);
-        shutStitchesThatMet(cloth, SolverSettings{}.seamMeets);
+        takeUpWhatIsSewn(cloth);
         bendAcrossNearSeams(cloth);
         roomForPairs(cloth);
         for (const JoinedPanel& panel : cloth.panels) {
@@ -2763,22 +2768,25 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     endContacts(m_cloths, m_contacts, part, diagnostics);
     addTime(diagnostics, StepPart::ClothOnCloth, clock);
     clock = std::chrono::steady_clock::now();
-    findStitchesWithClothBetween(settings.seamMeets);
     for (JoinedPanels& cloth : m_cloths) {
-        if (!cloth.openStitches.empty()) {
-            const bool shut = shutStitchesThatMet(cloth, settings.seamMeets);
-            const bool bends = bendAcrossNearSeams(cloth);
-            if (shut || bends) {
-                findPairs(cloth);
-                m_contacts.clear();  // the triangles are others: no place is known again
-            }
+        if (!cloth.openStitches.empty() && bendAcrossNearSeams(cloth)) {
+            findPairs(cloth);
         }
+    }
+    addTime(diagnostics, StepPart::Sewing, clock);
+    findNearCloth(Foreseen::AsItWent, settings, diagnostics);
+    clock = std::chrono::steady_clock::now();
+    const bool shut = shutStitchesThatMet(settings, diagnostics);
+    addTime(diagnostics, StepPart::Sewing, clock);
+    if (shut) {
+        m_contacts.clear();  // the triangles are others: no place is known again
+        findNearCloth(Foreseen::AsItWent, settings, diagnostics);
+    }
+    for (const JoinedPanels& cloth : m_cloths) {
         diagnostics.stitchesClosing += cloth.closing;
         diagnostics.stitchesWaiting += cloth.openStitches.size() - cloth.closing;
     }
-    addTime(diagnostics, StepPart::Sewing, clock);
     diagnostics.stitchesShut -= diagnostics.stitchesClosing + diagnostics.stitchesWaiting;
-    findNearCloth(Foreseen::AsItWent, settings, diagnostics);
     m_seconds += settings.deltaTime;
     diagnostics.seconds = m_seconds;
     const double whole = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
@@ -3103,64 +3111,207 @@ void SimulationWorld::keepClothFromCloth(int p,
     }
 }
 
-// Whether the straight way from a place to another goes through a triangle, its sides and corners too. O(1).
-bool goesThrough(Vec3 from,
-                 Vec3 to,
-                 Vec3 a,
-                 Vec3 b,
-                 Vec3 c) {
-    const Vec3 face = cross(b - a, c - a);
-    const double begins = dot(from - a, face), ends = dot(to - a, face);
-    if (begins * ends > 0.0 || begins == ends) {
-        return false;  // on one side of it, or along it
+// Whether particles of a cloth can become one without cloth going through cloth. Each goes straight to where the one will
+// be, and takes the triangles and sides it is a corner of with it: those are checked, not the way between the ends alone,
+// as cloth beside that way may lie in theirs. Two that have one of them each meet there, as they are to; and two that
+// touch already tell nothing. The pairs are those the search gave where the cloth is now: no end that is let become one
+// goes a quarter as far as cloth is seen. O(pairs of the particles).
+bool SimulationWorld::becomeOneFreely(std::size_t cloth,
+                                      std::span<const uint32_t> together,
+                                      const SolverSettings& settings) const {
+    const JoinedPanels& its = m_cloths[cloth];
+    constexpr uint32_t ofAnother = 0xffffffff;
+    // Where becomeOne puts them, one after the other.
+    Vec3 becomes{};
+    double mass = 0.0;
+    uint32_t held = ofAnother;
+    for (const uint32_t each : together) {
+        becomes = becomes + its.positions[each] * its.masses[each];
+        mass += its.masses[each];
+        if (its.inverseMasses[each] <= 0.0) {
+            if (held != ofAnother) {
+                return false;  // nothing moves either of the two
+            }
+            held = each;
+        }
     }
-    const Vec3 at = from + (to - from) * (begins / (begins - ends));
-    return dot(cross(b - a, at - a), face) >= 0.0 && dot(cross(c - b, at - b), face) >= 0.0 && dot(cross(a - c, at - c), face) >= 0.0;
+    becomes = held != ofAnother ? its.positions[held] : becomes * (1.0 / mass);
+    if (std::ranges::any_of(together, [&](uint32_t each) {
+            return length(its.positions[each] - becomes) > settings.clothSeenBeyondThickness / 4.0;
+        })) {
+        return false;
+    }
+    // A corner of a pair, as a particle of this cloth: of a panel that does not move it is the one sewn to that point.
+    const std::size_t firstUnmoved = its.particleOfPoint.size() - its.unmovedPoints.size();
+    const auto inThisCloth = [&](uint32_t surface, uint32_t particle) {
+        if (surface == cloth) {
+            return oneOf(its, particle);
+        }
+        if (surface >= m_cloths.size()) {
+            const uint32_t panel = m_unmovedSurfaces[surface - m_cloths.size()];
+            const auto known = std::ranges::find_if(its.unmovedPoints, [&](const JoinedPanels::UnmovedPoint& each) {
+                return each.panel == panel && each.point == particle;
+            });
+            if (known != its.unmovedPoints.end()) {
+                return oneOf(its, its.particleOfPoint[firstUnmoved + static_cast<std::size_t>(known - its.unmovedPoints.begin())]);
+            }
+        }
+        return ofAnother;
+    };
+    for (const uint32_t end : together) {
+        for (uint32_t at = m_firstPairOfEnd[cloth][end]; at != noPair; at = m_pairsOfEnds[at][1]) {
+            const PairToProtect& pair = m_nearCloth.pairsToProtect()[m_pairsOfEnds[at][0]];
+            const std::size_t ofA = pair.kind == PairToProtect::Kind::ParticleAndTriangle ? 1 : 2;
+            std::array<uint32_t, 4> here{};
+            std::array<bool, 4> isOne{};
+            std::array<Vec3, 4> begins{}, ends{};
+            for (std::size_t i = 0; i < here.size(); ++i) {
+                const uint32_t surface = i < ofA ? pair.surfaceA : pair.surfaceB;
+                here[i] = inThisCloth(surface, pair.particles[i]);
+                isOne[i] = here[i] != ofAnother && std::ranges::contains(together, here[i]);
+                begins[i] = surface < m_cloths.size()
+                                ? m_cloths[surface].positions[oneOf(m_cloths[surface], pair.particles[i])]
+                                : m_unmoved.panels[m_unmovedSurfaces[surface - m_cloths.size()]].positions[pair.particles[i]];
+                ends[i] = isOne[i] ? becomes : begins[i];
+            }
+            bool tellsNothing = false;
+            for (std::size_t i = 0; i < here.size(); ++i) {
+                for (std::size_t j = i + 1; j < here.size(); ++j) {
+                    // Of the two they meet there; of one of the two, it has become a side or a point, which others tell of.
+                    const bool same = here[i] != ofAnother && here[i] == here[j];
+                    tellsNothing = tellsNothing || same || (i < ofA && j >= ofA && isOne[i] && isOne[j]);
+                }
+            }
+            const double apart = tellsNothing ? 0.0 : distanceBetween(pair.kind, begins);
+            if (!(apart > 0.0)) {
+                continue;
+            }
+            // As much of the room is left as Protection leaves of it.
+            const double safe = std::min(settings.clothNeverNearerThan, 0.1 * pair.thickness);
+            if (!goFreely(pair.kind, begins, ends, (1.0 - settings.shareOfRoomTaken) * std::min(safe, apart))) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
-// Which stitches have cloth between their two ends: cloth may lie between two edges that are sewn, and a thread that
-// pulls far harder than cloth presses draws them to it from both sides, nearer to each other than a seam needs to shut.
-// The two becoming one would be cloth going through cloth. The triangles are those the search gave as near an end.
-// O(pairs to protect), and for those at an end of a stitch that met, the open stitches.
-void SimulationWorld::findStitchesWithClothBetween(double meets) {
-    bool anyMet = false;
-    m_endOfAStitchThatMet.resize(m_cloths.size());
-    for (std::size_t c = 0; c < m_cloths.size(); ++c) {
-        JoinedPanels& cloth = m_cloths[c];
-        m_endOfAStitchThatMet[c].assign(cloth.positions.size(), 0);
-        for (OpenStitch& stitch : cloth.openStitches) {
-            stitch.clothIsBetween = false;
-            if (length(cloth.positions[stitch.b] - cloth.positions[stitch.a]) <= meets) {
-                m_endOfAStitchThatMet[c][stitch.a] = m_endOfAStitchThatMet[c][stitch.b] = 1;
-                anyMet = true;
-            }
-        }
-    }
-    if (!anyMet) {
-        return;
-    }
-    const auto positionsOf = [&](uint32_t surface) -> std::span<const Vec3> {
-        return surface < m_cloths.size() ? std::span<const Vec3>(m_cloths[surface].positions)
-                                         : std::span<const Vec3>(m_unmoved.panels[m_unmovedSurfaces[surface - m_cloths.size()]].positions);
-    };
-    for (const PairToProtect& pair : m_nearCloth.pairsToProtect()) {
-        if (pair.kind != PairToProtect::Kind::ParticleAndTriangle || pair.surfaceA >= m_cloths.size() ||
-            m_endOfAStitchThatMet[pair.surfaceA][pair.particles[0]] == 0) {
+// The first of them is all of them from now on, with the pairs of all. O(pairs of the particles).
+void SimulationWorld::sewTogether(std::size_t cloth,
+                                  std::span<const uint32_t> together) {
+    JoinedPanels& its = m_cloths[cloth];
+    const uint32_t one = std::ranges::min(together);
+    for (const uint32_t other : together) {
+        if (other == one) {
             continue;
         }
-        JoinedPanels& cloth = m_cloths[pair.surfaceA];
-        const std::span<const Vec3> ofTriangle = positionsOf(pair.surfaceB);
-        const auto isACorner = [&](uint32_t particle) {
-            return pair.surfaceB == pair.surfaceA && std::ranges::contains(pair.particles | std::views::drop(1), particle);
-        };
-        for (OpenStitch& stitch : cloth.openStitches) {
-            if ((stitch.a == pair.particles[0] && !isACorner(stitch.b)) || (stitch.b == pair.particles[0] && !isACorner(stitch.a))) {
-                stitch.clothIsBetween = stitch.clothIsBetween ||
-                                        goesThrough(cloth.positions[stitch.a], cloth.positions[stitch.b], ofTriangle[pair.particles[1]],
-                                                    ofTriangle[pair.particles[2]], ofTriangle[pair.particles[3]]);
+        becomeOne(its, one, other);
+        its.newNumber[other] = one;
+        uint32_t* last = &m_firstPairOfEnd[cloth][one];
+        while (*last != noPair) {
+            last = &m_pairsOfEnds[*last][1];
+        }
+        *last = m_firstPairOfEnd[cloth][other];
+    }
+}
+
+// Sewing ends here: the particles of open stitches that met become one, for good, and the stitches are gone. Of two that
+// nothing moves none is moved: they stay two. So do those that cannot become one without cloth going through cloth
+// (becomeOneFreely): their stitch stays open, and is tried again after every step.
+// Particles that several stitches join, as where seams cross and at a dart, become one together: two of them alone would
+// have to pass the third. Where not all can, each stitch is tried by itself.
+// O(open stitches), and where any met O(pairs to protect + particles + triangles).
+bool SimulationWorld::shutStitchesThatMet(const SolverSettings& settings,
+                                          Diagnostics& stepInOut) {
+    const auto met = [&](const JoinedPanels& cloth, const OpenStitch& stitch) {
+        const uint32_t a = oneOf(cloth, stitch.a), b = oneOf(cloth, stitch.b);
+        return a != b && (cloth.inverseMasses[a] > 0.0 || cloth.inverseMasses[b] > 0.0) &&
+               length(cloth.positions[b] - cloth.positions[a]) <= settings.seamMeets;
+    };
+    constexpr uint32_t noEnd = noPair - 1;
+    bool any = false;
+    m_firstPairOfEnd.resize(m_cloths.size());
+    for (std::size_t c = 0; c < m_cloths.size(); ++c) {
+        JoinedPanels& cloth = m_cloths[c];
+        std::ranges::iota(cloth.newNumber, 0U);
+        m_firstPairOfEnd[c].assign(cloth.positions.size(), noEnd);
+        for (const OpenStitch& stitch : cloth.openStitches) {
+            if (met(cloth, stitch)) {
+                m_firstPairOfEnd[c][stitch.a] = m_firstPairOfEnd[c][stitch.b] = noPair;
+                any = true;
             }
         }
     }
+    if (!any) {
+        return false;
+    }
+    m_pairsOfEnds.clear();
+    const std::vector<PairToProtect>& pairs = m_nearCloth.pairsToProtect();
+    for (uint32_t p = 0; p < pairs.size(); ++p) {
+        for (std::size_t i = 0; i < pairs[p].particles.size(); ++i) {
+            const bool isOfA = i < (pairs[p].kind == PairToProtect::Kind::ParticleAndTriangle ? 1U : 2U);
+            const uint32_t surface = isOfA ? pairs[p].surfaceA : pairs[p].surfaceB;
+            if (surface < m_cloths.size() && m_firstPairOfEnd[surface][pairs[p].particles[i]] != noEnd) {
+                uint32_t& first = m_firstPairOfEnd[surface][pairs[p].particles[i]];
+                m_pairsOfEnds.push_back({p, first});
+                first = static_cast<uint32_t>(m_pairsOfEnds.size()) - 1;
+            }
+        }
+    }
+    for (std::size_t c = 0; c < m_cloths.size(); ++c) {
+        JoinedPanels& cloth = m_cloths[c];
+        m_togetherWith.resize(cloth.positions.size());
+        std::ranges::iota(m_togetherWith, 0U);
+        const auto lastOf = [&](uint32_t particle) {
+            while (m_togetherWith[particle] != particle) {
+                particle = m_togetherWith[particle];
+            }
+            return particle;
+        };
+        for (const OpenStitch& stitch : cloth.openStitches) {
+            if (met(cloth, stitch)) {
+                m_togetherWith[lastOf(stitch.a)] = lastOf(stitch.b);
+            }
+        }
+        m_endsTogether.clear();
+        for (uint32_t k = 0; k < cloth.positions.size(); ++k) {
+            if (m_firstPairOfEnd[c][k] != noEnd) {
+                m_endsTogether.push_back({lastOf(k), k});
+            }
+        }
+        std::ranges::sort(m_endsTogether);
+        for (std::size_t first = 0, end = 0; first < m_endsTogether.size(); first = end) {
+            m_endsOfOne.clear();
+            for (; end < m_endsTogether.size() && m_endsTogether[end][0] == m_endsTogether[first][0]; ++end) {
+                m_endsOfOne.push_back(m_endsTogether[end][1]);
+            }
+            if (becomeOneFreely(c, m_endsOfOne, settings)) {
+                sewTogether(c, m_endsOfOne);
+            }
+        }
+        for (const OpenStitch& stitch : cloth.openStitches) {
+            if (met(cloth, stitch)) {
+                const std::array<uint32_t, 2> ends{oneOf(cloth, stitch.a), oneOf(cloth, stitch.b)};
+                // Ends that met only as others were sewn have no pairs here: they are for the next step.
+                const bool known = std::ranges::none_of(ends, [&](uint32_t each) { return m_firstPairOfEnd[c][each] == noEnd; });
+                if (known && becomeOneFreely(c, ends, settings)) {
+                    sewTogether(c, ends);
+                }
+            }
+        }
+    }
+    bool shut = false;
+    for (JoinedPanels& cloth : m_cloths) {  // after all of them: a pair names particles of two cloths
+        const std::size_t before = cloth.openStitches.size();
+        stepInOut.stitchesWithClothBetween +=
+            static_cast<std::size_t>(std::ranges::count_if(cloth.openStitches, [&](const OpenStitch& each) { return met(cloth, each); }));
+        if (std::ranges::any_of(cloth.openStitches, [&](const OpenStitch& each) { return oneOf(cloth, each.a) == oneOf(cloth, each.b); })) {
+            leaveOutShutStitches(cloth);
+            findPairs(cloth);
+        }
+        shut = shut || cloth.openStitches.size() < before;
+    }
+    return shut;
 }
 
 // How far the ways of a part take a particle from where the search foresaw it as that part ends, at most. The search

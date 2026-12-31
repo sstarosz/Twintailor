@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -30,6 +31,17 @@ struct MovesShortened {
     std::size_t pairsThatTouch = 0;      // with no distance between them: no way is known in which to keep them apart
     std::size_t pairsLookedAt = 0;       // that were not too far apart to meet, by how far they were when they were found
 };
+
+// How far the two of a pair are from each other with their particles there. O(1).
+double distanceBetween(PairToProtect::Kind kind,
+                       const std::array<Vec3, 4>& at);
+
+// Whether the two of a pair stay apart while each particle goes straight from where it begins to where it ends, and are
+// `apart` from each other there. No is also the answer where that cannot be told. O(1).
+bool goFreely(PairToProtect::Kind kind,
+              const std::array<Vec3, 4>& begins,
+              const std::array<Vec3, 4>& ends,
+              double apart);
 
 // Keeps cloth from going through cloth, with no force: the ways of the particles are shortened so that no two places of
 // `pairs` come nearer than is safe, however fast they go. (Chen, Hsu, Ayman, Macklin: Divide and Truncate, 2026, its

@@ -176,6 +176,36 @@ Kept keptWithLeastShortened(const Places& begins,
 
 }  // namespace
 
+double distanceBetween(PairToProtect::Kind kind,
+                       const std::array<Vec3, 4>& at) {
+    return length(fromBToA({.at = at, .ofA = kind == PairToProtect::Kind::ParticleAndTriangle ? std::size_t{1} : std::size_t{2}}));
+}
+
+bool goFreely(PairToProtect::Kind kind,
+              const std::array<Vec3, 4>& begins,
+              const std::array<Vec3, 4>& ends,
+              double apart) {
+    // One plane between the two need not do for the whole way: so the way is halved, and each piece has its own.
+    constexpr int mostPieces = 8;
+    const std::size_t ofA = kind == PairToProtect::Kind::ParticleAndTriangle ? 1 : 2;
+    for (int pieces = 1; pieces <= mostPieces; pieces *= 2) {
+        Places from{.at = begins, .ofA = ofA};
+        bool free = true;
+        for (int piece = 1; free && piece <= pieces; ++piece) {
+            Places to{.at = ends, .ofA = ofA};
+            for (std::size_t i = 0; i < to.at.size() && piece < pieces; ++i) {
+                to.at[i] = begins[i] + (ends[i] - begins[i]) * (static_cast<double>(piece) / pieces);
+            }
+            free = staysApart(from, to, apart);
+            from = to;
+        }
+        if (free) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void Protection::findWhatAllGo(std::span<const PairToProtect> pairs,
                                std::span<const SurfaceThatMoves> surfaces) {
     m_groupOf.resize(surfaces.size());

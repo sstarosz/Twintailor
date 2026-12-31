@@ -11,6 +11,7 @@
 #include <optional>
 #include <vector>
 
+#include "Expect.h"
 #include "Limb.h"
 #include "Memory.h"
 #include "twintailor/cloth/SimulationWorld.h"
@@ -97,6 +98,24 @@ struct TwoPieces {
                 widest, length(now.panels[stitch.panelA].positions[stitch.pointA] - now.panels[stitch.panelB].positions[stitch.pointB]));
         }
         return widest;
+    }
+    // A third piece that lies flat at a height, its middle under the point halfway along the seam, or beside it by `aside`.
+    // The world is not told of it yet.
+    PanelId layFlat(double width,
+                    double height,
+                    const Fabric& fabric,
+                    double aside = 0.0) {
+        const PanelId id = document.add(Panel{.name = "between", .particleDistance = 1_cm, .fabric = document.add(fabric)});
+        document.add(id, Rect{.width = width, .height = 6_cm});
+        ClothMesh mesh = sim::meshOf(document, evaluate(document));
+        PanelMesh& flat = *std::ranges::find(mesh.panels, id, &PanelMesh::panel);
+        PanelMotion& motion = start.panels.emplace_back(PanelMotion{.id = id, .positions = {}, .velocities = {}});
+        for (const Vec2 point : flat.points) {
+            motion.positions.push_back({point.x - width / 2.0 + aside, height, point.y - 3_cm});
+        }
+        motion.velocities.assign(motion.positions.size(), Vec3{});
+        restShape.panels.push_back({.id = id, .mesh = std::make_shared<const PanelMesh>(std::move(flat)), .arrangement = {}});
+        return id;
     }
     // The upper edge of the first piece stays where it is.
     void pinTheTop() {
@@ -298,18 +317,7 @@ TEST_CASE("a seam does not shut through cloth that lies between its two edges") 
     // far harder than cloth presses on cloth: only that cloth may not go through cloth keeps the edges on their sides.
     constexpr double heightBetween = -1_cm;
     TwoPieces cloth(2_cm);
-    const PanelId between =
-        cloth.document.add(Panel{.name = "between", .particleDistance = 1_cm, .fabric = cloth.document.add(Fabric{})});
-    cloth.document.add(between, Rect{.width = 16_cm, .height = 6_cm});
-    ClothMesh mesh = sim::meshOf(cloth.document, evaluate(cloth.document));
-    PanelMesh& flat = mesh.panels.back();
-    REQUIRE(flat.panel == between);
-    PanelMotion& motion = cloth.start.panels.emplace_back(PanelMotion{.id = between, .positions = {}, .velocities = {}});
-    for (const Vec2 point : flat.points) {
-        motion.positions.push_back({point.x - 8_cm, heightBetween, point.y - 3_cm});
-    }
-    motion.velocities.assign(motion.positions.size(), Vec3{});
-    cloth.restShape.panels.push_back({.id = between, .mesh = std::make_shared<const PanelMesh>(std::move(flat)), .arrangement = {}});
+    const PanelId between = cloth.layFlat(16_cm, heightBetween, {});
     cloth.restore(cloth.start);
     cloth.pinTheTop();
     cloth.pinAll(between);
@@ -322,6 +330,36 @@ TEST_CASE("a seam does not shut through cloth that lies between its two edges") 
     }
     // And the thread has drawn the edges as near as the cloth between lets them.
     REQUIRE(cloth.widestStitch() < 0.5_cm);
+}
+
+TEST_CASE("cloth between two edges that begin nearer than a seam needs to shut is not sewn through") {
+    // The edges begin 0.4 mm apart, nearer than the 0.5 mm at which a stitch shuts, with a third piece halfway.
+    constexpr double heightBetween = -0.02_cm;
+    const Fabric thin{.thickness = 0.01_cm};
+    TwoPieces cloth(0.04_cm, thin, thin);
+    // Wider than the seam is long, and a strip so narrow that it lies between two stitches: no straight way from one end
+    // of a stitch to the other meets it, but the cloth beside them does as they become one.
+    double width = 16_cm, aside = 0.0;
+    SECTION("across the whole seam") {}
+    SECTION("a strip between two stitches") { width = 0.4_cm, aside = 0.5_cm; }
+    const PanelId between = cloth.layFlat(width, heightBetween, thin, aside);
+    const std::size_t stitchesThere = width > 1_cm ? cloth.restShape.stitches.size() : 1;
+    cloth.restore(cloth.start);
+    const auto open = [&] {
+        const ClothMotion now = cloth.world.snapshot()->motion;
+        return std::ranges::count_if(cloth.restShape.stitches, [&](const Stitch& stitch) {
+            return length(now.panels[stitch.panelA].positions[stitch.pointA] - now.panels[stitch.panelB].positions[stitch.pointB]) > 0.0;
+        });
+    };
+    EXPECT((open() >= std::ssize(cloth.restShape.stitches)), "restoring sews nothing that was not sewn");
+    cloth.pinTheTop();
+    cloth.pinAll(between);
+    for (int step = 0; step < 10; ++step) {
+        CAPTURE(step);
+        const Diagnostics taken = cloth.world.step({});
+        REQUIRE(open() >= static_cast<std::ptrdiff_t>(stitchesThere));
+        REQUIRE(taken.stitchesWithClothBetween >= stitchesThere);
+    }
 }
 
 TEST_CASE("a seam's fold turns the cloth to its side before the seam is shut") {
