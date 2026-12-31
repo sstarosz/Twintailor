@@ -709,6 +709,7 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
     while its corners are drawn together.
   - A seam that starts straight through the middle of an arm, to a few millimetres, can stay there, its two sides pressed on the
     arm. Pull one side a little by hand.
+  - A ruffle three times as long as its seam stays 2 to 3 mm open at 1 cm between particles: the solver stops at Most iterations.
   - A garment of many pieces needs about twice the work of the same cloth in one piece. On an avatar the solver stops at Most
     iterations until the cloth hangs still.
 
