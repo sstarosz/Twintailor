@@ -147,6 +147,12 @@ struct Shots {
             std::fprintf(stderr, "The %s could not be shown: %s\n", name, error.what());
         }
     }
+    void waitForTheAvatar() {
+        for (int i = 0; i < 60'000 && window.session().loadingAvatar(); ++i) {
+            window.tick();
+            QThread::msleep(1);
+        }
+    }
     // Until the cloth has moved for so many seconds, or rests.
     void play(double seconds) {
         window.shelf()->simulate()->setChecked(true);
@@ -341,9 +347,7 @@ int main(int argc,
         if (measurements.empty()) {
             throw std::runtime_error("the sample with the leg's measurements did not open");
         }
-        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
-            window.tick();
-        }
+        shots.waitForTheAvatar();
         window.outliner()->topLevelItem(5)->setExpanded(true);
         shots.save("tapes");
         emit window.outliner()->measurementShownChanged(measurements.back(), false);
@@ -361,9 +365,7 @@ int main(int argc,
             }
         }
         shots.settle();
-        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
-            window.tick();
-        }
+        shots.waitForTheAvatar();
         shots.play(8.0);
         window.space()->frame();
         // The table on the back, and out until its neighbours show too.
@@ -384,9 +386,7 @@ int main(int argc,
         // The pleated skirt sewn and draped, its red pleat's fabric chosen.
         window.openSample(10);  // not from the menu, which asks about the unsaved work of the scene before
         shots.settle();
-        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
-            window.tick();
-        }
+        shots.waitForTheAvatar();
         shots.play(6.0);
         window.space()->frame();
         window.chooseSetting(window.session().document().fabrics().back());
@@ -431,9 +431,7 @@ int main(int argc,
             }
             shown(panel, std::ranges::contains(shirt, panel));
         }
-        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
-            window.tick();
-        }
+        shots.waitForTheAvatar();
         const auto playUntil = [&](double time) { shots.play(time); };
         playUntil(4.0);
         window.space()->frame();
@@ -468,9 +466,7 @@ int main(int argc,
         // Every panel of the T-shirt selected with a box, their cloth mesh drawn, and one distance given to them all.
         window.openSample(8);
         shots.settle();
-        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
-            window.tick();
-        }
+        shots.waitForTheAvatar();
         window.select(std::nullopt);
         window.shelf()->mesh()->setChecked(true);
         send(&table, QEvent::MouseButtonPress, {2, 2}, Qt::LeftButton, Qt::LeftButton);

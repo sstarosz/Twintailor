@@ -702,16 +702,15 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   nothing is lifted to stand above the ground.
 - Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
   is shaded round like any other fold.
-- Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up
-  to a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
-  weight, so a seam added to it has to close against it.
-  A narrow band that is drawn to its cloth from the side can still turn over while it is sewn: one 3 cm wide at 3 of 21 starts.
-  A stitch pulls its two ends together firmly, so where pieces do not fit the
-  cloth usually stretches, even into the body, and the seam closes: no seam is
-  then reported as open. Only a seam still open when the cloth gives up (3
-  seconds after the thread is drawn in) is reported; one that opens later is
-  not. After a change of the pattern or a move in space, a seam whose sides are
-  apart is drawn in again.
+- A seam closes and is then one cloth for good. What that leaves out:
+  - Everything a seam sews lies in one place there: the layers of a pleat, or a seam sewn over another, are not a thickness
+    apart at the seam's own line.
+  - A seam folds only once it is shut, and Hold changes nothing about a fold yet. A box sewn from flat walls can fold the wrong way
+    while its corners are drawn together.
+  - A seam that starts straight through the middle of an arm, to a few millimetres, can stay there, its two sides pressed on the
+    arm. Pull one side a little by hand.
+  - A garment of many pieces needs about twice the work of the same cloth in one piece. On an avatar the solver stops at Most
+    iterations until the cloth hangs still.
 
 ## FAB: fabrics
 
@@ -720,11 +719,9 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
 - On the bias cloth gives less than its number says: a strip of a fabric of 4 %
   gets 2.7 % longer at 1 and at 2 cm between particles. Along the warp and the
   weft it is as measured.
-- Cloth does not stretch while the seams of its garment are being sewn, only once they are closed.
 - The ready fabrics' stretch along warp and weft is an estimate, and so is Silk
   Satin's on the bias; the others' bias stretch is near a measured one.
-- Across a seam cloth has one stiffness, halfway between its warp's and its weft's. A real fabric also gets
-  easier to bend once it has folded; here its stiffness stays the same.
+- A real fabric gets easier to bend once it has folded; here its stiffness stays the same.
 - The ready fabrics' damping is an estimate. It slows bending alone, not
   stretching, and not the fold of a seam. A real fabric also keeps a little of a
   bend for good; here it goes back all the way.
@@ -762,7 +759,7 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
 - A frozen panel does not give way: cloth that goes through it when it is
   frozen stays so until something is sewn. A garment sewn over a frozen one that
   it starts partly through comes out of it.
-- Two frozen panels are not drawn together by the seam between them, and cloth
+- Two frozen panels are not drawn together by the seam between them (it is red in 3D), and cloth
   through cloth between them stays. Unfreeze one of them.
 - A frozen panel cannot be pulled. Moving it on the table or with Move in 3D
   carries it, as a deactivated one.

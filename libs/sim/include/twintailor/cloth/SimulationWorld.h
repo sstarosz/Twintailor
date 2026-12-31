@@ -127,8 +127,9 @@ struct SolverSettings {
     // Its thread pulls no harder than would stretch the softer of the two cloths by this part of its length. Where that
     // does not bring the sides together the seam stays open, and goes on pulling.
     double seamStretchesAtMost = 0.5;
-    // Two particles nearer than this are sewn: from then on they are one.
-    double seamMeets = 0.01_cm;
+    // Two particles nearer than this are sewn: from then on they are one. It is less than a cloth is thick, and more than
+    // a solve that stops at its limit of iterations leaves undone in cloth that lies in creases (about 0.03 cm).
+    double seamMeets = 0.05_cm;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -306,6 +307,7 @@ struct JoinedPanels {
     std::vector<std::uint8_t> pinned;   // 1: until the cloth is laid anew
     std::vector<double> areas;          // cm² of cloth
     std::vector<double> frictions;
+    std::vector<std::uint8_t> drawn;         // 1: a thread draws it (openStitches), and it slides
     std::vector<float> pressedOn;            // as PanelMotion::pressedOn
     std::vector<std::uint8_t> squeezed;      // as PanelMotion::squeezed
     std::vector<Vec3> positionsBefore;       // swapped with the positions as a step begins

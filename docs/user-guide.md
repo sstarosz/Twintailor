@@ -875,10 +875,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   A white line marked "new cloth" shows where another cloth starts: another
   sample, the cloth dropped and draped again, or carried over an edit. Reset
   forgets what was kept, to time a new case from nothing.
-  "Colour the cloth by" colours the cloth in 3D from blue to red by what each
-  step does to each particle: how many pairs of cloth near cloth the search
-  put it in, how far it was pushed off cloth or out of the body, how much it
-  is stretched, or whether it is tangled. It works while the simulation is
+  "Colour the cloth by" colours the cloth in 3D by what it is doing: how much longer or shorter its threads are, how far it is
+  sheared or bent, how fast it goes, what presses on it, or how its **seams** are doing: green where a seam is shut and the two
+  panels are one cloth, light blue where it is still being drawn together, red where it waits because both sides are held or
+  frozen. The text beside it counts those stitches. It works while the simulation is
   paused too: then it shows the latest step, so that one moment can be looked
   at in each way.
 

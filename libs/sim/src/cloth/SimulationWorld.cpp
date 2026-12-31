@@ -607,19 +607,23 @@ Vec3 alongPlane(Vec3 vector,
 
 // Friction pulls each particle back to where it grips with its fabric's friction times what presses it on now, and
 // with less while it is nearer than `gives` to there. `positions` and `moves` are where the solve puts the particles.
+// One that a thread draws slides: two ends on opposite sides of an arm are pressed onto it by their own thread, and
+// friction would keep them there. Without it they go round the arm to each other.
 // O(held).
 bool gripsChange(std::span<HeldOnPlane> heldInOut,
                  std::span<const Vec3> positions,
                  std::span<const Vec3> moves,
                  std::span<const double> inverseMasses,
                  std::span<const double> frictions,
+                 std::span<const std::uint8_t> drawn,
                  double gives,
                  double tolerance) {
     bool changed = false;
     for (HeldOnPlane& held : heldInOut) {
         const double far = length(alongPlane(positions[held.particle] + moves[held.particle] - held.gripsAt, held.normal));
         const double pressedOn = held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left);
-        const double grip = frictions[held.particle] * pressedOn / std::max(far, gives);
+        const double friction = drawn[held.particle] != 0 ? 0.0 : frictions[held.particle];
+        const double grip = friction * pressedOn / std::max(far, gives);
         changed = changed || std::abs(grip - held.grip) * far * inverseMasses[held.particle] > tolerance;
         held.grip = grip;
     }
@@ -1222,7 +1226,7 @@ Moved moveParticles(JoinedPanels& cloth,
             moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
             std::vector<HeldOnPlane>& held = cloth.stretch.onPlanes;
             const bool letGo = planesLetGo(held, cloth.stretch.alone, settings.lengthTolerance);
-            const bool gripped = gripsChange(held, cloth.positions, cloth.stretch.moves, cloth.inverseMasses, cloth.frictions,
+            const bool gripped = gripsChange(held, cloth.positions, cloth.stretch.moves, cloth.inverseMasses, cloth.frictions, cloth.drawn,
                                              settings.gripGives, settings.lengthTolerance);
             const bool more = planesInReach && planesHoldMore(held, cloth.stretch.nearestPlanes, cloth.positions, cloth.stretch.moves,
                                                               cloth.inverseMasses, settings.lengthTolerance);
@@ -1267,11 +1271,15 @@ bool pulls(const JoinedPanels& cloth,
     return cloth.inverseMasses[stitch.a] > 0.0 || cloth.inverseMasses[stitch.b] > 0.0;
 }
 
-// The stitches whose thread pulls first, those that wait after them. When something is held or let go. O(open stitches).
+// The stitches whose thread pulls first, those that wait after them. When something is held or let go. O(particles).
 void sortStitches(JoinedPanels& cloth) {
     const auto waiting =
         std::partition(cloth.openStitches.begin(), cloth.openStitches.end(), [&](const OpenStitch& each) { return pulls(cloth, each); });
     cloth.closing = static_cast<std::size_t>(waiting - cloth.openStitches.begin());
+    cloth.drawn.assign(cloth.positions.size(), 0);
+    for (const OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
+        cloth.drawn[stitch.a] = cloth.drawn[stitch.b] = 1;
+    }
 }
 
 // Nothing moves the particle from now on: the solve of the lengths leaves it out, and what the solve moved it by in the

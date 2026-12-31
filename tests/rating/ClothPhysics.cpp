@@ -4167,6 +4167,52 @@ Case seamWaits(double particles) {
     return made;
 }
 
+// An arm is between the two sides of a seam, as where a sleeve starts on the wrong side of it: the straight way from one
+// side to the other goes through the arm. The free piece has to come round it.
+Case seamRoundAnArm(double particles) {
+    Case made{.test = "sewn",
+              .group = "seams",
+              .title = "Seam comes round an arm",
+              .name = "a piece in front of an arm sewn to a piece behind it",
+              .particles = particles,
+              .properties = {Property::Seam, Property::OnBody},
+              .added = "2026-12-31 04:10",
+              .says =
+                  "One piece is held in front of an arm, another hangs behind it, and the seam between them starts straight through the "
+                  "arm. It should not get stuck there: the free piece should come round under the arm and hang from the held one, in the "
+                  "dashed outline."};
+    constexpr double wide = 12.0;
+    constexpr double tall = 10.0;
+    constexpr double radius = 4.0;
+    constexpr double level = 100.0;
+    constexpr double off = radius + 0.4;  // from the middle of the arm
+    const Laid upper{{0, level + 0.5 + tall / 2.0, off}, {1, 0, 0}, {0, 1, 0}};
+    const Laid lower{upper.middle - Vec3{0, tall, 0}, {1, 0, 0}, {0, 1, 0}};
+    Setup setup;
+    setup.body = tests::limb({-10, level, 0}, {10, level, 0}, radius, radius, 48);
+    const FabricId fabric = setup.document.add(Fabric{});
+    OpRef<Rect> one;
+    OpRef<Rect> other;
+    const PanelId a = setup.sheet(wide, tall, fabric, particles, upper, &one);
+    const PanelId b = setup.sheet(wide, tall, fabric, particles, {{0, level - 2.0 - tall / 2.0, -off}, {1, 0, 0}, {0, 1, 0}}, &other);
+    setup.document.add(Seam::between({a, one.bottom()}, {b, other.top()}));
+    setup.pinned = {0};
+    Bench bench(setup, made, 240);
+    double shutAt = never;
+    for (int i = 0; i < 300; ++i) {
+        bench.step();
+        if (shutAt == never && bench.stitchesClosing() == 0) {
+            shutAt = bench.seconds();
+        }
+    }
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
+    made.asked.push_back({"seconds until it is shut, at most", pi * off / cloth::SolverSettings{}.seamClosesAt, shutAt, 0.3, "s", true});
+    made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, {flatAt(upper), flatAt(lower)}), 1, "cm"});
+    askAtRest(made, bench);
+    made.right.push_back(outline(lower, wide, tall));
+    return made;
+}
+
 // How many times a second a hanging strip swings that is held at its upper end: the first swing of a beam held at one
 // end, which its stiffness and its own weight hanging from it bring back. The fabric's damping holds against the bending
 // only, a time `damping / 2 pi` long, and that makes the swing slower. Length in cm.
@@ -7493,6 +7539,7 @@ int main(int argc,
                 ask([=] { return sewnAsUncut(particles); });
                 ask([=] { return meetByWeight(particles); });
                 ask([=] { return seamWaits(particles); });
+                ask([=] { return seamRoundAnArm(particles); });
             }
             if (wanted("stretch") || only == "strips") {
                 for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {

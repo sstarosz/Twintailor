@@ -10,10 +10,12 @@
 #include <optional>
 #include <vector>
 
+#include "Limb.h"
 #include "Memory.h"
 #include "twintailor/cloth/SimulationWorld.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Mesh.h"
 
 using namespace twintailor;
@@ -216,6 +218,25 @@ TEST_CASE("a seam between pieces that nothing moves waits, and closes when one o
         hold(Mobility::Frozen, Mobility::Frozen);
         REQUIRE(cloth.world.step({}).stitchesShut == cloth.restShape.stitches.size());
     }
+}
+
+TEST_CASE("a seam that starts through an arm comes round it") {
+    TwoPieces cloth(0_cm);
+    constexpr double radius = 4.0_cm;
+    const sim::Body arm = sim::bodyFrom(tests::limb({-10, 0, 0}, {10, 0, 0}, radius, radius, 48));
+    cloth.environment.colliders = {Collider{.geometry = arm.field}};
+    // The held piece is in front of the arm, the free one behind it, and the way from edge to edge goes through its middle.
+    ClothMotion start = cloth.start;
+    for (Vec3& at : start.panels[0].positions) {
+        at = at + Vec3{0, 0.5_cm, radius + 4_mm};
+    }
+    for (Vec3& at : start.panels[1].positions) {
+        at = at - Vec3{0, 2_cm, radius + 4_mm};
+    }
+    cloth.restore(start);
+    cloth.pinAll(cloth.upper);
+    REQUIRE(cloth.stepUntilShut(120).stitchesClosing == 0);
+    REQUIRE(cloth.widestStitch() == 0.0);
 }
 
 TEST_CASE("sewing pushes the cloth nowhere: its middle by weight stays") {
