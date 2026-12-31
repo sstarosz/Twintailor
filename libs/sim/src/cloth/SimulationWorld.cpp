@@ -183,6 +183,53 @@ double turnSeenFirst(const SideAtRest& rest,
     return turn;
 }
 
+// A fold begins where flat cloth is sewn to itself (SolverSettings::foldAsCut). It is the fabric's own bending that begins
+// it, so nothing is pushed: what one particle gets, its neighbours get back. It goes the way the creases there go. Where
+// there are none it goes on as the cloth is turned already, and flat cloth goes to the back: its fronts come together, as
+// in a tuck that is sewn from inside. Returns between how many stitches the cloth is still to fold. O(sides to fold).
+std::size_t beginFolds(JoinedPanels& cloth,
+                       double seconds,
+                       const SolverSettings& settings) {
+    constexpr double asGoodAsFlat = 0.01_rad;
+    std::size_t toBegin = 0;
+    for (OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
+        const std::span<const uint32_t> sides = std::span(cloth.sidesToFold).subspan(stitch.firstToFold, stitch.sidesToFold);
+        const auto turnsWith = [&](uint32_t side) {  // for each radian from the one point to the other
+            const BendResponse& response = cloth.bendsAtRest.responses[side];
+            const Vec2 way = stitch.throughCloth;
+            return (response[0] * way.x * way.x + response[1] * way.y * way.y + response[2] * way.x * way.y) / stitch.clothBetween;
+        };
+        double creased = 0.0;
+        double turned = 0.0;
+        double all = 0.0;
+        for (const uint32_t side : sides) {
+            const double turns = turnsWith(side);
+            const double asCut = cloth.bendsAtRest.sides[side].turn;
+            creased += asCut * turns;
+            turned += (cloth.turns[side] + asCut) * turns;
+            all += turns * turns;
+        }
+        turned = all > 0.0 ? turned / all : 0.0;
+        stitch.drawnFlatTo = 0.0_cm;
+        if (all == 0.0 || std::abs(turned) >= settings.foldBegun) {
+            continue;
+        }
+        const double way = creased != 0.0 ? creased : std::abs(turned) > asGoodAsFlat ? turned : 1.0;
+        for (const uint32_t side : sides) {
+            if (cloth.bendsAtRest.sides[side].turn == 0.0) {
+                cloth.stretch.bent[side].turn = cloth.turns[side] - std::copysign(settings.foldAsCut, way) * turnsWith(side);
+            }
+        }
+        ++toBegin;
+        stitch.flatFor += seconds;
+        if (!stitch.areNeighbours) {
+            const double squeezed = std::max(0.0, stitch.flatFor - settings.bendsAloneFor) * settings.squeezesToFold;
+            stitch.drawnFlatTo = stitch.clothBetween * std::max(settings.squeezedToFold, 1.0 - squeezed);
+        }
+    }
+    return toBegin;
+}
+
 // How many times as hard a fabric holds against a turn made within a part of a step as against the turn itself: its
 // damping holds against the speed of the turning.
 double heldAgainstAChange(double dampingTime,
@@ -1519,7 +1566,8 @@ void drawThreads(JoinedPanels& cloth,
             const double speed = std::max(settings.seamClosesAt, comesTogether + settings.seamGathers * seconds);
             const double drawnIn = std::max(0.0, std::min(stitch.threadLength, apart) - speed * seconds);
             // As they go already they come nearer by themselves: the thread pulls for the rest.
-            stitch.threadLength = std::max(drawnIn, apart - std::max(comesTogether, 0.0) * seconds - mostLonger);
+            stitch.threadLength = std::max({drawnIn, apart - std::max(comesTogether, 0.0) * seconds - mostLonger,
+                                            stitch.drawnFlatTo});
             const double pull = stitch.stiffness * std::max(0.0, apart - stitch.threadLength);
             stitch.pull = stitch.fromAToB * pull;
             stitch.drawnInWhole = false;
@@ -1623,9 +1671,11 @@ void beginPart(JoinedPanels& cloth,
     // right for.
     // TODO(refactor/solver): the threads are not damped yet. Damped as the bends are, the solve of a large cloth
     // needs 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
-    drawThreads(cloth, from, settings, seconds);
     strainTriangles(cloth, from, seconds);
     bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
+    const std::size_t toBegin = beginFolds(cloth, seconds, settings);
+    stepInOut.foldsToBegin = p == parts - 1 ? stepInOut.foldsToBegin + toBegin : 0;
+    drawThreads(cloth, from, settings, seconds);
     fillPulls(cloth, seconds);
     particlesAlone(cloth.stretch, cloth.masses);
     addTime(stepInOut, StepPart::Lengths, clock);
@@ -1790,6 +1840,38 @@ void endContacts(std::span<JoinedPanels> cloths,
 bool pulls(const JoinedPanels& cloth,
            const OpenStitch& stitch) {
     return cloth.inverseMasses[stitch.a] > 0.0 || cloth.inverseMasses[stitch.b] > 0.0;
+}
+
+// The sides of a panel that lie between the two points a stitch joins: in the circle that has both on its rim, or
+// that reaches the next particles around where that is larger. It is asked before any particle became another's.
+// O(sides of the panel + open stitches).
+void findSidesToFold(JoinedPanels& cloth,
+                     uint32_t index,
+                     const PanelMesh& mesh,
+                     const Stitch& stitch) {
+    const JoinedPanel& panel = cloth.panels[index];
+    const uint32_t a = panel.firstPoint + stitch.pointA, b = panel.firstPoint + stitch.pointB;
+    const auto open = std::ranges::find_if(cloth.openStitches, [&](const OpenStitch& each) { return each.a == a && each.b == b; });
+    const Vec2 from = mesh.points[stitch.pointA], way = mesh.points[stitch.pointB] - from;
+    if (open == cloth.openStitches.end() || length(way) == 0.0) {
+        return;
+    }
+    const auto [warp, weft] = threadsOfPattern(mesh);
+    open->clothBetween = length(way);
+    open->areNeighbours = length(way) < 1.5 * mesh.particleDistance;
+    open->throughCloth = Vec2{dot(way, warp), dot(way, weft)} * (1.0 / length(way));
+    const double around = std::max(length(way) / 2.0, 1.5 * mesh.particleDistance);
+    open->firstToFold = static_cast<uint32_t>(cloth.sidesToFold.size());
+    for (uint32_t s = panel.firstSide; s < panel.firstSide + panel.sides; ++s) {
+        if (cloth.seamSideOf[s] == JoinedPanels::notOfASeam) {
+            const SideAtRest& side = cloth.bendsAtRest.sides[s];
+            const Vec2 middle = (mesh.points[side.a - panel.firstPoint] + mesh.points[side.b - panel.firstPoint]) * 0.5;
+            if (length(middle - (from + way * 0.5)) <= around) {
+                cloth.sidesToFold.push_back(s);
+            }
+        }
+    }
+    open->sidesToFold = static_cast<uint32_t>(cloth.sidesToFold.size()) - open->firstToFold;
 }
 
 // The stitches whose thread pulls first, those that wait after them. When something is held or let go. O(particles).
@@ -2635,6 +2717,11 @@ void SimulationWorld::prepare(ClothMotion motion) {
         sortStitches(cloth);
     }
     prepareBends();
+    for (const Stitch& stitch : m_scene.restShape->stitches) {
+        if (stitch.panelA == stitch.panelB && m_places[stitch.panelA].cloth != Place::none) {
+            findSidesToFold(m_cloths[m_places[stitch.panelA].cloth], m_places[stitch.panelA].index, *panels[stitch.panelA].mesh, stitch);
+        }
+    }
     // The turns of the drape, and of cloth that has none yet as it is seen now.
     for (JoinedPanels& cloth : m_cloths) {
         giveUpTrianglesSewnAway(cloth);

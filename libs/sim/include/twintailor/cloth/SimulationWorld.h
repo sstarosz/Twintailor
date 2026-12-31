@@ -135,6 +135,17 @@ struct SolverSettings {
     // Two particles nearer than this are sewn: from then on they are one. It is less than a cloth is thick, and more than
     // a solve that stops at its limit of iterations leaves undone in cloth that lies in creases (about 0.03 cm).
     double seamMeets = 0.05_cm;
+    // Cloth that lies exactly flat has no way to begin a fold, however hard it is squeezed in its plane. Where a thread
+    // draws two points of a panel together, the cloth between them bends as if it had been cut with foldAsCut of turn from
+    // the one to the other, until it is turned by foldBegun (beginFolds).
+    double foldAsCut = 1.0_rad;
+    double foldBegun = 0.1_rad;
+    // Until then the thread draws that cloth taut and no more: squeezed hard it would crumple before it folds, and be in
+    // its own way. Cloth that is still flat after bendsAloneFor, as its weight holds it so, is squeezed too: by
+    // squeezesToFold of its length each second, down to squeezedToFold of it. Cloth that has no room to fold stays so.
+    double bendsAloneFor = 0.2_s;
+    double squeezesToFold = 0.05;
+    double squeezedToFold = 0.98;
     // Cloth is seen by other cloth from this far beyond what their fabrics need between them.
     double clothSeenBeyondThickness = 0.5_cm;
     // Two cloths that are this much nearer than their fabrics need, or less, are as near as they need to be: the
@@ -205,6 +216,7 @@ struct Diagnostics {
     std::size_t broughtOut = 0;       // particles that the repair moved out of the floor or the avatar
     std::size_t squeezed = 0;         // particles held between two parts of the skin after the step (Plane::squeezed)
     std::size_t stitchesClosing = 0;  // whose thread pulls, after the step
+    std::size_t foldsToBegin = 0;     // of those closing: between them the cloth lies flat still (SolverSettings::foldAsCut)
     std::size_t stitchesWaiting = 0;  // between cloth that nothing moves
     std::size_t stitchesShut = 0;     // whose particles are one: nothing of the step is for them
     // Of those closing: near enough to shut, and open because cloth would go through cloth as their two particles become one.
@@ -406,6 +418,14 @@ struct OpenStitch {
     double stiffness = 0.0;  // dyn for each cm the thread is pulled longer: as 1 cm of the softer of the two cloths
     double mostPull = 0.0;   // dyn, for a stretch of the softer of the two cloths of 1 (SolverSettings::seamStretchesAtMost)
     double threadLength = std::numeric_limits<double>::infinity();  // drawn in as far as this
+    // The cloth that has to fold where both are points of one panel: how much of it lies from the one to the other in the
+    // pattern, which way as its warp and its weft go, and which sides are there (JoinedPanels::sidesToFold).
+    double clothBetween = 0.0_cm;
+    Vec2 throughCloth{};  // 1 long
+    uint32_t firstToFold = 0, sidesToFold = 0;
+    bool areNeighbours = false;   // no particle is between them: the cloth folds around them, and nothing is in the way
+    double flatFor = 0.0_s;       // how long that cloth lies flat while the thread pulls
+    double drawnFlatTo = 0.0_cm;  // how near the thread draws them while it does; 0: as near as it can
     bool drawnInWhole = false;
     // As a part of the step begins.
     Vec3 between{};                              // from a to b, once it is drawn in whole
@@ -489,6 +509,7 @@ struct JoinedPanels {
     BendsAtRest bendsAtRest;    // its sides by their particles
     std::vector<double> turns;  // of each side
 
+    std::vector<uint32_t> sidesToFold;  // of one open stitch after the other: OpenStitch::firstToFold
     std::vector<SeamSide> seamSides;
     std::vector<uint32_t> seamSideOf;  // of each side: its place in `seamSides`, or notOfASeam
     static constexpr uint32_t notOfASeam = 0xffffffff;

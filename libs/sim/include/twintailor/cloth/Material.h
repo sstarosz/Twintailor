@@ -45,6 +45,11 @@ struct TriangleAtRest {
     double area = 0.0;  // cm²; 0: it has no cloth, and no threads
 };
 
+struct ThreadsOfPattern {
+    Vec2 warp, weft;
+};
+ThreadsOfPattern threadsOfPattern(const PanelMesh& mesh);
+
 // O(triangles).
 std::vector<TriangleAtRest> trianglesAtRest(const PanelMesh& mesh);
 

@@ -852,6 +852,201 @@ TEST_CASE("In the step, cloth that stops where it was not foreseen to is not gon
     }
 }
 
+namespace {
+
+constexpr uint32_t rowOfSheet = 13;  // particles
+
+uint32_t at(uint32_t row,
+            uint32_t column) {
+    return row * rowOfSheet + column;
+}
+
+// Six stitches one beside the other, which draw two columns of a sheet together.
+struct Tuck {
+    uint32_t left = 4, wide = 4, row = 3;
+};
+
+Sheet flatSheet(Vec2 moved = {}) {
+    return {.height = 50.0_cm, .side = 12.0_cm, .moved = moved, .particleDistance = 1.0_cm, .meshed = Meshed::InRows};
+}
+
+// A sheet of 12 cm, exactly flat, with nothing that pulls at it but the threads of the tuck. The others come after it.
+Sheets flatWithATuck(const Tuck& tuck = {},
+                     std::vector<Sheet> others = {}) {
+    others.insert(others.begin(), flatSheet());
+    Sheets sheets(others, Laid::Exactly);
+    sheets.environment.ground.enabled = false;
+    sheets.environment.gravity = {};
+    for (uint32_t row = tuck.row; row < tuck.row + 6; ++row) {
+        sheets.restShape.stitches.push_back(
+            {.panelA = 0, .pointA = at(row, tuck.left), .panelB = 0, .pointB = at(row, tuck.left + tuck.wide), .seam = {}});
+    }
+    return sheets;
+}
+
+void crease(Sheets& sheets,
+            const Tuck& tuck,
+            uint32_t column,
+            double angle) {
+    PanelMesh creased = *sheets.restShape.panels[0].mesh;
+    creased.creases.push_back({.start = creased.points[at(tuck.row, column)],
+                               .end = creased.points[at(tuck.row + 5, column)],
+                               .angle = angle,
+                               .endAngle = angle});
+    for (uint32_t row = tuck.row; row < tuck.row + 5; ++row) {
+        creased.hinges.push_back({.a = at(row, column), .b = at(row + 1, column), .crease = 0});
+    }
+    sheets.restShape.panels[0].mesh = std::make_shared<const PanelMesh>(std::move(creased));
+}
+
+// cm, how far the cloth of the tuck stands out to the back of the two columns that are sewn, on average.
+double standsOutToTheBack(const Sheets& sheets,
+                          const Tuck& tuck = {},
+                          Vec3 back = {0, 1, 0}) {
+    const std::vector<Vec3> now = sheets.at(0);
+    double by = 0.0;
+    for (uint32_t row = tuck.row; row < tuck.row + 6; ++row) {
+        const Vec3 sewn = (now[at(row, tuck.left)] + now[at(row, tuck.left + tuck.wide)]) * 0.5;
+        for (uint32_t column = tuck.left + 1; column < tuck.left + tuck.wide; ++column) {
+            by += dot(back, now[at(row, column)] - sewn);
+        }
+    }
+    return by / (6.0 * (tuck.wide - 1));
+}
+
+}  // namespace
+
+TEST_CASE("A tuck in exactly flat cloth folds to the back and shuts, whichever way the cloth is turned in the world",
+          "[protection][flat]") {
+    const Vec3 axis = Vec3{1.0, 2.0, -0.5} * (1.0 / length(Vec3{1.0, 2.0, -0.5}));
+    for (const double by : {0.0, 0.7, 2.0, 4.4}) {
+        CAPTURE(by);
+        const auto turned = [&](Vec3 each) {
+            return each * std::cos(by) + cross(axis, each) * std::sin(by) + axis * (dot(axis, each) * (1.0 - std::cos(by)));
+        };
+        Sheets sheets = flatWithATuck();
+        std::ranges::transform(sheets.start.panels[0].positions, sheets.start.panels[0].positions.begin(), turned);
+        sheets.begin();
+        EXPECT((sheets.world.step({}).foldsToBegin == 6), "the solver begins the fold");
+        const Stepped stepped = stepAndCheck(sheets, 25);
+        EXPECT((stepped.last.stitchesClosing == 0 && stepped.last.foldsToBegin == 0), "it is shut, and nothing bends it any more");
+        EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+        EXPECT((standsOutToTheBack(sheets, {}, turned({0, 1, 0})) > 0.5_cm), "it stands out to the back");
+    }
+}
+
+TEST_CASE("A narrow tuck, a wide one and one at the edge of flat cloth fold and shut too",
+          "[protection][flat]") {
+    for (const Tuck& tuck : {Tuck{.left = 5, .wide = 2}, Tuck{.left = 2, .wide = 3, .row = 0}, Tuck{.left = 3, .wide = 6, .row = 7}}) {
+        CAPTURE(tuck.left, tuck.wide, tuck.row);
+        Sheets sheets = flatWithATuck(tuck);
+        sheets.begin();
+        const Stepped stepped = stepAndCheck(sheets, 25);
+        EXPECT((stepped.last.stitchesClosing == 0), "it is shut");
+        EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+        EXPECT((standsOutToTheBack(sheets, tuck) > 0.2_cm), "it stands out to the back");
+    }
+}
+
+TEST_CASE("A tuck in exactly flat cloth folds the way its crease goes, wherever in the tuck that is",
+          "[protection][flat]") {
+    for (const double angle : {60.0, -60.0}) {
+        for (const uint32_t column : {5U, 6U}) {
+            CAPTURE(angle, column);
+            Sheets sheets = flatWithATuck();
+            crease(sheets, {}, column, angle);
+            sheets.begin();
+            const Stepped stepped = stepAndCheck(sheets, 25);
+            EXPECT((stepped.last.stitchesClosing == 0), "it is shut");
+            EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+            EXPECT((standsOutToTheBack(sheets) * angle / 60.0 > 0.2_cm), "with its fronts together it stands out to the back");
+        }
+    }
+}
+
+TEST_CASE("A tuck across flat cloth that hangs, and that its weight holds flat, folds and shuts",
+          "[protection][flat]") {
+    Sheet hangs = flatSheet();
+    hangs.lies = Lies::Upright;
+    Sheets sheets({hangs}, Laid::Exactly);
+    sheets.environment.ground.enabled = false;
+    for (uint32_t column = 3; column < 9; ++column) {
+        sheets.restShape.stitches.push_back({.panelA = 0, .pointA = at(4, column), .panelB = 0, .pointB = at(8, column), .seam = {}});
+    }
+    sheets.begin();
+    for (uint32_t column = 0; column < rowOfSheet; ++column) {
+        sheets.world.pin({sheets.restShape.panels[0].id, at(12, column)});
+    }
+    const Stepped stepped = stepAndCheck(sheets, 60);
+    EXPECT((stepped.last.stitchesClosing == 0), "it is shut");
+    EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+}
+
+TEST_CASE("Flat cloth that is sewn to flat cloth, and needs no fold, stays as it is",
+          "[protection][flat]") {
+    std::vector<Vec3> without;
+    for (const double asCut : {0.0, SolverSettings{}.foldAsCut}) {
+        Sheets two({flatSheet(), flatSheet({0, 15.0_cm})}, Laid::Exactly);
+        two.environment.ground.enabled = false;
+        two.environment.gravity = {};
+        for (uint32_t column = 0; column < rowOfSheet; ++column) {
+            two.restShape.stitches.push_back({.panelA = 0, .pointA = at(12, column), .panelB = 1, .pointB = at(0, column), .seam = {}});
+        }
+        two.begin();
+        SolverSettings settings;
+        settings.foldAsCut = asCut;
+        Diagnostics last;
+        for (int step = 0; step < 15; ++step) {
+            last = two.world.step(settings);
+            CHECK(last.foldsToBegin == 0);
+        }
+        EXPECT((last.stitchesClosing == 0), "it is sewn");
+        const std::vector<Vec3> now = two.at(0);
+        EXPECT((std::ranges::all_of(now, [](Vec3 each) { return each.y == 50.0_cm; })), "it is exactly flat still");
+        EXPECT((without.empty() || now == without), "and to the last digit where it is without the start of folds");
+        without = now;
+    }
+}
+
+TEST_CASE("A tuck in exactly flat cloth folds and shuts beside a seam that is sewn already",
+          "[protection][flat]") {
+    const Tuck tuck{.row = 6};
+    Sheets two = flatWithATuck(tuck, {flatSheet({0, 12.0_cm})});
+    for (uint32_t column = 0; column < rowOfSheet; ++column) {
+        two.restShape.stitches.push_back({.panelA = 0, .pointA = at(12, column), .panelB = 1, .pointB = at(0, column), .seam = {}});
+    }
+    two.begin();
+    const Stepped stepped = stepAndCheck(two, 25);
+    EXPECT((stepped.last.stitchesClosing == 0), "it is shut");
+    EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+    EXPECT((standsOutToTheBack(two, tuck) > 0.5_cm), "it stands out to the back");
+    for (uint32_t column = 0; column < rowOfSheet; ++column) {
+        CHECK(two.at(0)[at(12, column)] == two.at(1)[at(0, column)]);
+    }
+}
+
+TEST_CASE("A tuck with other cloth in the way of its fold goes through none of it",
+          "[protection][flat]") {
+    const auto frozen = [](double height) {
+        return Sheet{.height = height, .mobility = Mobility::Frozen, .side = 24.0_cm, .moved = {-6.0_cm, -6.0_cm}};
+    };
+    SECTION("behind it: it moves away from that, and shuts") {
+        Sheets sheets = flatWithATuck({}, {frozen(50.12_cm)});
+        sheets.begin();
+        const Stepped stepped = stepAndCheck(sheets, 25);
+        EXPECT((stepped.last.stitchesClosing == 0), "it is shut");
+        EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+    }
+    SECTION("on both sides, with no room between them for a fold: it stays open, and the solver says why") {
+        Sheets sheets = flatWithATuck({}, {frozen(50.105_cm), frozen(49.895_cm)});
+        sheets.begin();
+        const Stepped stepped = stepAndCheck(sheets, 60);
+        EXPECT((stepped.last.finite && stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+        EXPECT((stepped.last.stitchesClosing == 6 && stepped.last.foldsToBegin == 6), "all its cloth is still to fold");
+        EXPECT((stepped.last.shortened.particlesShortened == 0), "and it lies calm");
+    }
+}
+
 TEST_CASE("The check of the tests looks at every place a step puts the cloth at",
           "[protection]") {
     SECTION("cloth that goes through cloth and comes back in the same step") {

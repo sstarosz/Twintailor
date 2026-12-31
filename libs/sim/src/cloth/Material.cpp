@@ -33,16 +33,12 @@ StretchStiffness stretchStiffnessOf(const PanelMesh& fabric) {
 
 namespace {
 
-struct ThreadsOfPattern {
-    Vec2 warp, weft;
-};
+}  // namespace
 
 ThreadsOfPattern threadsOfPattern(const PanelMesh& mesh) {
     const double grain = radians(mesh.grain);
     return {{-std::sin(grain), std::cos(grain)}, {std::cos(grain), std::sin(grain)}};
 }
-
-}  // namespace
 
 std::vector<TriangleAtRest> trianglesAtRest(const PanelMesh& mesh) {
     const auto [warp, weft] = threadsOfPattern(mesh);
