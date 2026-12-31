@@ -544,13 +544,14 @@ private:
     std::vector<ClothContact> m_contactsBefore;  // of the step before
     // A particle near a triangle.
     struct NearestOnTriangle {
-        std::array<uint32_t, 3> ofWhat{};   // A's surface and particle, and B's surface
         uint32_t pair = 0;
+        uint32_t surfaceB = 0;
         std::array<uint32_t, 3> corners{};  // of the triangle
-        std::array<bool, 3> made{};         // which of them the nearest point is made of
-        auto operator<=>(const NearestOnTriangle&) const = default;
+        std::uint8_t made = 0;              // a bit for each of them that the nearest point is made of
     };
-    std::vector<NearestOnTriangle> m_nearestOnTriangles;
+    std::vector<NearestOnTriangle> m_nearestOnTriangles;  // those of one particle or inner point together
+    // The first number of each surface's particles and inner points, and where the pairs of each begin.
+    std::vector<uint32_t> m_firstOfPoint, m_firstNearestOfPoint, m_nextNearestOfPoint;
     std::vector<std::uint8_t> m_pairSaysTheSame;  // of each pair of the search: another one stands for this touch
     void findPairsThatSayTheSame();
     void makeContacts(const SolverSettings& settings,

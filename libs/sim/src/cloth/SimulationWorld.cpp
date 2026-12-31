@@ -2784,44 +2784,60 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
 // The nearest is found among all pairs, and whether it presses is asked after (NearPair::pressesApart): beside an open
 // edge the nearest pair presses nothing, and no farther one presses in its place.
 // Of two that have each other's nearest point, which is then one point, the lower pair stays.
-// O(pairs x log pairs), and for each particle the square of the triangles it is near.
+// O(pairs + particles + triangles), and for each particle the square of the triangles it is near.
 void SimulationWorld::findPairsThatSayTheSame() {
-    constexpr uint32_t innerPoint = 0x80000000U;  // beside a particle of the same number
     const std::vector<NearPair>& pairs = m_nearCloth.pairs();
     m_pairSaysTheSame.assign(pairs.size(), 0);
-    m_nearestOnTriangles.clear();
+    // Each particle and each inner point of each surface has a number, and its pairs are put together by counting them.
+    m_firstOfPoint.assign(1, 0);
+    for (const ClothSurface& surface : m_surfaces) {
+        m_firstOfPoint.push_back(m_firstOfPoint.back() + static_cast<uint32_t>(surface.positions.size() + 3 * surface.triangles.size()));
+    }
+    const auto pointOf = [&](const NearPair& pair) {
+        const bool inner = pair.kind == NearPair::Kind::PointAndTriangle;
+        return m_firstOfPoint[pair.surfaceA] + (inner ? static_cast<uint32_t>(m_surfaces[pair.surfaceA].positions.size()) : 0U) + pair.featureA;
+    };
+    m_firstNearestOfPoint.assign(m_firstOfPoint.back() + 1, 0);
+    for (const NearPair& pair : pairs) {
+        if (pair.kind != NearPair::Kind::SideAndSide) {
+            ++m_firstNearestOfPoint[pointOf(pair) + 1];
+        }
+    }
+    std::partial_sum(m_firstNearestOfPoint.begin(), m_firstNearestOfPoint.end(), m_firstNearestOfPoint.begin());
+    m_nearestOnTriangles.resize(m_firstNearestOfPoint.back());
+    m_nextNearestOfPoint.assign(m_firstNearestOfPoint.begin(), m_firstNearestOfPoint.end() - 1);
     for (uint32_t i = 0; i < pairs.size(); ++i) {
         const NearPair& pair = pairs[i];
         if (pair.kind != NearPair::Kind::SideAndSide) {
             const std::size_t b = pair.particlesOfA();
-            const uint32_t point = pair.kind == NearPair::Kind::PointAndTriangle ? innerPoint | pair.featureA : pair.featureA;
-            m_nearestOnTriangles.push_back({.ofWhat = {pair.surfaceA, point, pair.surfaceB},
-                                            .pair = i,
-                                            .corners = {pair.particles[b], pair.particles[b + 1], pair.particles[b + 2]},
-                                            .made = {pair.shares[b] > 0.0, pair.shares[b + 1] > 0.0, pair.shares[b + 2] > 0.0}});
+            m_nearestOnTriangles[m_nextNearestOfPoint[pointOf(pair)]++] = {
+                .pair = i,
+                .surfaceB = pair.surfaceB,
+                .corners = {pair.particles[b], pair.particles[b + 1], pair.particles[b + 2]},
+                .made = static_cast<std::uint8_t>((pair.shares[b] > 0.0 ? 1 : 0) | (pair.shares[b + 1] > 0.0 ? 2 : 0) | (pair.shares[b + 2] > 0.0 ? 4 : 0))};
         }
     }
-    std::ranges::sort(m_nearestOnTriangles);
     // Whether `other` has every particle that the nearest point of `one` is made of.
     const auto hasNearestOf = [](const NearestOnTriangle& other, const NearestOnTriangle& one) {
         for (std::size_t k = 0; k < 3; ++k) {
-            if (one.made[k] && std::ranges::find(other.corners, one.corners[k]) == other.corners.end()) {
+            if ((one.made >> k & 1U) && other.corners[0] != one.corners[k] && other.corners[1] != one.corners[k] && other.corners[2] != one.corners[k]) {
                 return false;
             }
         }
         return true;
     };
-    for (auto first = m_nearestOnTriangles.begin(); first != m_nearestOnTriangles.end();) {
-        const auto last = std::find_if(first, m_nearestOnTriangles.end(), [&](const NearestOnTriangle& each) { return each.ofWhat != first->ofWhat; });
+    for (std::size_t point = 0; point + 1 < m_firstNearestOfPoint.size(); ++point) {
+        const auto first = m_nearestOnTriangles.begin() + m_firstNearestOfPoint[point];
+        const auto last = m_nearestOnTriangles.begin() + m_firstNearestOfPoint[point + 1];
         for (auto one = first; one != last; ++one) {
             for (auto other = first; other != last; ++other) {
-                if (other != one && hasNearestOf(*other, *one) && !(hasNearestOf(*one, *other) && one->pair < other->pair)) {
+                if (other != one && other->surfaceB == one->surfaceB && hasNearestOf(*other, *one) &&
+                    !(hasNearestOf(*one, *other) && one->pair < other->pair)) {
                     m_pairSaysTheSame[one->pair] = 1;
                     break;
                 }
             }
         }
-        first = last;
     }
 }
 
@@ -2837,18 +2853,28 @@ std::array<uint32_t, 3> triangleOfB(const ClothContact& contact) {
 
 std::size_t pressOnAsBefore(std::span<const ClothContact> before,
                             std::span<ClothContact> nowInOut) {
+    // The places of a contact as one number: contacts of other places may have the same, and are told apart after.
+    const auto numberOf = [](const ClothContact& contact) {
+        std::uint64_t number = static_cast<std::uint64_t>(contact.kind);
+        for (const uint32_t place : contact.places) {
+            number = (number ^ place) * 0x9E3779B97F4A7C15ULL;
+            number ^= number >> 32U;
+        }
+        return number;
+    };
     struct Kept {
-        const ClothContact* contact = nullptr;
+        std::uint64_t number = 0;
+        uint32_t contact = 0;  // in `before`: those of one number in their order
         bool given = false;
+        auto operator<=>(const Kept&) const = default;
     };
     std::vector<Kept> kept;
-    for (const ClothContact& contact : before) {
-        if (contact.pushes > 0.0) {
-            kept.push_back({&contact});
+    for (uint32_t i = 0; i < before.size(); ++i) {
+        if (before[i].pushes > 0.0) {
+            kept.push_back({numberOf(before[i]), i});
         }
     }
-    const auto placesOf = [](const Kept& each) { return std::pair(each.contact->places, each.contact->kind); };
-    std::ranges::stable_sort(kept, {}, placesOf);
+    std::ranges::sort(kept);
     std::size_t goOn = 0;
     // First every contact has what it had on the triangle it is still on, then what has come over the next triangle.
     for (const bool onTheSameTriangle : {true, false}) {
@@ -2858,15 +2884,16 @@ std::size_t pressOnAsBefore(std::span<const ClothContact> before,
                 continue;
             }
             const std::array<uint32_t, 3> triangle = triangleOfB(contact);
-            for (Kept& each : std::ranges::equal_range(kept, std::pair(contact.places, contact.kind), {}, placesOf)) {
-                if (each.given || dot(each.contact->fromBToA, contact.fromBToA) <= 0.0) {
+            for (Kept& each : std::ranges::equal_range(kept, numberOf(contact), {}, &Kept::number)) {
+                const ClothContact& was = before[each.contact];
+                if (each.given || was.places != contact.places || was.kind != contact.kind || dot(was.fromBToA, contact.fromBToA) <= 0.0) {
                     continue;
                 }
-                const auto particlesOfBoth = ofSides ? 3 : std::ranges::count_if(triangleOfB(*each.contact), [&](uint32_t particle) {
+                const auto particlesOfBoth = ofSides ? 3 : std::ranges::count_if(triangleOfB(was), [&](uint32_t particle) {
                     return std::ranges::find(triangle, particle) != triangle.end();
                 });
                 if (particlesOfBoth >= (onTheSameTriangle ? 3 : 1)) {
-                    contact.pushes = each.contact->pushes;
+                    contact.pushes = was.pushes;
                     each.given = true;
                     ++goOn;
                     break;
