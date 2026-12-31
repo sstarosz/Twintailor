@@ -265,6 +265,65 @@ TEST_CASE("a point sewn to others of its own piece, as in a pleat and a dart, is
     }
 }
 
+TEST_CASE("a point sewn to others of its own piece is shut where the cloth is not flat too") {
+    // As the test before, with cloth that is a little wavy: it can fold where it is sewn to itself, and need not go through
+    // itself in its own plane.
+    for (const std::vector<std::size_t>& others : {std::vector<std::size_t>{1, 2}, std::vector<std::size_t>{5}}) {
+        for (const uint32_t point : {3U, 24U, 33U}) {
+            CAPTURE(point, others);
+            TwoPieces cloth(5_cm);
+            const PanelMesh& mesh = *cloth.restShape.panels[1].mesh;
+            std::vector<uint32_t> nearest(mesh.points.size());
+            std::ranges::iota(nearest, 0U);
+            std::ranges::sort(nearest, {}, [&](uint32_t other) { return length(mesh.points[other] - mesh.points[point]); });
+            for (const std::size_t other : others) {
+                cloth.restShape.stitches.push_back(Stitch{1, point, 1, nearest[other], {}});
+            }
+            ClothMotion wavy = cloth.start;
+            for (PanelMotion& panel : wavy.panels) {
+                for (Vec3& at : panel.positions) {
+                    at.z = 0.05_cm * std::sin(1.3 * at.x + 0.7 * at.y);
+                }
+            }
+            cloth.restore(wavy);
+            cloth.pinTheTop();
+            REQUIRE(cloth.stepUntilShut(30).stitchesClosing == 0);
+            REQUIRE(cloth.widestStitch() == 0.0);
+        }
+    }
+}
+
+TEST_CASE("a seam does not shut through cloth that lies between its two edges") {
+    // A third piece lies flat across the gap of 2 cm, halfway, wider than the seam is long, and is held. The thread pulls
+    // far harder than cloth presses on cloth: only that cloth may not go through cloth keeps the edges on their sides.
+    constexpr double heightBetween = -1_cm;
+    TwoPieces cloth(2_cm);
+    const PanelId between =
+        cloth.document.add(Panel{.name = "between", .particleDistance = 1_cm, .fabric = cloth.document.add(Fabric{})});
+    cloth.document.add(between, Rect{.width = 16_cm, .height = 6_cm});
+    ClothMesh mesh = sim::meshOf(cloth.document, evaluate(cloth.document));
+    PanelMesh& flat = mesh.panels.back();
+    REQUIRE(flat.panel == between);
+    PanelMotion& motion = cloth.start.panels.emplace_back(PanelMotion{.id = between, .positions = {}, .velocities = {}});
+    for (const Vec2 point : flat.points) {
+        motion.positions.push_back({point.x - 8_cm, heightBetween, point.y - 3_cm});
+    }
+    motion.velocities.assign(motion.positions.size(), Vec3{});
+    cloth.restShape.panels.push_back({.id = between, .mesh = std::make_shared<const PanelMesh>(std::move(flat)), .arrangement = {}});
+    cloth.restore(cloth.start);
+    cloth.pinTheTop();
+    cloth.pinAll(between);
+    for (int step = 0; step < 20; ++step) {
+        CAPTURE(step);
+        const Diagnostics taken = cloth.world.step({});
+        REQUIRE(taken.stitchesShut == 0);
+        REQUIRE(std::ranges::all_of(cloth.at(0), [&](Vec3 at) { return at.y > heightBetween; }));
+        REQUIRE(std::ranges::all_of(cloth.at(1), [&](Vec3 at) { return at.y < heightBetween; }));
+    }
+    // And the thread has drawn the edges as near as the cloth between lets them.
+    REQUIRE(cloth.widestStitch() < 0.5_cm);
+}
+
 TEST_CASE("a seam's fold turns the cloth to its side before the seam is shut") {
     double lowerGoes = 0.0;
     for (const double fold : {90.0, -90.0}) {

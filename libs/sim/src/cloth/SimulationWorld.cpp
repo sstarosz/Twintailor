@@ -1973,12 +1973,13 @@ void giveUpTrianglesSewnAway(JoinedPanels& cloth) {
 }
 
 // Sewing ends here, stitch by stitch: the two particles of each open stitch that met become one, for good, and the
-// stitch is gone. Of two that nothing moves none is moved: they stay two. O(open stitches), and O(particles +
-// triangles) in a step in which any met; nothing once all are shut.
+// stitch is gone. Of two that nothing moves none is moved: they stay two, and so do two with cloth between them.
+// O(open stitches), and O(particles + triangles) in a step in which any met; nothing once all are shut.
 bool shutStitchesThatMet(JoinedPanels& cloth,
                          double meets) {
     const auto met = [&](const OpenStitch& stitch) {
-        return pulls(cloth, stitch) && length(cloth.positions[stitch.b] - cloth.positions[stitch.a]) <= meets;
+        return pulls(cloth, stitch) && !stitch.clothIsBetween &&
+               length(cloth.positions[stitch.b] - cloth.positions[stitch.a]) <= meets;
     };
     if (std::ranges::none_of(cloth.openStitches, met)) {
         return false;
@@ -2762,6 +2763,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     endContacts(m_cloths, m_contacts, part, diagnostics);
     addTime(diagnostics, StepPart::ClothOnCloth, clock);
     clock = std::chrono::steady_clock::now();
+    findStitchesWithClothBetween(settings.seamMeets);
     for (JoinedPanels& cloth : m_cloths) {
         if (!cloth.openStitches.empty()) {
             const bool shut = shutStitchesThatMet(cloth, settings.seamMeets);
@@ -3097,6 +3099,66 @@ void SimulationWorld::keepClothFromCloth(int p,
     } else {
         for (const auto& [surface, particle] : m_protection.particlesShortened()) {
             arrive(m_cloths[surface], particle);
+        }
+    }
+}
+
+// Whether the straight way from a place to another goes through a triangle, its sides and corners too. O(1).
+bool goesThrough(Vec3 from,
+                 Vec3 to,
+                 Vec3 a,
+                 Vec3 b,
+                 Vec3 c) {
+    const Vec3 face = cross(b - a, c - a);
+    const double begins = dot(from - a, face), ends = dot(to - a, face);
+    if (begins * ends > 0.0 || begins == ends) {
+        return false;  // on one side of it, or along it
+    }
+    const Vec3 at = from + (to - from) * (begins / (begins - ends));
+    return dot(cross(b - a, at - a), face) >= 0.0 && dot(cross(c - b, at - b), face) >= 0.0 && dot(cross(a - c, at - c), face) >= 0.0;
+}
+
+// Which stitches have cloth between their two ends: cloth may lie between two edges that are sewn, and a thread that
+// pulls far harder than cloth presses draws them to it from both sides, nearer to each other than a seam needs to shut.
+// The two becoming one would be cloth going through cloth. The triangles are those the search gave as near an end.
+// O(pairs to protect), and for those at an end of a stitch that met, the open stitches.
+void SimulationWorld::findStitchesWithClothBetween(double meets) {
+    bool anyMet = false;
+    m_endOfAStitchThatMet.resize(m_cloths.size());
+    for (std::size_t c = 0; c < m_cloths.size(); ++c) {
+        JoinedPanels& cloth = m_cloths[c];
+        m_endOfAStitchThatMet[c].assign(cloth.positions.size(), 0);
+        for (OpenStitch& stitch : cloth.openStitches) {
+            stitch.clothIsBetween = false;
+            if (length(cloth.positions[stitch.b] - cloth.positions[stitch.a]) <= meets) {
+                m_endOfAStitchThatMet[c][stitch.a] = m_endOfAStitchThatMet[c][stitch.b] = 1;
+                anyMet = true;
+            }
+        }
+    }
+    if (!anyMet) {
+        return;
+    }
+    const auto positionsOf = [&](uint32_t surface) -> std::span<const Vec3> {
+        return surface < m_cloths.size() ? std::span<const Vec3>(m_cloths[surface].positions)
+                                         : std::span<const Vec3>(m_unmoved.panels[m_unmovedSurfaces[surface - m_cloths.size()]].positions);
+    };
+    for (const PairToProtect& pair : m_nearCloth.pairsToProtect()) {
+        if (pair.kind != PairToProtect::Kind::ParticleAndTriangle || pair.surfaceA >= m_cloths.size() ||
+            m_endOfAStitchThatMet[pair.surfaceA][pair.particles[0]] == 0) {
+            continue;
+        }
+        JoinedPanels& cloth = m_cloths[pair.surfaceA];
+        const std::span<const Vec3> ofTriangle = positionsOf(pair.surfaceB);
+        const auto isACorner = [&](uint32_t particle) {
+            return pair.surfaceB == pair.surfaceA && std::ranges::contains(pair.particles | std::views::drop(1), particle);
+        };
+        for (OpenStitch& stitch : cloth.openStitches) {
+            if ((stitch.a == pair.particles[0] && !isACorner(stitch.b)) || (stitch.b == pair.particles[0] && !isACorner(stitch.a))) {
+                stitch.clothIsBetween = stitch.clothIsBetween ||
+                                        goesThrough(cloth.positions[stitch.a], cloth.positions[stitch.b], ofTriangle[pair.particles[1]],
+                                                    ofTriangle[pair.particles[2]], ofTriangle[pair.particles[3]]);
+            }
         }
     }
 }

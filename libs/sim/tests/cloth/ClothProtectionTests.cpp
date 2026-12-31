@@ -593,6 +593,17 @@ TEST_CASE("Protection takes nothing from cloth that does not come nearer",
     }
 }
 
+TEST_CASE("Cloth that comes at a slant comes no nearer than is safe either",
+          "[protection]") {
+    // A sheet of 6 cm comes down at a slant on one of 24 cm that stands, with nothing but Protection to stop it.
+    for (const int parts : {2, 3, 4, 10, 40}) {
+        CAPTURE(parts);
+        const Flown flown = fly({sheetAt({0, 0, 0}, {}, 12), sheetAt({1, 0.3, 1}, {100, -100, 0})}, parts);
+        EXPECT((flown.met == nothingMet), "nothing goes through");
+        EXPECT((flown.nearest > 0.01 - 1e-9), "and no two places are nearer than is safe");
+    }
+}
+
 TEST_CASE("Cloth that begins nearer than is safe is not pushed, and comes no nearer",
           "[protection]") {
     // Half of what is safe apart, and not through each other.

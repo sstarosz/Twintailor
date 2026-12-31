@@ -403,6 +403,7 @@ struct OpenStitch {
     double mostPull = 0.0;   // dyn, for a stretch of the softer of the two cloths of 1 (SolverSettings::seamStretchesAtMost)
     double threadLength = std::numeric_limits<double>::infinity();  // drawn in as far as this
     bool drawnInWhole = false;
+    bool clothIsBetween = false;  // as the step ends: its ends do not become one through it
     // As a part of the step begins.
     Vec3 between{};                              // from a to b, once it is drawn in whole
     Vec3 fromAToB{};                             // 1 long
@@ -557,6 +558,7 @@ private:
     int m_partOfSearch = 0;  // the part of the step that began where cloth near cloth was last looked for
     std::vector<SurfaceThatMoves> m_moving;            // the surfaces of m_nearCloth, in a part of a step
     std::vector<std::vector<Vec3>> m_unmovedStand;     // of each panel that does not move: no way, for each particle
+    std::vector<std::vector<std::uint8_t>> m_endOfAStitchThatMet;  // of each particle of each cloth, as a step ends
     std::vector<ClothContact> m_contacts;  // of this step, one group after the other
     std::vector<ClothsTogether> m_groups;
     std::vector<uint32_t> m_clothsByGroup, m_groupOfCloth;
@@ -591,6 +593,7 @@ private:
                              Diagnostics& stepInOut);
     double farthestFromForeseen(int p,
                                 int parts) const;
+    void findStitchesWithClothBetween(double meets);
     void keepClothFromCloth(int p,
                             int parts,
                             const SolverSettings& settings,
