@@ -181,8 +181,7 @@ struct StrainedTriangle {
 struct BentSide {
     std::array<Vec3, 4> turnsBy{};  // how its turn grows as its a, b, left and right move, in rad/cm
     double turn = 0.0_rad;          // more than it was cut with
-    // What the solve works in: how its turn changes by the moves in hand, and what its triangles hold against a turn.
-    double change = 0.0, moment = 0.0;
+    double moment = 0.0;            // what its triangles hold against its turn, in erg/rad
 };
 
 // A symmetric 3 by 3 matrix.
@@ -240,6 +239,30 @@ struct NodesTogether {
     std::vector<Vec3> normals;  // of each particle: of the plane it is held on, or nothing
 };
 
+// How the pulls of the cloth change as its particles move: of each two particles that are of one triangle, or of the
+// triangles on both sides of a side, or at the two ends of a seam's thread, how hard one is pulled as the other moves away
+// from it. The solve of the lengths reads this once in each iteration, row after row, where it would go over the triangles,
+// their sides and their particles.
+struct PullTable {
+    // What the pulls on the lower particle change by, in g, as the higher one moves away from it along x, y and z: row by
+    // row. The pulls on the higher one change by the same turned about its diagonal, the other way.
+    using Block = std::array<double, 9>;
+    std::vector<uint32_t> firstPair;  // of each particle: where its pairs with higher particles begin; one more for the end
+    std::vector<uint32_t> higher;     // of each pair
+    std::vector<Block> blocks;        // of each pair, and one more that nobody reads
+    // Where the pairs of a triangle are: its corners 0 1, 1 2 and 2 0; then of each of its sides the far corner of the
+    // triangle beyond with its own three corners; then the far corners of its sides 0 1, 1 2 and 2 0.
+    struct OfTriangle {
+        std::array<uint32_t, 15> pairs{};
+        std::uint16_t firstIsHigher = 0;  // a bit for each pair: the first of the two as they are named above
+        std::uint8_t sideRunsBack = 0;    // a bit for each side: its a is the triangle's second corner there
+        std::uint8_t isOnTheRight = 0;    // and: the triangle is the side's right one
+        // A side of it is at a seam that bends before it is shut: the side's ends are the other panel's particles.
+        bool beforeShut = false;
+    };
+    std::vector<OfTriangle> ofTriangles;
+};
+
 // What the solve of the lengths works in (keepLengths).
 struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as JoinedPanels::triangles
@@ -249,6 +272,7 @@ struct StretchSolve {
     std::vector<Vec3> left, preconditioned, direction, changed;
     std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one with few nodes
     NodesTogether coarsest;          // the last of them
+    PullTable pulls;                 // as the part of the step begins
     bool gridsReady = false;         // in this step (makeGridsReady)
     // Kept from part to part and from step to step: cloth that lies on the floor or on the avatar is held by it from
     // the start of a solve, and the solve does not have to find that out again.
