@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <span>
 #include <vector>
 
@@ -16,7 +17,7 @@ struct ClothSurface {
     std::span<const std::array<uint32_t, 3>> triangles;  // by their particles
     std::span<const uint32_t> pieceOfTriangle;           // none: all are of piece 0
     std::span<const double> thicknessOfPiece;            // cm, of each piece's fabric
-    std::span<const Vec2> middleOfTriangleInPattern;     // in its piece's flat pattern
+    std::span<const std::array<Vec2, 3>> cornersOfTriangleInPattern;  // in its piece's flat pattern, which does not lie over itself
 };
 
 // The two ways cloth meets cloth: a particle comes near a triangle, or a side of a triangle near a side of another.
@@ -49,9 +50,17 @@ public:
         Measuring,  // their particles, triangles and sides: how near
     };
     static constexpr std::size_t stages = 4;
+    // Cloth that turns back on itself needs a half circle for it. So two places of a piece that face each other across
+    // a fold are nearer in space than 2/pi of their straight way in the pattern, and two that are not are not in each
+    // other's way: the cloth between them lies open.
+    static constexpr double leastOfOpenCloth = 2.0 / std::numbers::pi;
 
     // Every pair that is nearer than its thickness and `beyondThickness` more, of all the surfaces together. A particle
     // with a triangle it is a corner of, and two sides that share a particle, are no pair.
+    // A part of a piece is left out whole, with the pairs in it, where the cloth lies open between any two places of
+    // it: their straight way in the pattern stays in the piece, and they are no nearer in space than leastOfOpenCloth
+    // of it. Of two places that touch, only those less than pi/2 thicknesses from each other in the pattern can be
+    // left out so.
     // O(triangles) for the boxes, and what the pairs take; O(triangles x log triangles) once for cloth it has not seen
     // or whose triangles are others, as after a seam shut. Asks for memory only then, and while the pairs get more.
     void find(std::span<const ClothSurface> surfaces,
@@ -61,6 +70,7 @@ public:
     // Pairs that the boxes let through and that were measured.
     std::size_t measured() const { return m_measured; }
     std::size_t trianglesMet() const { return m_met.size(); }  // pairs of triangles whose boxes met
+    std::size_t trianglesInOpenCloth() const { return m_inOpenCloth; }  // in the parts that were left out
     const std::array<double, stages>& milliseconds() const { return m_milliseconds; }  // of the last search, by Stage
     // Of each particle of a surface, in cm: the room between it and the nearest cloth of any of its pairs, less the
     // thickness. Under 0 where they are nearer than the thickness.
@@ -70,10 +80,25 @@ private:
     struct Box {
         Vec3 low, high;
     };
+    // Where the two ways of the pattern point on the cloth, and how long 1 cm of each is there.
+    struct Laid {
+        Vec3 alongU, alongV;
+    };
     struct Node {
         Box box;
-        uint32_t first = 0, count = 0;  // its triangles in m_order, for a leaf
+        uint32_t first = 0, count = 0;  // its triangles in m_order: all that are below it
         uint32_t left = 0, right = 0;   // nodes, both after it; 0 for a leaf
+        // Whether the straight way in the pattern between any two of its places stays in the piece, and then the
+        // triangles in m_beside that such a way can cross and that are not its own.
+        bool waysStayInPiece = false;
+        uint32_t firstBeside = 0, besideCount = 0;
+        Laid laid;  // of its triangles, added up
+    };
+    // A side of a triangle that no triangle of its piece lies against in the pattern.
+    struct Border {
+        Vec2 from, to;
+        double inside = 0.0;  // over 0 where the piece is to the left of it, under 0 where to the right
+        double slack = 0.0;   // what rounding can make of a place on its line
     };
     // A triangle with what measuring it needs, side by side in memory.
     struct Item {
@@ -88,8 +113,11 @@ private:
     // of the triangles they are of only, the lowest.
     struct Known {
         std::vector<std::array<uint32_t, 3>> triangles;
+        std::vector<std::array<Vec2, 3>> cornersInPattern;
         std::vector<uint32_t> firstTriangleOfParticle;
         std::vector<std::uint8_t> particlesItIsFirstOf, sidesItIsFirstOf;  // of each triangle: a bit for each corner, and side
+        std::vector<std::uint8_t> sidesAtBorder;                           // of each triangle: a bit for each side
+        std::vector<std::array<double, 4>> fromPattern;                    // of each triangle: what makes Laid of two of its sides
     };
 
     std::vector<NearPair> m_pairs;
@@ -103,7 +131,13 @@ private:
     std::vector<uint32_t> m_order;
     std::vector<Node> m_nodes;
     std::vector<uint32_t> m_roots;
-    std::vector<Vec2> m_inPattern;  // of each item, while the trees are made
+    std::vector<uint32_t> m_beside;
+    std::vector<Laid> m_laid;  // of each item
+    std::size_t m_inOpenCloth = 0;
+    // Of each item, while the trees are made.
+    std::vector<Vec2> m_inPattern;
+    std::vector<std::array<Vec2, 3>> m_cornersInPattern;
+    std::vector<uint32_t> m_placeInOrder;
     std::vector<std::array<uint32_t, 2>> m_toDo;  // pairs of nodes
     std::vector<std::array<uint32_t, 2>> m_met;   // pairs of items, the lower first
     std::array<double, stages> m_milliseconds{};
@@ -111,6 +145,11 @@ private:
     bool know(std::span<const ClothSurface> surfaces);
     uint32_t build(uint32_t first,
                    uint32_t count);
+    void findWaysThatStay(uint32_t node,
+                          std::span<const uint32_t> metAbove,
+                          std::span<const Border> bordersAbove,
+                          bool stayAbove);
+    bool liesOpen(const Node& node) const;
     void measure(const Item& one,
                  const Item& other,
                  double beyondThickness);

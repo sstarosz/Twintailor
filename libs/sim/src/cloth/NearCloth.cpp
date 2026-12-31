@@ -106,9 +106,10 @@ bool meet(const Vec3& lowA,
 
 }  // namespace
 
-// Which triangle each particle and each side is measured for: the lowest it is of. Only when a surface's triangles are
-// not those of the last time, as after a seam shut. O(triangles x log triangles) then, O(triangles) to see that
-// nothing changed.
+// Which triangle each particle and each side is measured for: the lowest it is of. Which sides are at the border of
+// their piece: those that no other triangle of the piece has, or not at the same place of the pattern, as the two legs
+// of a dart that is sewn shut. Only when a surface's triangles or pattern are not those of the last time, as after a
+// seam shut. O(triangles x log triangles) then, O(triangles) to see that nothing changed.
 bool NearCloth::know(std::span<const ClothSurface> surfaces) {
     bool others = m_known.size() != surfaces.size();
     m_known.resize(surfaces.size());
@@ -117,11 +118,22 @@ bool NearCloth::know(std::span<const ClothSurface> surfaces) {
     for (std::size_t s = 0; s < surfaces.size(); ++s) {
         const ClothSurface& surface = surfaces[s];
         Known& known = m_known[s];
-        if (known.firstTriangleOfParticle.size() == surface.positions.size() && std::ranges::equal(known.triangles, surface.triangles)) {
+        if (known.firstTriangleOfParticle.size() == surface.positions.size() && std::ranges::equal(known.triangles, surface.triangles) &&
+            std::ranges::equal(known.cornersInPattern, surface.cornersOfTriangleInPattern)) {
             continue;
         }
         others = true;
         known.triangles.assign(surface.triangles.begin(), surface.triangles.end());
+        known.cornersInPattern.assign(surface.cornersOfTriangleInPattern.begin(), surface.cornersOfTriangleInPattern.end());
+        known.sidesAtBorder.assign(surface.triangles.size(), 0);
+        known.fromPattern.resize(surface.triangles.size());
+        for (uint32_t t = 0; t < surface.triangles.size(); ++t) {
+            const auto& [x0, x1, x2] = known.cornersInPattern[t];
+            const Vec2 first = x1 - x0;
+            const Vec2 second = x2 - x0;
+            const double whole = cross(first, second);
+            known.fromPattern[t] = {second.y / whole, -second.x / whole, -first.y / whole, first.x / whole};
+        }
         known.firstTriangleOfParticle.assign(surface.positions.size(), ofNone);
         known.sidesItIsFirstOf.assign(surface.triangles.size(), 0);
         known.particlesItIsFirstOf.assign(surface.triangles.size(), 0);
@@ -142,11 +154,34 @@ bool NearCloth::know(std::span<const ClothSurface> surfaces) {
             }
         }
         std::ranges::sort(sides);
-        for (std::size_t i = 0; i < sides.size(); ++i) {
+        const auto pieceOf = [&](uint32_t triangle) { return surface.pieceOfTriangle.empty() ? 0U : surface.pieceOfTriangle[triangle]; };
+        const auto inPattern = [&](uint32_t triangle, uint32_t particle) {
+            const auto& corners = surface.triangles[triangle];
+            return known.cornersInPattern[triangle][corners[0] == particle ? 0 : corners[1] == particle ? 1 : 2];
+        };
+        for (std::size_t i = 0; i < sides.size();) {
             const auto& [low, high, triangle, side] = sides[i];
-            if (i == 0 || std::get<0>(sides[i - 1]) != low || std::get<1>(sides[i - 1]) != high) {
-                known.sidesItIsFirstOf[triangle] |= static_cast<std::uint8_t>(1U << side);
+            known.sidesItIsFirstOf[triangle] |= static_cast<std::uint8_t>(1U << side);
+            std::size_t end = i + 1;
+            while (end < sides.size() && std::get<0>(sides[end]) == low && std::get<1>(sides[end]) == high) {
+                ++end;
             }
+            for (std::size_t one = i; one < end; ++one) {
+                const uint32_t its = std::get<2>(sides[one]);
+                int ofItsPiece = 0;
+                bool atTheSamePlace = false;
+                for (std::size_t other = i; other < end; ++other) {
+                    const uint32_t that = std::get<2>(sides[other]);
+                    if (other != one && pieceOf(that) == pieceOf(its)) {
+                        ++ofItsPiece;
+                        atTheSamePlace = inPattern(its, low) == inPattern(that, low) && inPattern(its, high) == inPattern(that, high);
+                    }
+                }
+                if (ofItsPiece != 1 || !atTheSamePlace) {
+                    known.sidesAtBorder[its] |= static_cast<std::uint8_t>(1U << std::get<3>(sides[one]));
+                }
+            }
+            i = end;
         }
     }
     return others;
@@ -175,12 +210,120 @@ uint32_t NearCloth::build(uint32_t first,
                      [&](uint32_t one, uint32_t other) {
                          return std::pair{m_inPattern[one].*along, one} < std::pair{m_inPattern[other].*along, other};
                      });
-    m_nodes[made].count = 0;
     const uint32_t left = build(first, half);
     const uint32_t right = build(first + half, count - half);
     m_nodes[made].left = left;
     m_nodes[made].right = right;
     return made;
+}
+
+// For each branch from `node` down: whether the straight way in the pattern between any two of its places stays in the
+// piece, and then the triangles that such a way can cross. It stays where every border of the piece that reaches into
+// the branch's box in the pattern has all of the branch on its inner side: no border then goes between two places of
+// the branch. `metAbove` are the piece's triangles and `bordersAbove` its borders that reach into the box of the
+// branch above. O(triangles x borders) at worst, for a piece.
+void NearCloth::findWaysThatStay(uint32_t node,
+                                 std::span<const uint32_t> metAbove,
+                                 std::span<const Border> bordersAbove,
+                                 bool stayAbove) {
+    Node& made = m_nodes[node];
+    if (made.left == 0) {
+        return;
+    }
+    Vec2 low = m_cornersInPattern[m_order[made.first]][0];
+    Vec2 high = low;
+    for (uint32_t i = made.first; i < made.first + made.count; ++i) {
+        for (const Vec2& corner : m_cornersInPattern[m_order[i]]) {
+            low = {std::min(low.x, corner.x), std::min(low.y, corner.y)};
+            high = {std::max(high.x, corner.x), std::max(high.y, corner.y)};
+        }
+    }
+    const auto reachesIn = [&](std::initializer_list<Vec2> places) {
+        Vec2 least = *places.begin();
+        Vec2 most = least;
+        for (const Vec2& place : places) {
+            least = {std::min(least.x, place.x), std::min(least.y, place.y)};
+            most = {std::max(most.x, place.x), std::max(most.y, place.y)};
+        }
+        return least.x <= high.x && low.x <= most.x && least.y <= high.y && low.y <= most.y;
+    };
+    std::vector<uint32_t> met;
+    for (const uint32_t item : metAbove) {
+        if (const auto& [a, b, c] = m_cornersInPattern[item]; reachesIn({a, b, c})) {
+            met.push_back(item);
+        }
+    }
+    std::vector<Border> borders;
+    bool stay = stayAbove;
+    if (!stayAbove) {
+        stay = true;
+        for (const Border& border : bordersAbove) {
+            if (!reachesIn({border.from, border.to})) {
+                continue;
+            }
+            borders.push_back(border);
+            for (uint32_t i = made.first; stay && i < made.first + made.count; ++i) {
+                for (const Vec2& corner : m_cornersInPattern[m_order[i]]) {
+                    stay = stay && cross(border.to - border.from, corner - border.from) * border.inside >= -border.slack;
+                }
+            }
+        }
+    }
+    made.waysStayInPiece = stay;
+    if (stay) {
+        made.firstBeside = static_cast<uint32_t>(m_beside.size());
+        for (const uint32_t item : met) {
+            if (m_placeInOrder[item] < made.first || m_placeInOrder[item] >= made.first + made.count) {
+                m_beside.push_back(item);
+            }
+        }
+        made.besideCount = static_cast<uint32_t>(m_beside.size()) - made.firstBeside;
+    }
+    const uint32_t left = made.left;
+    const uint32_t right = made.right;
+    findWaysThatStay(left, met, borders, stay);
+    findWaysThatStay(right, met, borders, stay);
+}
+
+// Whether the cloth lies open between any two places of a branch whose ways stay in the piece. With the two ways of
+// the pattern as the branch has them on average, made square, each triangle on such a way must carry every way of the
+// pattern at least leastOfOpenCloth as far along that same way of the branch. Then two places are that far apart at
+// least, whatever lies between them. O(its triangles), and less where it does not lie open.
+bool NearCloth::liesOpen(const Node& node) const {
+    const double least = leastOfOpenCloth * node.count;
+    const double alongU = length(node.laid.alongU);
+    if (!(alongU >= least)) {
+        return false;
+    }
+    const Vec3 u = node.laid.alongU * (1.0 / alongU);
+    const Vec3 across = node.laid.alongV - u * dot(u, node.laid.alongV);
+    const double alongV = length(across);
+    if (!(alongV >= least)) {
+        return false;
+    }
+    const Vec3 v = across * (1.0 / alongV);
+    // The least that a triangle carries any way of the pattern along the branch's: the lower own value of the even part
+    // of a 2 x 2 table.
+    const auto open = [&](uint32_t item) {
+        const Laid& laid = m_laid[item];
+        const double uu = dot(u, laid.alongU);
+        const double vv = dot(v, laid.alongV);
+        const double uv = (dot(u, laid.alongV) + dot(v, laid.alongU)) / 2.0;
+        const double over = (uu + vv) / 2.0 - leastOfOpenCloth;
+        const double apart = (uu - vv) / 2.0;
+        return over > 0.0 && over * over >= apart * apart + uv * uv;
+    };
+    for (uint32_t i = node.first; i < node.first + node.count; ++i) {
+        if (!open(m_order[i])) {
+            return false;
+        }
+    }
+    for (uint32_t i = node.firstBeside; i < node.firstBeside + node.besideCount; ++i) {
+        if (!open(m_beside[i])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void NearCloth::keep(NearPair pair,
@@ -298,8 +441,10 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
     m_pairs.clear();
     m_met.clear();
     m_measured = 0;
+    m_inOpenCloth = 0;
     m_items.clear();
     m_boxes.clear();
+    m_laid.clear();
     // A box round each triangle, wider by half of what it sees: two that are near enough have boxes that meet.
     // O(triangles).
     for (uint32_t s = 0; s < surfaces.size(); ++s) {
@@ -324,6 +469,8 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
                                .particlesItIsFirstOf = m_known[s].particlesItIsFirstOf[t],
                                .sidesItIsFirstOf = m_known[s].sidesItIsFirstOf[t]});
             m_boxes.push_back({low - wider, high + wider});
+            const std::array<double, 4>& fromPattern = m_known[s].fromPattern[t];
+            m_laid.push_back({(q - p) * fromPattern[0] + (r - p) * fromPattern[2], (q - p) * fromPattern[1] + (r - p) * fromPattern[3]});
         }
     }
     done(Stage::Boxes);
@@ -332,11 +479,19 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
         m_order.resize(m_items.size());
         std::ranges::iota(m_order, 0U);
         m_inPattern.clear();
+        m_cornersInPattern.clear();
+        m_placeInOrder.resize(m_items.size());
         m_nodes.clear();
         m_roots.clear();
+        m_beside.clear();
+        std::vector<Border> borders;
         uint32_t first = 0;
-        for (const ClothSurface& surface : surfaces) {
-            m_inPattern.insert(m_inPattern.end(), surface.middleOfTriangleInPattern.begin(), surface.middleOfTriangleInPattern.end());
+        for (std::size_t s = 0; s < surfaces.size(); ++s) {
+            const ClothSurface& surface = surfaces[s];
+            for (const auto& corners : surface.cornersOfTriangleInPattern) {
+                m_cornersInPattern.push_back(corners);
+                m_inPattern.push_back((corners[0] + corners[1] + corners[2]) * (1.0 / 3.0));
+            }
             const auto end = first + static_cast<uint32_t>(surface.triangles.size());
             const auto pieceOf = [&](uint32_t item) { return surface.pieceOfTriangle.empty() ? 0U : surface.pieceOfTriangle[item - first]; };
             std::stable_sort(m_order.begin() + first, m_order.begin() + end,
@@ -346,33 +501,63 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
                 while (to < end && pieceOf(m_order[to]) == pieceOf(m_order[from])) {
                     ++to;
                 }
-                m_roots.push_back(build(from, to - from));
+                const uint32_t root = build(from, to - from);
+                m_roots.push_back(root);
+                borders.clear();
+                Vec2 low = m_inPattern[m_order[from]];
+                Vec2 high = low;
+                for (uint32_t i = from; i < to; ++i) {
+                    m_placeInOrder[m_order[i]] = i;
+                    for (const Vec2& corner : m_cornersInPattern[m_order[i]]) {
+                        low = {std::min(low.x, corner.x), std::min(low.y, corner.y)};
+                        high = {std::max(high.x, corner.x), std::max(high.y, corner.y)};
+                    }
+                }
+                for (uint32_t i = from; i < to; ++i) {
+                    const auto& corners = m_cornersInPattern[m_order[i]];
+                    for (std::size_t k = 0; k < 3; ++k) {
+                        if (m_known[s].sidesAtBorder[m_order[i] - first] >> k & 1U) {
+                            const Vec2 along = corners[(k + 1) % 3] - corners[k];
+                            borders.push_back({.from = corners[k],
+                                               .to = corners[(k + 1) % 3],
+                                               .inside = cross(along, corners[(k + 2) % 3] - corners[k]) >= 0.0 ? 1.0 : -1.0,
+                                               .slack = 1e-9 * length(along) * length(high - low)});
+                        }
+                    }
+                }
+                findWaysThatStay(root, std::span{m_order}.subspan(from, to - from), borders, false);
                 from = to;
             }
             first = end;
         }
     }
-    // The boxes of the trees, from the leaves up: a branch comes before what it branches into. O(triangles).
+    // The boxes of the trees and how their cloth is laid, from the leaves up: a branch comes before what it branches
+    // into. O(triangles).
     for (std::size_t n = m_nodes.size(); n-- > 0;) {
         Node& node = m_nodes[n];
-        if (node.count > 0) {
+        if (node.left == 0) {
             node.box = m_boxes[m_order[node.first]];
+            node.laid = m_laid[m_order[node.first]];
             for (uint32_t i = node.first + 1; i < node.first + node.count; ++i) {
                 const Box& each = m_boxes[m_order[i]];
                 node.box.low = {std::min(node.box.low.x, each.low.x), std::min(node.box.low.y, each.low.y), std::min(node.box.low.z, each.low.z)};
                 node.box.high = {std::max(node.box.high.x, each.high.x), std::max(node.box.high.y, each.high.y),
                                  std::max(node.box.high.z, each.high.z)};
+                node.laid = {node.laid.alongU + m_laid[m_order[i]].alongU, node.laid.alongV + m_laid[m_order[i]].alongV};
             }
         } else {
-            const Box& left = m_nodes[node.left].box;
-            const Box& right = m_nodes[node.right].box;
-            node.box.low = {std::min(left.low.x, right.low.x), std::min(left.low.y, right.low.y), std::min(left.low.z, right.low.z)};
-            node.box.high = {std::max(left.high.x, right.high.x), std::max(left.high.y, right.high.y), std::max(left.high.z, right.high.z)};
+            const Node& left = m_nodes[node.left];
+            const Node& right = m_nodes[node.right];
+            node.box.low = {std::min(left.box.low.x, right.box.low.x), std::min(left.box.low.y, right.box.low.y),
+                            std::min(left.box.low.z, right.box.low.z)};
+            node.box.high = {std::max(left.box.high.x, right.box.high.x), std::max(left.box.high.y, right.box.high.y),
+                             std::max(left.box.high.z, right.box.high.z)};
+            node.laid = {left.laid.alongU + right.laid.alongU, left.laid.alongV + right.laid.alongV};
         }
     }
     done(Stage::Tree);
-    // Each tree against itself and against each other one: two branches whose boxes do not meet hold no pair. Each two
-    // triangles are met once.
+    // Each tree against itself and against each other one: two branches whose boxes do not meet hold no pair, and a
+    // branch whose cloth lies open holds none in itself. Each two triangles are met once.
     m_toDo.clear();
     for (std::size_t i = m_roots.size(); i-- > 0;) {
         for (std::size_t j = m_roots.size(); j-- > i;) {
@@ -387,7 +572,9 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
         if (a != b && !meet(one.box.low, one.box.high, other.box.low, other.box.high)) {
             continue;
         }
-        if (one.count > 0 && other.count > 0) {
+        const bool oneIsALeaf = one.left == 0;
+        const bool otherIsALeaf = other.left == 0;
+        if (oneIsALeaf && otherIsALeaf) {
             for (uint32_t i = one.first; i < one.first + one.count; ++i) {
                 for (uint32_t j = a == b ? i + 1 : other.first; j < other.first + other.count; ++j) {
                     const uint32_t first = std::min(m_order[i], m_order[j]);
@@ -398,11 +585,15 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
                 }
             }
         } else if (a == b) {
+            if (one.waysStayInPiece && liesOpen(one)) {
+                m_inOpenCloth += one.count;
+                continue;
+            }
             m_toDo.push_back({one.right, one.right});
             m_toDo.push_back({one.left, one.right});
             m_toDo.push_back({one.left, one.left});
         } else if (const Vec3 ofOne = one.box.high - one.box.low, ofOther = other.box.high - other.box.low;
-                   other.count > 0 || (one.count == 0 && std::max({ofOne.x, ofOne.y, ofOne.z}) >= std::max({ofOther.x, ofOther.y, ofOther.z}))) {
+                   otherIsALeaf || (!oneIsALeaf && std::max({ofOne.x, ofOne.y, ofOne.z}) >= std::max({ofOther.x, ofOther.y, ofOther.z}))) {
             // The larger of the two is halved: boxes of a like size part soonest.
             m_toDo.push_back({one.right, b});
             m_toDo.push_back({one.left, b});

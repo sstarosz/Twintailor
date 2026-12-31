@@ -175,6 +175,7 @@ struct Diagnostics {
     std::size_t pairsMeasured = 0, pairsNear = 0, pairsTooNear = 0;
     double deepestInThickness = 0.0_cm;  // the most any pair is nearer than its fabrics need
     std::size_t trianglesMet = 0;        // pairs of triangles whose boxes met
+    std::size_t trianglesInOpenCloth = 0;  // in parts of a panel that cannot be near themselves, and were not looked at
     std::array<double, NearCloth::stages> searchMilliseconds{};  // by NearCloth::Stage
     bool finite = true;
 
@@ -354,7 +355,7 @@ struct JoinedPanel {
 struct JoinedPanels {
     std::vector<JoinedPanel> panels;
     std::vector<double> thicknessOfPanel;  // cm
-    std::vector<Vec2> middlesInPattern;    // of each triangle, in its panel's flat pattern
+    std::vector<std::array<Vec2, 3>> cornersInPattern;  // of each triangle, in its panel's flat pattern
     // The few points of panels that do not move which its own are sewn to.
     struct UnmovedPoint {
         uint32_t panel = 0;  // of the rest shape
@@ -459,7 +460,7 @@ private:
     NearCloth m_nearCloth;
     std::vector<ClothSurface> m_surfaces;
     std::vector<uint32_t> m_unmovedSurfaces;  // panels of the rest shape
-    std::vector<std::vector<Vec2>> m_unmovedMiddlesInPattern;  // of each of those, of its triangles
+    std::vector<std::vector<std::array<Vec2, 3>>> m_unmovedCornersInPattern;  // of each of those, of its triangles
     bool m_bendsKnowThePins = true;  // false after a pin was added: the cloth beside held cloth bends otherwise
 
     ClothMotion motion() const;
