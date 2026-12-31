@@ -1081,6 +1081,34 @@ void precondition(JoinedPanels& cloth,
     }
 }
 
+// Whether what is left of the equations moves no particle by more than the root of `tolerance` even if nothing but its
+// weight held it, as in cloth that falls freely or lies at rest. The cloth around it only holds it more. O(particles).
+bool isInBalance(const JoinedPanels& cloth,
+                 double tolerance) {
+    for (std::size_t k = 0; k < cloth.inverseMasses.size(); ++k) {
+        const Vec3 far = cloth.stretch.left[k] * cloth.inverseMasses[k];
+        if (dot(far, far) > tolerance) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Once for all parts of a step, and only for cloth that needs an iteration: the threads turn little in a step.
+// O(particles + triangles) for each grid.
+void makeGridsReady(JoinedPanels& cloth,
+                    double seconds) {
+    StretchSolve& solve = cloth.stretch;
+    for (PatternGrid& grid : solve.grids) {
+        if (&grid == &solve.grids.back() && !solve.coarsest.rows.empty()) {
+            joinNodes(solve.coarsest, grid, cloth, seconds);
+        } else {
+            easeOfNodes(grid, cloth, seconds);
+        }
+    }
+    solve.gridsReady = true;
+}
+
 // Cloth keeps its lengths: the moves of all particles of the cloth that take every strain back as far as its fabric's
 // stiffness lets it in `seconds`. These are XPBD's equations for the three strains of every triangle (along the warp,
 // along the weft, sheared), with the compliance of the material's energy, 1 / (stiffness * area), written for the
@@ -1149,6 +1177,12 @@ int keepLengths(JoinedPanels& cloth,
     double before = 0.0;
     for (int iterations = 0;; ++iterations) {
         leaveToPlanes(solve.left, solve.onPlanes);
+        if (iterations == 0 && isInBalance(cloth, tolerance)) {
+            return 0;
+        }
+        if (settings.lengthPreconditioner == Preconditioner::Multigrid && !solve.gridsReady) {
+            makeGridsReady(cloth, seconds);
+        }
         precondition(cloth, settings.lengthPreconditioner);
         keepOnPlanes(solve.preconditioned, solve.onPlanes);
         // cm²: how far what is left would still take a particle, as near as the preconditioner can tell. As if nothing but
@@ -1281,6 +1315,7 @@ void moveParticles(JoinedPanels& cloth,
     double largestSquared = 0.0;
     double sum = 0.0;  // not finite if a position is not
     auto clock = std::chrono::steady_clock::now();
+    cloth.stretch.gridsReady = false;
     for (int p = 0; p < parts; ++p) {
         if (p > 0) {
             std::swap(cloth.positions, cloth.positionsAsPartBegan);  // no copy
@@ -1329,16 +1364,6 @@ void moveParticles(JoinedPanels& cloth,
         strainTriangles(cloth.stretch.strained, cloth.trianglesAtRest, from, cloth.triangles);
         bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
         particlesAlone(cloth.stretch.alone, cloth, part);
-        if (p == 0 && settings.lengthPreconditioner == Preconditioner::Multigrid) {
-            // The grids are made ready once for all parts of the step: the threads turn little in a step.
-            for (PatternGrid& grid : cloth.stretch.grids) {
-                if (&grid == &cloth.stretch.grids.back() && !cloth.stretch.coarsest.rows.empty()) {
-                    joinNodes(cloth.stretch.coarsest, grid, cloth, part);
-                } else {
-                    easeOfNodes(grid, cloth, part);
-                }
-            }
-        }
         for (int round = 0; round < settings.mostPlaneRounds; ++round) {
             const int iterations = keepLengths(cloth, from, settings, part);
             ++stepInOut.lengthSolves;

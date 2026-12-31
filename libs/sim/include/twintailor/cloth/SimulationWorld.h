@@ -250,6 +250,7 @@ struct StretchSolve {
     std::vector<Vec3> left, preconditioned, direction, changed;
     std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one with few nodes
     NodesTogether coarsest;          // the last of them
+    bool gridsReady = false;         // in this step (makeGridsReady)
     // Kept from part to part and from step to step: cloth that lies on the floor or on the avatar is held by it from
     // the start of a solve, and the solve does not have to find that out again.
     std::vector<HeldOnPlane> onPlanes;
