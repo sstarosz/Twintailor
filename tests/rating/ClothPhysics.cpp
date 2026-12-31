@@ -4160,6 +4160,46 @@ void askCameOut(Case& made,
     askAtRest(made, bench);
 }
 
+// A sheet hangs from its upper edge beside an arm, askew, so that its lower edge starts inside the arm and crosses the
+// arm's middle: as the shoulder of a panel does that is arranged a little off. To the nearest way out one end of the edge
+// leaves in front of the arm and the other behind it, and the cloth is round the arm. All of it leaves by one side.
+Case edgeInAnArm(double particles) {
+    Case made{.test = "body",
+              .group = "repairs",
+              .title = "Starts deep in a body",
+              .label = "edge askew in an arm",
+              .name = "a hung sheet whose lower edge starts askew inside an arm",
+              .particles = particles,
+              .properties = {Property::OnBody, Property::Rest},
+              .added = "2026-12-31 01:40",
+              .says = "The sheet hangs from its upper edge in front of an arm, turned by 15 degrees, so that its lower edge starts "
+                      "inside the arm: most of it before the arm's middle, one end behind it. All of the cloth should come out "
+                      "in front of the arm, where most of it is, and hang there at rest; none should stay behind the arm."};
+    constexpr double radius = 4.0;
+    constexpr double wide = 20.0;
+    constexpr double tall = 16.0;
+    constexpr double level = 100.0;
+    const double turned = 15.0 * pi / 180.0;
+    Setup setup;
+    setup.body = tests::limb({-16, level, 0}, {16, level, 0}, radius, radius, 32);
+    setup.sheet(wide, tall, setup.document.add(Fabric{}), particles,
+                {{0, level - 1.0 + tall / 2.0, 1.0}, {std::cos(turned), 0, std::sin(turned)}, {0, 1, 0}});
+    Bench bench(setup, made, 240, 2 * framesShown);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        if (bench.flat()[0][i].y > tall / 2.0 - 0.01) {
+            bench.pin(0, i);
+        }
+    }
+    // The end behind the middle has the longest way to the front: through the arm.
+    askCameOut(made, bench, radius + wide / 2.0 * std::sin(turned) - 1.0, 240);
+    int behind = 0;
+    for (const Vec3& each : bench.at(0)) {
+        behind += each.y < level + radius && each.z < 0.0 ? 1 : 0;
+    }
+    made.asked.push_back({"particles behind the arm at the end", 0, static_cast<double>(behind), 2, ""});
+    return made;
+}
+
 // A sheet hangs from its upper edge, and a ball sticks in it from behind, up to `deep` past the sheet: the way out is to
 // the front. Further than 4 cm in no surface was known to the solver, and up was taken for the way out.
 Case hungInABall(double deep,
@@ -7149,6 +7189,7 @@ int main(int argc,
                 for (const double deep : {3.0, 10.0}) {
                     ask([=] { return hungInABall(deep, particles); });
                 }
+                ask([=] { return edgeInAnArm(particles); });
                 ask([=] { return halvesInside(false, 3, particles); });
                 for (const double deep : {2.0, 8.0}) {
                     ask([=] { return halvesInside(true, deep, particles); });

@@ -677,26 +677,113 @@ Vec3 keptOutByPlane(Vec3 position,
     return under > 0.0 || plane.squeezed ? position + plane.normal * under : position;
 }
 
+// How far under the floor or inside the avatar a point is; 0 or less outside. O(1).
+double depthUnder(Vec3 position,
+                  const Environment& environment) {
+    const Plane plane = nearestPlane(position, environment, environment.ground.enabled, 0.0);
+    return plane.squeezed ? 0.0 : plane.level - dot(plane.normal, position);
+}
+
+// The way from a point straight along `direction` until it is out of the floor and the avatar, `longest` at most.
+// O(way / depth).
+double wayOutAlong(Vec3 from,
+                   Vec3 direction,
+                   const Environment& environment,
+                   double tolerance,
+                   double longest) {
+    double way = 0.0;
+    for (double depth = depthUnder(from, environment); depth > tolerance && way < longest;
+         depth = depthUnder(from + direction * way, environment)) {
+        way += depth;  // nothing nearer than its depth is outside
+    }
+    return std::min(way, longest);
+}
+
 // A repair, not physics: cloth that is under the floor or inside the avatar, as cloth is that was arranged there, is
-// brought out, each particle straight to the nearest way out and by `way` at most. It gains no speed by that, and
-// the physics of the step then works on the cloth as it finds it. How many particles it moved. O(particles).
+// brought out, by `way` at most. It gains no speed by that, and the physics of the step then works on the cloth as it
+// finds it.
+// A particle goes straight to its nearest way out, unless that takes it through the cloth to the other side than the
+// rest of its piece leaves by: a shoulder that starts inside an arm would end on both sides of the arm, round it. A
+// piece is the cloth under that hangs together, and it leaves by the side its particles have the shorter way to, each
+// along the way the cloth faces there.
+// How many particles it moved. O(particles), and O(triangles) while cloth is under.
 std::size_t bringOut(std::span<Vec3> positionsInOut,
                      std::span<const double> inverseMasses,
+                     std::span<const std::array<uint32_t, 3>> triangles,
                      const Environment& environment,
                      double way,
                      double tolerance) {
-    std::size_t moved = 0;
-    for (std::size_t k = 0; k < positionsInOut.size(); ++k) {
+    constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
+    constexpr double longest = 100.0_cm;  // no body is thicker
+    const std::size_t count = positionsInOut.size();
+    std::vector<Plane> nearest(count);
+    std::vector<uint32_t> pieceOf(count, none);  // of a particle that is under: the lowest particle of its piece
+    std::size_t under = 0;
+    for (std::size_t k = 0; k < count; ++k) {
         if (inverseMasses[k] <= 0.0) {
             continue;
         }
-        const Plane plane = nearestPlane(positionsInOut[k], environment, environment.ground.enabled, 0.0);
-        if (const double under = plane.level - dot(plane.normal, positionsInOut[k]); under > tolerance && !plane.squeezed) {
-            positionsInOut[k] = positionsInOut[k] + plane.normal * std::min(under, way);
-            ++moved;
+        nearest[k] = nearestPlane(positionsInOut[k], environment, environment.ground.enabled, 0.0);
+        if (!nearest[k].squeezed && nearest[k].level - dot(nearest[k].normal, positionsInOut[k]) > tolerance) {
+            pieceOf[k] = static_cast<uint32_t>(k);
+            ++under;
         }
     }
-    return moved;
+    if (under == 0) {
+        return 0;
+    }
+    const auto pieceNow = [&](uint32_t k) {
+        while (pieceOf[k] != k) {
+            pieceOf[k] = pieceOf[pieceOf[k]];
+            k = pieceOf[k];
+        }
+        return k;
+    };
+    std::vector<Vec3> faces(count);  // the way the cloth faces at a particle that is under
+    for (const std::array<uint32_t, 3>& t : triangles) {
+        const Vec3 facing = cross(positionsInOut[t[1]] - positionsInOut[t[0]], positionsInOut[t[2]] - positionsInOut[t[0]]);
+        for (std::size_t side = 0; side < 3; ++side) {
+            const uint32_t a = t[side];
+            const uint32_t b = t[(side + 1) % 3];
+            if (pieceOf[a] == none) {
+                continue;
+            }
+            faces[a] = faces[a] + facing;
+            if (pieceOf[b] != none) {
+                const uint32_t one = pieceNow(a);
+                const uint32_t other = pieceNow(b);
+                pieceOf[std::max(one, other)] = std::min(one, other);
+            }
+        }
+    }
+    // Of each piece, at its lowest particle: the ways of all its particles out by the front and out by the back.
+    std::vector<double> byFront(count, 0.0);
+    std::vector<double> byBack(count, 0.0);
+    for (std::size_t k = 0; k < count; ++k) {
+        if (pieceOf[k] == none) {
+            continue;
+        }
+        const double area = length(faces[k]);
+        faces[k] = area > 0.0 ? faces[k] * (1.0 / area) : Vec3{};
+        const uint32_t piece = pieceNow(static_cast<uint32_t>(k));
+        byFront[piece] += wayOutAlong(positionsInOut[k], faces[k], environment, tolerance, longest);
+        byBack[piece] += wayOutAlong(positionsInOut[k], faces[k] * -1.0, environment, tolerance, longest);
+    }
+    for (std::size_t k = 0; k < count; ++k) {
+        if (pieceOf[k] == none) {
+            continue;
+        }
+        const uint32_t piece = pieceNow(static_cast<uint32_t>(k));
+        const Vec3 leavesBy = byFront[piece] <= byBack[piece] ? faces[k] : faces[k] * -1.0;
+        if (dot(nearest[k].normal, leavesBy) < 0.0) {
+            positionsInOut[k] =
+                positionsInOut[k] + leavesBy * std::min(wayOutAlong(positionsInOut[k], leavesBy, environment, tolerance, longest), way);
+        } else {
+            const double depth = nearest[k].level - dot(nearest[k].normal, positionsInOut[k]);
+            positionsInOut[k] = positionsInOut[k] + nearest[k].normal * std::min(depth, way);
+        }
+    }
+    return under;
 }
 
 // A held particle is on the plane that is nearest to it now: the skin is round, and a particle that slides over it
@@ -1488,7 +1575,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         }
         if (work.someAreUnder) {
             auto clock = std::chrono::steady_clock::now();
-            diagnostics.broughtOut += bringOut(motion.positions, work.inverseMasses, m_scene.environment,
+            diagnostics.broughtOut += bringOut(motion.positions, work.inverseMasses, restShape.mesh->triangles, m_scene.environment,
                                                settings.comesOutAt * settings.deltaTime, settings.lengthTolerance);
             diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Repair)] += millisecondsSince(clock);
         }
