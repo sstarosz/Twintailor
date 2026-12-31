@@ -23,9 +23,12 @@ StretchStiffness stretchStiffnessOf(const PanelMesh& fabric) {
     // On the bias a pull is half along each thread, which makes the strip longer by a quarter of what each gives, and
     // shears the cloth by half of itself, of which half again is length.
     const double byShear = biasGives - (warpGives + weftGives) / 4.0;
-    return {.warp = warpGives > 0.0 ? dynOfAGramForce / warpGives : infinite,
-            .weft = weftGives > 0.0 ? dynOfAGramForce / weftGives : infinite,
-            .shear = byShear > 0.0 ? dynOfAGramForce / (4.0 * byShear) : infinite};
+    const double warp = warpGives > 0.0 ? dynOfAGramForce / warpGives : infinite;
+    const double weft = weftGives > 0.0 ? dynOfAGramForce / weftGives : infinite;
+    // A fabric may be given less stretch on the bias than its threads alone make there, which no cloth has. It is as hard
+    // to shear as its softer threads are to stretch, and no harder: far harder, and the solve of the lengths throws it apart.
+    const double shear = byShear > 0.0 ? dynOfAGramForce / (4.0 * byShear) : infinite;
+    return {.warp = warp, .weft = weft, .shear = std::min({shear, warp, weft})};
 }
 
 namespace {

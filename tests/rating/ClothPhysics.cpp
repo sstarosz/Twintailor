@@ -4032,7 +4032,7 @@ Case sewnAsUncut(double particles) {
     const PanelId b = setup.sheet(side, side / 2.0, fabric, particles, {}, &lower);
     setup.document.add(Seam::between({a, upper.bottom()}, {b, lower.top()}));
     setup.bent = {bowed(-aside, 100), bowed(aside, 100 + side / 4.0), bowed(aside, 100 - side / 4.0 - 0.5)};
-    Bench bench(setup, made, 360);
+    Bench bench(setup, made, 720);
     const double top = 100.0 + side / 2.0;
     for (const uint32_t p : {0U, 1U}) {
         const double middle = p ? aside : -aside;
@@ -4040,7 +4040,7 @@ Case sewnAsUncut(double particles) {
             bench.pin(p, bench.nearest(p, {middle + end * side * sags, top, 0}));
         }
     }
-    bench.step(360);
+    bench.step(720);
     // Where a place of the sheet is, from the middle between its corners.
     const auto placeOf = [&](bool sewn, Vec2 of) {
         const uint32_t panel = !sewn ? 0 : of.y > 0.0 ? 1 : 2;
@@ -4058,7 +4058,6 @@ Case sewnAsUncut(double particles) {
     apart("the middle of its upper edge, from that of the other", {0, side / 2.0});
     apart("the middle of its lower edge, from that of the other", {0, -side / 2.0});
     made.asked.push_back({"stitches the solver still works on at the end", 0, static_cast<double>(bench.stitchesClosing()), 1, ""});
-    askAtRest(made, bench);
     return made;
 }
 

@@ -11,7 +11,7 @@ the solver it tests. Each runs with 2 cm and with 1 cm between particles, as the
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_physics
     out\build\x64-win-msvc2026\tests\rating\Release\twintailor_cloth_physics.exe --name main --out out\physics\main
 
-After a change, beside that run (`--only fold`, `turned`, `layers`, `over`, `slope`, `seam`, `stretch`, `stiffness`, `body`, `several`, `meeting`, `band`, `joined`, `wrinkles`, `fast`, `tangled` or `rest` runs one test):
+After a change, beside that run (`--only fold`, `turned`, `layers`, `over`, `slope`, `seam`, `sewn`, `stretch`, `stiffness`, `body`, `several`, `meeting`, `band`, `joined`, `wrinkles`, `fast`, `tangled` or `rest` runs one test):
 
     out\build\x64-win-msvc2026\tests\rating\Release\twintailor_cloth_physics.exe --name "my change" --out out\physics\mine --beside out\physics\main
 
