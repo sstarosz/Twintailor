@@ -1236,22 +1236,13 @@ void drawThreads(JoinedPanels& cloth,
     }
 }
 
-struct Moved {
-    double largestMove = 0.0_cm;
-    bool finite = true;
-    int smallSteps = 0;
-    int lengthSolves = 0;
-    int lengthIterations = 0;
-    int lengthSolvesAtLimit = 0;
-    std::size_t squeezed = 0;
-    std::array<double, stepParts> milliseconds{};  // by StepPart; Rest is not filled here
-};
-
-double millisecondsSince(std::chrono::steady_clock::time_point& last) {
+// The time since `last`, which becomes now, is the part's.
+void addTime(Diagnostics& stepInOut,
+             StepPart part,
+             std::chrono::steady_clock::time_point& last) {
     const auto now = std::chrono::steady_clock::now();
-    const double passed = std::chrono::duration<double, std::milli>(now - last).count();
+    stepInOut.milliseconds[static_cast<std::size_t>(part)] += std::chrono::duration<double, std::milli>(now - last).count();
     last = now;
-    return passed;
 }
 
 // The particle a hand has taken, and where the hand is at the end of the step.
@@ -1270,10 +1261,11 @@ struct LedByHand {
 //   over the particles three times: to half a part on, to the end, and by what the solve moves them; with the floor
 //                                   in reach twice more, for what it holds, and the lengths are solved again each
 //                                   time that changes (SolverSettings::mostPlaneRounds).
-Moved moveParticles(JoinedPanels& cloth,
-                    const Environment& environment,
-                    const SolverSettings& settings,
-                    const std::optional<LedByHand>& led) {
+void moveParticles(JoinedPanels& cloth,
+                   const Environment& environment,
+                   const SolverSettings& settings,
+                   const std::optional<LedByHand>& led,
+                   Diagnostics& stepInOut) {
     const double deltaTime = settings.deltaTime;
     const std::size_t count = cloth.positions.size();
     const int parts = partsOfAStep(cloth.fastestSpeed, cloth.lightestFabric, environment, settings);
@@ -1288,7 +1280,6 @@ Moved moveParticles(JoinedPanels& cloth,
     double fastestSquared = 0.0;
     double largestSquared = 0.0;
     double sum = 0.0;  // not finite if a position is not
-    Moved moved{.smallSteps = parts};
     auto clock = std::chrono::steady_clock::now();
     for (int p = 0; p < parts; ++p) {
         if (p > 0) {
@@ -1314,7 +1305,7 @@ Moved moveParticles(JoinedPanels& cloth,
             const Vec3 began = cloth.positionsBefore[led->particle];
             cloth.positions[led->particle] = began + (led->to - began) * (static_cast<double>(p + 1) / parts);
         }
-        moved.milliseconds[static_cast<std::size_t>(StepPart::WeightAndAir)] += millisecondsSince(clock);
+        addTime(stepInOut, StepPart::WeightAndAir, clock);
         if (planesInReach) {
             const bool someAreUnder = findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.leavesBy, environment, floorInReach,
                                                         mostFall, settings.planeTolerance);
@@ -1327,7 +1318,7 @@ Moved moveParticles(JoinedPanels& cloth,
             cloth.stretch.onPlanes.clear();
             cloth.someAreUnder = false;
         }
-        moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
+        addTime(stepInOut, StepPart::Ground, clock);
         // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its
         // pulls are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would
         // fall to, the cloth beside a held particle is strained by the whole fall, far from anything the equations are
@@ -1350,10 +1341,10 @@ Moved moveParticles(JoinedPanels& cloth,
         }
         for (int round = 0; round < settings.mostPlaneRounds; ++round) {
             const int iterations = keepLengths(cloth, from, settings, part);
-            ++moved.lengthSolves;
-            moved.lengthIterations += iterations;
-            moved.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
-            moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
+            ++stepInOut.lengthSolves;
+            stepInOut.lengthIterations += iterations;
+            stepInOut.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
+            addTime(stepInOut, StepPart::Lengths, clock);
             std::vector<HeldOnPlane>& held = cloth.stretch.onPlanes;
             const bool letGo = planesLetGo(held, cloth.stretch.alone, settings.planeTolerance);
             const bool gripped = gripsChange(held, cloth.positions, cloth.stretch.moves, cloth.inverseMasses, cloth.frictions, cloth.drawn,
@@ -1361,14 +1352,14 @@ Moved moveParticles(JoinedPanels& cloth,
             const bool more = planesInReach && planesHoldMore(held, cloth.stretch.nearestPlanes, cloth.positions, cloth.stretch.moves,
                                                               cloth.inverseMasses, settings.planeTolerance);
             const bool others = letGo || gripped || more;
-            moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
+            addTime(stepInOut, StepPart::Ground, clock);
             if (!others) {
                 break;
             }
         }
         moveBySolve(cloth, cloth.stretch.moves, part);
         gripsFollow(cloth.stretch.onPlanes, cloth.positions, settings.gripGives);
-        moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
+        addTime(stepInOut, StepPart::Lengths, clock);
     }
     double lowestHeight = std::numeric_limits<double>::infinity();
     for (std::size_t k = 0; k < count; ++k) {
@@ -1386,13 +1377,15 @@ Moved moveParticles(JoinedPanels& cloth,
         const double push = held.pressing() / (part * part);
         cloth.pressedOn[held.particle] = static_cast<float>(push / cloth.areas[held.particle] * 0.1);
         cloth.squeezed[held.particle] = held.plane.squeezed ? 1 : 0;
-        moved.squeezed += held.plane.squeezed ? 1 : 0;
+        stepInOut.squeezed += held.plane.squeezed ? 1 : 0;
     }
     cloth.lowestHeight = lowestHeight;
     cloth.fastestSpeed = std::sqrt(fastestSquared);
-    moved.largestMove = std::sqrt(largestSquared);
-    moved.finite = std::isfinite(sum);
-    return moved;
+    ++stepInOut.cloths;
+    stepInOut.particles += count;
+    stepInOut.smallSteps = std::max(stepInOut.smallSteps, parts);
+    stepInOut.largestMove = std::max(stepInOut.largestMove, std::sqrt(largestSquared));
+    stepInOut.finite = stepInOut.finite && std::isfinite(sum);
 }
 
 // Whether a thread between two particles has anything to pull. O(1).
@@ -2348,7 +2341,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
             auto clock = std::chrono::steady_clock::now();
             diagnostics.broughtOut += bringOut(cloth.positions, cloth.leavesBy, cloth.inverseMasses, cloth.triangles, m_scene.environment,
                                                settings.comesOutAt * settings.deltaTime, settings.planeTolerance);
-            diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Repair)] += millisecondsSince(clock);
+            addTime(diagnostics, StepPart::Repair, clock);
         } else {
             cloth.leavesBy.clear();
         }
@@ -2359,27 +2352,15 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
             led = LedByHand{*cloth.inHand, m_grab->target};
             cloth.velocities[*cloth.inHand] = {};
         }
-        const Moved moved = moveParticles(cloth, m_scene.environment, settings, led);
-        diagnostics.particles += cloth.positions.size();
+        moveParticles(cloth, m_scene.environment, settings, led, diagnostics);
         auto clock = std::chrono::steady_clock::now();
         if (!cloth.openStitches.empty()) {
             shutStitchesThatMet(cloth, settings.seamMeets);
             bendAcrossNearSeams(cloth);
         }
-        diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Sewing)] += millisecondsSince(clock);
+        addTime(diagnostics, StepPart::Sewing, clock);
         diagnostics.stitchesClosing += cloth.closing;
         diagnostics.stitchesWaiting += cloth.openStitches.size() - cloth.closing;
-        diagnostics.largestMove = std::max(diagnostics.largestMove, moved.largestMove);
-        diagnostics.finite = diagnostics.finite && moved.finite;
-        diagnostics.cloths += 1;
-        diagnostics.lengthSolves += moved.lengthSolves;
-        diagnostics.lengthIterations += moved.lengthIterations;
-        diagnostics.lengthSolvesAtLimit += moved.lengthSolvesAtLimit;
-        diagnostics.squeezed += moved.squeezed;
-        diagnostics.smallSteps = std::max(diagnostics.smallSteps, moved.smallSteps);
-        for (std::size_t part = 0; part < stepParts; ++part) {
-            diagnostics.milliseconds[part] += moved.milliseconds[part];
-        }
     }
     diagnostics.stitchesShut -= diagnostics.stitchesClosing + diagnostics.stitchesWaiting;
     m_seconds += settings.deltaTime;
