@@ -1254,8 +1254,12 @@ void makeGridsReady(JoinedPanels& cloth) {
 // seams join are one cloth: at a shut seam the triangles of both hang on the same particles, and the thread of an open
 // one is in the equations as any other pull.
 // It starts from the moves of the step before, and goes on until no particle is off by more than the tolerance.
-// Each iteration is O(particles + triangles); it returns how many it took.
-int keepLengths(JoinedPanels& cloth,
+// Each iteration is O(particles + triangles).
+struct LengthSolve {
+    int iterations = 0;
+    double farthestOff = 0.0_cm;  // of any particle, when it stopped
+};
+LengthSolve keepLengths(JoinedPanels& cloth,
                 std::span<const Vec3> asPartBegan,
                 const SolverSettings& settings) {
     StretchSolve& solve = cloth.stretch;
@@ -1290,7 +1294,7 @@ int keepLengths(JoinedPanels& cloth,
     for (int iterations = 0;; ++iterations) {
         leaveToPlanes(solve.left, solve.onPlanes);
         if (iterations == 0 && isInBalance(cloth, tolerance)) {
-            return 0;
+            return {};
         }
         if (settings.lengthPreconditioner == Preconditioner::Multigrid && !solve.gridsReady) {
             makeGridsReady(cloth);
@@ -1307,7 +1311,7 @@ int keepLengths(JoinedPanels& cloth,
             offMost = std::max(offMost, dot(solve.preconditioned[k], solve.preconditioned[k]));
         }
         if (offMost <= tolerance || iterations >= settings.mostLengthIterations || now <= 0.0) {
-            return iterations;
+            return {iterations, std::sqrt(offMost)};
         }
         const double turn = iterations == 0 ? 0.0 : now / before;
         for (std::size_t k = 0; k < count; ++k) {
@@ -1321,7 +1325,7 @@ int keepLengths(JoinedPanels& cloth,
             along += dot(solve.direction[k], solve.changed[k]);
         }
         if (along <= 0.0) {
-            return iterations;
+            return {iterations, std::sqrt(offMost)};
         }
         const double far = before / along;
         for (std::size_t k = 0; k < count; ++k) {
@@ -1479,10 +1483,13 @@ void moveParticles(JoinedPanels& cloth,
         fillPulls(cloth, part);
         particlesAlone(cloth.stretch, cloth.masses);
         for (int round = 0; round < settings.mostPlaneRounds; ++round) {
-            const int iterations = keepLengths(cloth, from, settings);
+            const LengthSolve solved = keepLengths(cloth, from, settings);
             ++stepInOut.lengthSolves;
-            stepInOut.lengthIterations += iterations;
-            stepInOut.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
+            stepInOut.lengthIterations += solved.iterations;
+            if (solved.iterations >= settings.mostLengthIterations) {
+                ++stepInOut.lengthSolvesAtLimit;
+                stepInOut.farthestOffAtLimit = std::max(stepInOut.farthestOffAtLimit, solved.farthestOff);
+            }
             addTime(stepInOut, StepPart::Lengths, clock);
             std::vector<HeldOnPlane>& held = cloth.stretch.onPlanes;
             const bool letGo = planesLetGo(held, cloth.stretch.alone, settings.planeTolerance);

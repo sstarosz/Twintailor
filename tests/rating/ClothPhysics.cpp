@@ -132,6 +132,12 @@ struct Case {
     // What the solve of the lengths took, over all steps: iterations in one solve, and how many of a hundred solves
     // stopped at the limit.
     double iterationsASolve = 0.0, solvesAtLimit = 0.0;
+    // A step on average: how often the lengths were solved, and the time of each part of it (cloth::StepPart). The
+    // farthest a solve that stopped at the limit left a particle off, in mm: ever, and in the last step.
+    double solvesAStep = 0.0;
+    std::array<double, cloth::stepParts> partMilliseconds{};
+    double farthestOffAtLimit = 0.0, farthestOffAtLimitAtEnd = 0.0;
+    double lastSolveAtLimit = 0.0;  // s: the cloth's time when a solve last stopped at the limit; 0 when none did
     // The search for cloth near cloth, in a step on average: its time, the pairs it measured, those that see each other
     // and those nearer than their fabrics need; and the most any pair ever was nearer than that, in mm.
     double searchMilliseconds = 0.0, pairsMeasured = 0.0, pairsNear = 0.0, pairsTooNear = 0.0, deepestInThickness = 0.0;
@@ -293,6 +299,14 @@ public:
             m_iterations += m_last.lengthIterations;
             m_solves += m_last.lengthSolves;
             m_solvesAtLimit += m_last.lengthSolvesAtLimit;
+            m_into.farthestOffAtLimit = std::max(m_into.farthestOffAtLimit, m_last.farthestOffAtLimit * 10.0);
+            m_into.farthestOffAtLimitAtEnd = m_last.farthestOffAtLimit * 10.0;
+            if (m_last.lengthSolvesAtLimit > 0) {
+                m_into.lastSolveAtLimit = m_last.seconds;
+            }
+            for (std::size_t part = 0; part < m_parts.size(); ++part) {
+                m_parts[part] += m_last.milliseconds[part];
+            }
             m_searched += m_last.milliseconds[static_cast<std::size_t>(cloth::StepPart::NearCloth)];
             m_pairsMeasured += m_last.pairsMeasured, m_pairsNear += m_last.pairsNear, m_pairsTooNear += m_last.pairsTooNear;
             m_trianglesMet += m_last.trianglesMet;
@@ -310,6 +324,10 @@ public:
         m_into.iterationsASolve = static_cast<double>(m_iterations) / static_cast<double>(std::max(1LL, m_solves));
         m_into.solvesAtLimit = 100.0 * static_cast<double>(m_solvesAtLimit) / static_cast<double>(std::max(1LL, m_solves));
         m_into.particleCount = m_last.particles;
+        m_into.solvesAStep = static_cast<double>(m_solves) / m_taken;
+        for (std::size_t part = 0; part < m_parts.size(); ++part) {
+            m_into.partMilliseconds[part] = m_parts[part] / m_taken;
+        }
         m_into.searchMilliseconds = m_searched / m_taken;
         m_into.pairsMeasured = static_cast<double>(m_pairsMeasured) / m_taken;
         m_into.pairsNear = static_cast<double>(m_pairsNear) / m_taken;
@@ -489,6 +507,7 @@ private:
     double m_searched = 0.0;
     std::size_t m_pairsMeasured = 0, m_pairsNear = 0, m_pairsTooNear = 0, m_trianglesMet = 0, m_trianglesInOpenCloth = 0;
     std::array<double, cloth::NearCloth::stages> m_stages{};
+    std::array<double, cloth::stepParts> m_parts{};
     std::size_t m_count = 0, m_most = 0;
     bool m_newestOnly = false;                 // the last frame is there only as the newest
     std::vector<std::size_t> m_firstTriangle;  // of each panel, in the case's triangles
@@ -1493,6 +1512,102 @@ PanelId sleeve(Setup& setup,
         *rect = made;
     }
     return panel;
+}
+
+// What the solver costs, and how its solve of the lengths ends, on cloth that can be as it is asked: no physics is
+// asked, and it is run only when it is named (--only baseline). Garments are no part of it.
+enum class Baseline : std::uint8_t { Hung, OneSheet, TwoFarApart, TwoTouching, PileOfFive, PileOfTen, Folded, Tube, TwoTubes, FlyingTogether };
+Case solveCost(Baseline of,
+               double particles) {
+    constexpr double thickness = 0.1, side = 40.0, arm = 5.0, clear = 0.3;
+    const char* const name = of == Baseline::Hung          ? "a sheet hung by two corners"
+                             : of == Baseline::OneSheet    ? "a sheet on the floor"
+                             : of == Baseline::TwoFarApart ? "two sheets on the floor, far apart"
+                             : of == Baseline::TwoTouching ? "two sheets on each other, on the floor"
+                             : of == Baseline::PileOfFive  ? "five sheets in a pile on the floor"
+                             : of == Baseline::PileOfTen   ? "ten sheets in a pile on the floor"
+                             : of == Baseline::Folded      ? "a sheet folded over itself, on the floor"
+                             : of == Baseline::Tube        ? "a tube round an arm, 1 cm to spare"
+                             : of == Baseline::TwoTubes    ? "two tubes round an arm, one in the other"
+                                                           : "two sheets that fly on together";
+    Case made{.test = "baseline",
+              .group = "baseline",
+              .title = "Cost of a step",
+              .label = name,
+              .name = std::string("baseline: ") + name,
+              .particles = particles,
+              .added = "2026-12-31 16:40",
+              .says = "Cloth that can be as it is asked, for 3 s. Nothing is asked of the physics: the step is timed, and how "
+                      "the solve of the lengths ends is counted."};
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{.name = "layer", .thickness = thickness});
+    if (of == Baseline::Tube || of == Baseline::TwoTubes) {
+        // Round an arm of 5 cm along x; a tube is as wide as it is laid, so that its seam is shut from the start.
+        setup.body = tests::limb({-40, 100, 0}, {40, 100, 0}, arm, arm, 48);
+        for (int i = 0; i < (of == Baseline::Tube ? 1 : 2); ++i) {
+            sleeve(setup, fabric, particles, arm + 1.0 + i, arm + 1.0 + i, -12, 24);
+        }
+    } else if (of == Baseline::Hung) {
+        setup.sheet(side, side, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 1, 0}});
+    } else if (of == Baseline::FlyingTogether) {
+        setup.inEmptySpace = true;
+        for (const double height : {100.0, 100.0 + thickness}) {
+            setup.sheet(side, side, fabric, particles, {{0, height, 0}, {1, 0, 0}, {0, 0, -1}});
+        }
+    } else {
+        setup.ground = true;
+        const int sheets = of == Baseline::OneSheet || of == Baseline::Folded ? 1
+                           : of == Baseline::PileOfFive                      ? 5
+                           : of == Baseline::PileOfTen                       ? 10
+                                                                             : 2;
+        for (int i = 0; i < sheets; ++i) {
+            setup.sheet(side, side, fabric, particles,
+                        {{of == Baseline::TwoFarApart ? 60.0 * i : 0.3 * (i % 3), clear + thickness * (i + 0.5), 0.2 * (i % 2)}, {1, 0, 0}, {0, 0, -1}});
+        }
+        if (of == Baseline::Folded) {
+            // Folded in the middle round half a circle, so that the two halves lie a thickness apart.
+            const double radius = thickness / 2.0, round = std::numbers::pi * radius, lowest = clear + thickness / 2.0;
+            setup.bent[0] = [=](Vec2 at) {
+                if (at.x < 0.0) {
+                    return Vec3{at.x, lowest, -at.y};
+                }
+                if (at.x < round) {
+                    const double turned = at.x / radius;
+                    return Vec3{radius * std::sin(turned), lowest + radius * (1.0 - std::cos(turned)), -at.y};
+                }
+                return Vec3{-(at.x - round), lowest + thickness, -at.y};
+            };
+        }
+    }
+    constexpr int steps = 180;
+    Bench bench(setup, made, steps);
+    if (of == Baseline::FlyingTogether) {
+        bench.sendOff({0, 100.0, 0});
+    }
+    if (of == Baseline::Hung) {
+        for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+            const Vec3 at = bench.at(0)[i];
+            if (at.y > 100.0 + side / 2.0 - 0.01 && std::abs(at.x) > side / 2.0 - 0.01) {
+                bench.pin(0, i);
+            }
+        }
+    }
+    bench.step(steps);
+    const std::string why = "a measurement of the solver, not physics";
+    const auto say = [&](std::string what, double got, const char* unit) {
+        made.asked.push_back({std::move(what), 0, got, 1, unit, false, false, 0.0, why});
+    };
+    say("time of a step", made.milliseconds, "ms");
+    for (const cloth::StepPart part : {cloth::StepPart::Lengths, cloth::StepPart::Ground, cloth::StepPart::NearCloth}) {
+        say("of that, " + std::string(cloth::nameOf(part)), made.partMilliseconds[static_cast<std::size_t>(part)], "ms");
+    }
+    say("times the lengths are solved in a step", made.solvesAStep, "");
+    say("iterations of a solve", made.iterationsASolve, "");
+    say("solves of 100 that stop at the limit of iterations", made.solvesAtLimit, "");
+    say("farthest such a solve left a particle off, ever", made.farthestOffAtLimit, "mm");
+    say("and in the last step", made.farthestOffAtLimitAtEnd, "mm");
+    say("when a solve last stopped at the limit", made.lastSolveAtLimit, "s");
+    return made;
 }
 
 constexpr double armOfSleeves = 5.0;
@@ -7698,6 +7813,13 @@ int main(int argc,
                     ask([=] { return drawnAlong(true, speed, particles); }, true);
                 }
                 ask([=] { return flatLoop(particles); });
+            }
+            if (only == "baseline") {
+                for (const Baseline of : {Baseline::Hung, Baseline::OneSheet, Baseline::TwoFarApart, Baseline::TwoTouching, Baseline::PileOfFive,
+                                          Baseline::PileOfTen, Baseline::Folded, Baseline::Tube, Baseline::TwoTubes,
+                                          Baseline::FlyingTogether}) {
+                    ask([=] { return solveCost(of, particles); });
+                }
             }
             if (only == "search") {
                 for (const Laying laying : {Laying::OneSheet, Laying::TwoFarApart, Laying::TwoTouching, Laying::PileOfFive, Laying::Folded}) {

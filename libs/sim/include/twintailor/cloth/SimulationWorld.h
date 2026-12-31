@@ -165,6 +165,9 @@ struct Diagnostics {
     int lengthSolves = 0;
     int lengthIterations = 0;         // of all those solves together
     int lengthSolvesAtLimit = 0;      // that stopped at SolverSettings::mostLengthIterations, short of the tolerance
+    // The farthest that any of those left a particle from where the equations put it, as near as the preconditioner
+    // can tell. SolverSettings::lengthTolerance is what a solve that ends by itself leaves.
+    double farthestOffAtLimit = 0.0_cm;
     std::size_t broughtOut = 0;       // particles that the repair moved out of the floor or the avatar
     std::size_t squeezed = 0;         // particles held between two parts of the skin after the step (Plane::squeezed)
     std::size_t stitchesClosing = 0;  // whose thread pulls, after the step
