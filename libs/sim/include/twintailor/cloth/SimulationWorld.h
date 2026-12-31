@@ -352,6 +352,9 @@ struct JoinedPanels {
     // Whether any particle was under the floor or inside the avatar when it was last looked at: only then the repair
     // looks at the cloth.
     bool someAreUnder = true;
+    // Of each particle that the repair takes out another way than its nearest: that way, 1 long. Nothing for the others,
+    // and empty while no cloth is under.
+    std::vector<Vec3> leavesBy;
 };
 
 class SimulationWorld {

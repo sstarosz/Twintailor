@@ -824,9 +824,13 @@ Plane nearestPlane(Vec3 position,
 
 // The nearest plane of each particle that is within `reach` of one. A particle that is through its plane already is
 // held where it is, and not thrown back by the solve: the repair brings it out (bringOut). Whether any is.
+// Such a particle's plane faces the way the repair takes it out (`leavesBy`): the cloth may pull it on that way and
+// not back. Facing its nearest way out instead, the plane would hold it against the repair and let the cloth pull it
+// out by the other side.
 // O(particles).
 bool findNearestPlanes(std::span<Plane> planesOut,
                        std::span<const Vec3> positions,
+                       std::span<const Vec3> leavesBy,
                        const Environment& environment,
                        bool floorInReach,
                        double reach,
@@ -837,7 +841,10 @@ bool findNearestPlanes(std::span<Plane> planesOut,
         plane = nearestPlane(positions[k], environment, floorInReach, reach);
         if (const double at = dot(plane.normal, positions[k]); at < plane.level && !plane.squeezed) {
             someAreUnder = someAreUnder || at < plane.level - tolerance;
-            plane.level = at;
+            if (k < leavesBy.size() && dot(leavesBy[k], leavesBy[k]) > 0.0) {
+                plane.normal = leavesBy[k];
+            }
+            plane.level = dot(plane.normal, positions[k]);
         }
     }
     return someAreUnder;
@@ -882,6 +889,7 @@ double wayOutAlong(Vec3 from,
 // along the way the cloth faces there.
 // How many particles it moved. O(particles), and O(triangles) while cloth is under.
 std::size_t bringOut(std::span<Vec3> positionsInOut,
+                     std::vector<Vec3>& leavesByOut,
                      std::span<const double> inverseMasses,
                      std::span<const std::array<uint32_t, 3>> triangles,
                      const Environment& environment,
@@ -903,9 +911,11 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
             ++under;
         }
     }
+    leavesByOut.clear();
     if (under == 0) {
         return 0;
     }
+    leavesByOut.resize(count);
     const auto pieceNow = [&](uint32_t k) {
         while (pieceOf[k] != k) {
             pieceOf[k] = pieceOf[pieceOf[k]];
@@ -950,6 +960,7 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
         const uint32_t piece = pieceNow(static_cast<uint32_t>(k));
         const Vec3 leavesBy = byFront[piece] <= byBack[piece] ? faces[k] : faces[k] * -1.0;
         if (dot(nearest[k].normal, leavesBy) < 0.0) {
+            leavesByOut[k] = leavesBy;
             positionsInOut[k] =
                 positionsInOut[k] + leavesBy * std::min(wayOutAlong(positionsInOut[k], leavesBy, environment, tolerance, longest), way);
         } else {
@@ -1324,8 +1335,8 @@ Moved moveParticles(JoinedPanels& cloth,
         }
         moved.milliseconds[static_cast<std::size_t>(StepPart::WeightAndAir)] += millisecondsSince(clock);
         if (planesInReach) {
-            const bool someAreUnder =
-                findNearestPlanes(cloth.stretch.nearestPlanes, from, environment, floorInReach, mostFall, settings.planeTolerance);
+            const bool someAreUnder = findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.leavesBy, environment, floorInReach,
+                                                        mostFall, settings.planeTolerance);
             cloth.someAreUnder = p == 0 ? someAreUnder : cloth.someAreUnder;
             heldFollowPlanes(cloth.stretch.onPlanes, cloth.stretch.nearestPlanes);
             if (led) {
@@ -2354,9 +2365,11 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     for (JoinedPanels& cloth : m_cloths) {
         if (cloth.someAreUnder) {
             auto clock = std::chrono::steady_clock::now();
-            diagnostics.broughtOut += bringOut(cloth.positions, cloth.inverseMasses, cloth.triangles, m_scene.environment,
+            diagnostics.broughtOut += bringOut(cloth.positions, cloth.leavesBy, cloth.inverseMasses, cloth.triangles, m_scene.environment,
                                                settings.comesOutAt * settings.deltaTime, settings.planeTolerance);
             diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Repair)] += millisecondsSince(clock);
+        } else {
+            cloth.leavesBy.clear();
         }
         std::swap(cloth.positions, cloth.positionsBefore);  // no copy: where the particles are becomes where they were
         // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
