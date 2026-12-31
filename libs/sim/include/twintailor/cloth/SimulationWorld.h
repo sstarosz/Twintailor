@@ -23,9 +23,9 @@ namespace twintailor::cloth {
 // What its seams do with a particle.
 enum class Sewing : std::uint8_t {
     None,     // it is in no seam
-    Closing,  // a thread draws it to the particle it is sewn to
+    Shut,     // it is one with the particle it is sewn to
     Waiting,  // it is sewn to a particle that nothing moves, and nothing moves it either: no thread pulls
-    Shut,     // it and what it is sewn to are one particle
+    Closing,  // a thread draws it to the particle it is sewn to
 };
 
 struct PanelMotion {
@@ -68,6 +68,16 @@ ClothMotion transferMotion(const ClothRestShape& before,
 
 // Each panel's positions, for the functions that take them without their motion.
 std::vector<std::span<const Vec3>> positionsOf(const ClothMotion& state);
+
+// A seam with stitches that wait (Sewing::Waiting).
+struct WaitingSeam {
+    SeamId seam;
+    double widest = 0.0_cm;  // of its stitches that wait
+    friend bool operator==(const WaitingSeam&,
+                           const WaitingSeam&) = default;
+};
+// O(stitches).
+std::vector<WaitingSeam> waitingSeams(const ClothSnapshot& cloth);
 
 struct Grab {
     PanelId panel;
@@ -277,8 +287,13 @@ struct JoinedPanel {
 // nothing left to sew, and nothing that could open.
 struct JoinedPanels {
     std::vector<JoinedPanel> panels;
-    // Of each point: first those of its panels, one panel after the other, then the few points of panels that do not
-    // move which its own are sewn to.
+    // The few points of panels that do not move which its own are sewn to.
+    struct UnmovedPoint {
+        uint32_t panel = 0;  // of the rest shape
+        uint32_t point = 0;
+    };
+    std::vector<UnmovedPoint> unmovedPoints;
+    // Of each point: first those of its panels, one panel after the other, then unmovedPoints.
     std::vector<uint32_t> particleOfPoint;
     std::vector<uint32_t> nextPointThere;  // the next point with the same particle, round and round
 
@@ -366,7 +381,8 @@ private:
     std::vector<Place> m_places;  // of each panel of the rest shape
     ClothMotion m_unmoved;        // of the panels that do not move; the others have nothing there
     double m_seconds = 0.0_s;
-    std::size_t m_stitches = 0;  // of the rest shape, between panels that are not left out
+    std::size_t m_stitches = 0;             // of the rest shape, between panels that are not left out
+    std::size_t m_waitingBesideCloths = 0;  // of those, the open ones between two panels that do not move
     std::optional<Grab> m_grab;
     std::vector<Pin> m_pins;
     bool m_bendsKnowThePins = true;  // false after a pin was added: the cloth beside held cloth bends otherwise

@@ -1,7 +1,6 @@
 // Pictures of the window, made without a screen: each card on the table, as
 // it opens and after one of its numbers is pulled far, and the Developer dock
-// after two seconds of cloth, also with the cloth coloured by the pairs its
-// search looked at, saved as PNG files to
+// while seams close and when they are shut, saved as PNG files to
 // look at a change of the window by eye. It checks nothing; a run of one scene is a
 // test that the program still works.
 //
@@ -20,6 +19,7 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QScreen>
+#include <QThread>
 #include <QToolButton>
 #include <QTreeWidgetItemIterator>
 #include <QWheelEvent>
@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
+#include <format>
 #include <functional>
 #include <optional>
 #include <span>
@@ -37,7 +38,6 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Operations.h"
 #include "twintailor/session/Samples.h"
-#include "twintailor/session/ClothNews.h"
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/Application.h"
 #include "twintailor/ui/AttributeEditor.h"
@@ -147,6 +147,25 @@ struct Shots {
             std::fprintf(stderr, "The %s could not be shown: %s\n", name, error.what());
         }
     }
+    // Until the cloth has moved for so many seconds, or rests.
+    void play(double seconds) {
+        window.shelf()->simulate()->setChecked(true);
+        const auto enough = [&] {
+            const session::Session& session = window.session();
+            return session.cloth() && (session.cloth()->motion.seconds >= seconds ||
+                                       (session.status() && session.status()->activity == session::Activity::Resting));
+        };
+        for (int i = 0; i < 60'000 && !enough(); ++i) {
+            window.tick();
+            QThread::msleep(1);
+        }
+        window.shelf()->simulate()->setChecked(false);
+        for (int i = 0; i < 60; ++i) {  // the numbers of the Developer dock are read a few times a second
+            window.tick();
+            QThread::msleep(16);
+        }
+        settle();
+    }
     // The card as it opened, then with its first number pulled far to the right.
     void card(QWidget& card,
               const QString& name) {
@@ -180,7 +199,7 @@ int main(int argc,
         std::fprintf(stderr, "The folder %s cannot be made: give another.\n", argv[1]);
         return 1;
     }
-    MainWindow window{session::Threading::OneStepPerAdvance};
+    MainWindow window;
     window.resize(1900, 1000);
     window.show();
     Shots shots{window, QDir(where), argc > 2 ? argv[2] : ""};
@@ -322,7 +341,7 @@ int main(int argc,
         if (measurements.empty()) {
             throw std::runtime_error("the sample with the leg's measurements did not open");
         }
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
             window.tick();
         }
         window.outliner()->topLevelItem(5)->setExpanded(true);
@@ -342,14 +361,10 @@ int main(int argc,
             }
         }
         shots.settle();
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
             window.tick();
         }
-        window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 2000 && window.session().cloth().state->time < 8.0; ++i) {
-            window.tick();
-        }
-        window.shelf()->simulate()->setChecked(false);
+        shots.play(8.0);
         window.space()->frame();
         // The table on the back, and out until its neighbours show too.
         window.select(window.session().document().panels().at(1));
@@ -369,14 +384,10 @@ int main(int argc,
         // The pleated skirt sewn and draped, its red pleat's fabric chosen.
         window.openSample(10);  // not from the menu, which asks about the unsaved work of the scene before
         shots.settle();
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
             window.tick();
         }
-        window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 2000 && window.session().cloth().state->time < 6.0; ++i) {
-            window.tick();
-        }
-        window.shelf()->simulate()->setChecked(false);
+        shots.play(6.0);
         window.space()->frame();
         window.chooseSetting(window.session().document().fabrics().back());
         shots.save("fabrics");
@@ -420,16 +431,10 @@ int main(int argc,
             }
             shown(panel, std::ranges::contains(shirt, panel));
         }
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
             window.tick();
         }
-        const auto playUntil = [&](double time) {
-            window.shelf()->simulate()->setChecked(true);
-            for (int i = 0; i < 2000 && window.session().cloth().state->time < time; ++i) {
-                window.tick();
-            }
-            window.shelf()->simulate()->setChecked(false);
-        };
+        const auto playUntil = [&](double time) { shots.play(time); };
         playUntil(4.0);
         window.space()->frame();
         for (const PanelId panel : shirt) {
@@ -463,7 +468,7 @@ int main(int argc,
         // Every panel of the T-shirt selected with a box, their cloth mesh drawn, and one distance given to them all.
         window.openSample(8);
         shots.settle();
-        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) {
+        for (int i = 0; i < 400 && window.session().loadingAvatar(); ++i) {
             window.tick();
         }
         window.select(std::nullopt);
@@ -501,38 +506,34 @@ int main(int argc,
     });
 
     shots.scene("developer", [&] {
-        // Two sheets dropped one onto the other, two seconds of cloth, then View > Developer.
+        // Four sheets sewn to each other in a row, the first two frozen: View > Developer while the seams close, and when
+        // they are shut. The seam between the two frozen ones waits.
         Document doc;
-        for (const double height : {60.0, 70.0}) {
-            const PanelId panel = doc.add(Panel{.name = "sheet"});
-            doc.add(panel, Rect{.width = 50_cm, .height = 50_cm});
-            doc.arrange(panel, Arrangement{.placed = true, .at = {0, height, 0}, .tilt = 80});
+        std::vector<PanelId> sheets;
+        std::vector<OpRef<Rect>> rects;
+        for (const double x : {-60.0, -29.0, 2.0, 40.0}) {
+            sheets.push_back(doc.add(Panel{.name = std::format("sheet {}", sheets.size() + 1)}));
+            rects.push_back(doc.add(sheets.back(), Rect{.width = 25_cm, .height = 30_cm}));
+            doc.arrange(sheets.back(), Arrangement{.placed = true, .at = {x, 100, 0}});
         }
+        for (std::size_t i = 0; i + 1 < sheets.size(); ++i) {
+            doc.add(Seam{.a = {SeamStretch::whole({sheets[i], rects[i].right()})},
+                         .b = {SeamStretch::whole({sheets[i + 1], rects[i + 1].left()}, false)}});
+        }
+        doc.setSimulationMode(sheets[0], SimulationMode::Frozen);
+        doc.setSimulationMode(sheets[1], SimulationMode::Frozen);
         window.open(std::move(doc), "shots");
         shots.settle();
-        window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 60; ++i) {
-            window.tick();
-        }
-        // The cloth dropped and draped again: a mark on the chart where the new cloth starts.
-        window.shelf()->reset()->trigger();
-        window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 60; ++i) {
-            window.tick();
-        }
         window.findChild<QAction*>("showDeveloper")->trigger();
-        shots.save("developer");
-        window.findChild<QPushButton*>("fold: Search cloth near cloth")->click();  // the search's parts shown
-        // The cloth coloured by how many pairs of cloth near cloth each particle is in.
         auto* watch = window.findChild<QComboBox*>("watch");
-        watch->setCurrentIndex(static_cast<int>(sim::Watched::PairsLookedAt));
+        watch->setCurrentIndex(static_cast<int>(render::ClothColouring::Seams));
         emit watch->activated(watch->currentIndex());
-        for (int i = 0; i < 10; ++i) {
-            window.tick();
-        }
-        shots.save("developer-pairs");
+        shots.play(0.1);
+        window.space()->frame();
+        shots.save("developer-seams-closing");
+        shots.play(3.0);
+        shots.save("developer-seams-shut");
         window.findChild<QAction*>("showDeveloper")->trigger();
-        window.shelf()->simulate()->setChecked(false);
     });
 
     std::printf("%d pictures saved.\n", shots.saved);

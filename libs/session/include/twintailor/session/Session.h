@@ -271,8 +271,8 @@ private:
             friend bool operator==(const Panel&,
                                    const Panel&) = default;
         };
-        std::vector<Measurement> measurements;
-        std::vector<Panel> panels;
+        std::vector<Measurement> measurements{};
+        std::vector<Panel> panels{};
         Ground ground;
         bool bodyHidden = false;
         friend bool operator==(const DocumentInView&,

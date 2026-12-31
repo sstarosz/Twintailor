@@ -35,8 +35,8 @@ struct PanelRestShape {
 };
 
 struct ClothRestShape {
-    std::vector<PanelRestShape> panels;
-    std::vector<Stitch> stitches;  // Stitch::panelA and panelB index `panels`
+    std::vector<PanelRestShape> panels{};
+    std::vector<Stitch> stitches{};  // Stitch::panelA and panelB index `panels`
 
     const PanelRestShape* find(PanelId id) const;
     friend bool operator==(const ClothRestShape&,

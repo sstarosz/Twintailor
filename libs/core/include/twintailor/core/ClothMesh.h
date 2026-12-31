@@ -137,7 +137,7 @@ struct Stitch {
 };
 
 struct ClothMesh {
-    std::vector<PanelMesh> panels;  // every panel cut from cloth that has an outline, in document order
+    std::vector<PanelMesh> panels{};  // every panel cut from cloth that has an outline, in document order
     std::vector<Stitch> stitches;
 
     const PanelMesh* find(PanelId panel) const;

@@ -242,8 +242,8 @@ void addSewing(Scene& scene,
 // edges, and one from each particle to the particle it is sewn to, which shows
 // which end meets which (a twisted seam's lines cross). A closed seam has none,
 // so that the cloth is seen as it will be, unless it is the selected one, which
-// is in amber and comes last, to lie on top. One the cloth could not close is
-// lined in red. A hidden seam has no lines, and a hidden panel's side of a seam
+// is in amber and comes last, to lie on top. One that waits, because both its
+// sides are held or frozen, is lined in red. A hidden seam has no lines, and a hidden panel's side of a seam
 // is left out with the lines to it. A seam that is off holds nothing: it is
 // lined only while selected, along its edges, in amber.
 void addSeams(Scene& scene,
@@ -271,6 +271,7 @@ void addSeams(Scene& scene,
         }
         return edges;
     };
+    const std::vector<cloth::WaitingSeam> waiting = cloth::waitingSeams(cloth);
     std::vector<Lines> selected;
     // A seam's stitches follow each other.
     const auto ofOneSeam = [](const Stitch& a, const Stitch& b) { return a.seam == b.seam; };
@@ -281,7 +282,7 @@ void addSeams(Scene& scene,
             continue;
         }
         const bool chosen = std::ranges::contains(options.seams, id);
-        const bool leftOpen = false;  // TODO(refactor/solver): the seams the cloth could not close
+        const bool leftOpen = std::ranges::contains(waiting, id, &cloth::WaitingSeam::seam);
         const Colour colour = chosen ? selectedColour : leftOpen ? openColour : seamColour;
         Lines threads{.points = {}, .colour = colour, .width = threadWidth * pixel, .lift = seamLift};
         if (!chosen) {
@@ -1026,6 +1027,13 @@ std::vector<float> deformed(const PanelMesh& mesh,
     if (by == ClothColouring::PressedOn) {
         return motion.pressedOn.size() == positions.size() ? motion.pressedOn : std::vector<float>(positions.size(), 0.0F);
     }
+    if (by == ClothColouring::Seams) {
+        std::vector<float> sewing(positions.size(), 0.0F);
+        for (std::size_t k = 0; k < sewing.size() && k < motion.sewing.size(); ++k) {
+            sewing[k] = static_cast<float>(motion.sewing[k]);
+        }
+        return sewing;
+    }
     if (by == ClothColouring::Bent) {
         return bent(mesh, positions);
     }
@@ -1234,6 +1242,8 @@ Scene sceneOf(const session::Session& session,
         } else {
             if (options.colouring == ClothColouring::Length) {
                 addColoured(scene, surface, values[i], shorterToLonger, -scene.hottest, scene.hottest);
+            } else if (options.colouring == ClothColouring::Seams) {
+                addColoured(scene, surface, values[i], ofSewing, 0.0, static_cast<double>(ofSewing.size()));
             } else if (options.colouring == ClothColouring::PressedOn && states[i].squeezed.size() == values[i].size()) {
                 // One colour more, past the hottest, for the particles held between two parts of the avatar.
                 std::array<Colour, heat.size() + 1> withSqueezed{};

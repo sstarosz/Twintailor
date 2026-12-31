@@ -13,7 +13,6 @@
 #include "twintailor/session/SeamCommands.h"
 #include "twintailor/session/SettingCommands.h"
 #include "twintailor/session/SimulationController.h"
-#include "twintailor/sim/Simulator.h"
 
 class QCheckBox;
 class QComboBox;
@@ -27,10 +26,6 @@ class QVBoxLayout;
 namespace twintailor {
 struct Result;
 }  // namespace twintailor
-
-namespace twintailor::sim {
-struct OpenSeam;
-}  // namespace twintailor::sim
 
 namespace twintailor::session {
 enum class DragPhase : uint8_t;
@@ -76,7 +71,7 @@ public:
         void (*set)(session::SimulationSettings&,
                     double);
     };
-    static const std::array<SimulationNumber, 13>& simulationNumbers();
+    static const std::array<SimulationNumber, 17>& simulationNumbers();
     ValueField* simulationField(std::size_t number) const { return m_simulationFields[number]; }  // in simulationNumbers' order
     QCheckBox* groundBox() const { return m_groundOn; }  // for tests; hidden unless the simulation's settings are shown
     ValueField* groundHeight() const { return m_groundHeight; }
@@ -93,9 +88,9 @@ public:
                                const MeshCounts&) = default;
     };
     void showMesh(std::optional<MeshCounts> counts);
-    // The seams the cloth could not close, as it hangs now: each one's card
-    // says how far apart it is and what to do. Cheap to call every frame.
-    void showOpenSeams(const std::vector<sim::OpenSeam>& open);
+    // The seams that wait because both their sides are held or frozen: each one's card says how far apart it is and
+    // what to do.
+    void showWaitingSeams(const std::vector<cloth::WaitingSeam>& open);
     QString openShown(SeamId seam) const;  // why its card says it is left open; empty if it does not
 
     // The layers as shown, top first; and whether one shows its fields.
@@ -301,7 +296,7 @@ private:
     ValueField* m_groundHeight;
     Section* m_advancedSection;                        // the simulation's settings that are not the garment's, closed until it is opened
     session::SimulationSettings m_simulationSettings;  // as shown
-    std::array<ValueField*, 13> m_simulationFields{};
+    std::array<ValueField*, 17> m_simulationFields{};
     QComboBox* m_lengthPreconditioner;
     std::array<ValueField*, fabricNumbers.size()> m_fabricFields{};  // in the order of fabricNumbers
     ValueField* m_wearOrder;
@@ -331,8 +326,8 @@ private:
         bool broken = false, uneven = false, off = false;
     };
     std::vector<SeamCard> m_seamCards;  // in the order of m_seams
-    std::vector<sim::OpenSeam> m_openSeams;
-    void sayOpenSeams();
+    std::vector<cloth::WaitingSeam> m_waitingSeams;
+    void sayWaitingSeams();
     void toggleSeam(SeamId seam);      // as a click on its card's top
     std::vector<SeamId> m_unfolded;    // seam cards the user opened; every other one is closed
     std::vector<ValueField*> m_space;  // in the order of session::SpaceField

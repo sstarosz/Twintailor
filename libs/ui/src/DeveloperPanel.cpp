@@ -34,26 +34,18 @@ const std::array<QColor, cloth::stepParts> partColours{
     QColor{96, 110, 140},   // WeightAndAir
     QColor{255, 191, 69},   // Lengths
     QColor{57, 197, 187},   // Ground
+    QColor{160, 130, 230},  // Sewing
     QColor{233, 99, 131},   // Repair
     QColor{130, 134, 142},  // Rest
 };
 
 const std::array<const char*, render::clothColourings> colouringNames{
-    "Its fabric", "Length of its threads", "Sheared threads", "Bent", "Speed", "Pressed on"};
+    "Its fabric", "Length of its threads", "Sheared threads", "Bent", "Speed", "Pressed on", "Seams"};
 
 constexpr double aSixtieth = 1000.0 / 60.0;  // ms: a step that takes longer cannot keep up with the clock
 
 QString milliseconds(double value) {
     return QString::fromStdString(value < 10.0 ? std::format("{:.2f} ms", value) : std::format("{:.1f} ms", value));
-}
-
-// 41200 as "41,200".
-QString count(std::size_t value) {
-    QString digits = QString::number(value);
-    for (qsizetype at = digits.size() - 3; at > 0; at -= 3) {
-        digits.insert(at, ',');
-    }
-    return digits;
 }
 
 // What the two ends of the scale stand for, with their unit.
@@ -72,6 +64,7 @@ ScaleEnds endsOf(render::ClothColouring colouring,
     case render::ClothColouring::Bent: return {"flat", QString::fromStdString(std::format("bent round {:.2f} cm", 1.0 / top))};
     case render::ClothColouring::Speed: return {"0", QString::fromStdString(std::format("{:.1f} cm/s", top))};
     case render::ClothColouring::PressedOn: return {"free", QString::fromStdString(std::format("{:.1f} Pa", top))};
+    case render::ClothColouring::Seams: return {"no seam", "shut, waiting, closing"};
     case render::ClothColouring::Fabric: break;
     }
     return {"", "The cloth has its own colours."};
@@ -337,7 +330,9 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         "Bent: red where the cloth is bent most sharply, more or less than a crease is cut; the scale gives the radius.\n"
         "Speed: red where the cloth moves fastest. Cloth at rest is all blue.\n"
         "Pressed on: red where the floor or the avatar presses hardest on the cloth, blue where nothing carries it, purple where "
-        "it is held between two parts of the avatar.");
+        "it is held between two parts of the avatar.\n"
+        "Seams: green where a seam is shut and both panels are one cloth, light blue where it is still drawn together, red where it\n"
+        "waits because both sides are held or frozen. Only light blue costs time in a step.");
     connect(m_watch, &QComboBox::activated, this,
             [this](int chosen) { emit colouringChosen(static_cast<render::ClothColouring>(chosen)); });
     colouring->addWidget(m_watch, 1);
@@ -363,8 +358,9 @@ void DeveloperPanel::showScale(render::ClothColouring colouring,
     m_scale->setText(ends.top);
     m_scaleLow->setText(ends.low);
     m_scaleStrip->setVisible(colouring != render::ClothColouring::Fabric);
-    m_scaleStrip->setPixmap(colouring == render::ClothColouring::Length ? stripOf(render::shorterToLonger, 120, 10)
-                                                                        : stripOf(render::heat, 120, 10));
+    m_scaleStrip->setPixmap(colouring == render::ClothColouring::Length  ? stripOf(render::shorterToLonger, 120, 10)
+                            : colouring == render::ClothColouring::Seams ? stripOf(render::ofSewing, 120, 10)
+                                                                         : stripOf(render::heat, 120, 10));
 }
 
 void DeveloperPanel::showPast(std::size_t kept,

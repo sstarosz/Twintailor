@@ -1676,6 +1676,23 @@ std::vector<std::span<const Vec3>> positionsOf(const ClothMotion& state) {
     return positions;
 }
 
+std::vector<WaitingSeam> waitingSeams(const ClothSnapshot& cloth) {
+    std::vector<WaitingSeam> waiting;
+    for (const Stitch& stitch : cloth.restShape->stitches) {
+        const PanelMotion& a = cloth.motion.panels[stitch.panelA];
+        const PanelMotion& b = cloth.motion.panels[stitch.panelB];
+        if (stitch.pointA >= a.sewing.size() || stitch.pointB >= b.sewing.size() || a.sewing[stitch.pointA] != Sewing::Waiting ||
+            b.sewing[stitch.pointB] != Sewing::Waiting) {
+            continue;
+        }
+        if (waiting.empty() || waiting.back().seam != stitch.seam) {  // a seam's stitches follow each other
+            waiting.push_back({stitch.seam});
+        }
+        waiting.back().widest = std::max(waiting.back().widest, length(a.positions[stitch.pointA] - b.positions[stitch.pointB]));
+    }
+    return waiting;
+}
+
 void SimulationWorld::apply(Scene next) {
     if (next.restShape != m_scene.restShape) {
         ClothMotion carried = transferMotion(*m_scene.restShape, motion(), *next.restShape);
@@ -1875,6 +1892,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
     m_cloths.clear();
     m_places.assign(panels.size(), Place{});
     m_stitches = 0;
+    m_waitingBesideCloths = 0;
     const auto moves = [&](uint32_t panel) { return panels[panel].mobility == Mobility::Dynamic; };
     const auto there = [&](uint32_t panel) { return panels[panel].mobility != Mobility::Excluded; };
     // Each panel is joined to the lowest one that seams join it to.
@@ -1938,6 +1956,9 @@ void SimulationWorld::prepare(ClothMotion motion) {
     // A point of a panel, as a particle of the cloth it is sewn to; one of a panel that does not move is given to that
     // cloth as a particle that nothing moves.
     std::vector<std::map<std::pair<uint32_t, uint32_t>, uint32_t>> unmoved(m_cloths.size());
+    for (uint32_t i = 0; i < panels.size(); ++i) {
+        motion.panels[i].sewing.assign(motion.panels[i].positions.size(), Sewing::None);
+    }
     const auto pointIn = [&](uint32_t which, uint32_t panel, uint32_t point) {
         JoinedPanels& cloth = m_cloths[which];
         if (m_places[panel].cloth == which) {
@@ -1945,6 +1966,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         }
         const auto [known, isNew] = unmoved[which].try_emplace({panel, point}, static_cast<uint32_t>(cloth.positions.size()));
         if (isNew) {
+            cloth.unmovedPoints.push_back({panel, point});
             cloth.positions.push_back(motion.panels[panel].positions[point]);
             cloth.velocities.emplace_back();
             cloth.masses.push_back(0.0);
@@ -1955,10 +1977,18 @@ void SimulationWorld::prepare(ClothMotion motion) {
     };
     for (const Stitch& stitch : m_scene.restShape->stitches) {
         const uint32_t which = m_places[stitch.panelA].cloth != Place::none ? m_places[stitch.panelA].cloth : m_places[stitch.panelB].cloth;
-        if (which == Place::none || !there(stitch.panelA) || !there(stitch.panelB)) {
+        if (!there(stitch.panelA) || !there(stitch.panelB)) {
             continue;
         }
         ++m_stitches;
+        if (which == Place::none) {  // both panels are frozen
+            PanelMotion& a = motion.panels[stitch.panelA];
+            PanelMotion& b = motion.panels[stitch.panelB];
+            const bool open = length(a.positions[stitch.pointA] - b.positions[stitch.pointB]) > SolverSettings{}.seamMeets;
+            m_waitingBesideCloths += open ? 1 : 0;
+            a.sewing[stitch.pointA] = b.sewing[stitch.pointB] = open ? Sewing::Waiting : Sewing::Shut;
+            continue;
+        }
         const PanelMesh& a = *panels[stitch.panelA].mesh;
         const PanelMesh& b = *panels[stitch.panelB].mesh;
         const double ofA = stiffestThread(stretchStiffnessOf(a));
@@ -2002,9 +2032,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         cloth.nextPointThere = cloth.aPointThere = cloth.newNumber = cloth.particleOfPoint;
         cloth.shareOfPoint.assign(count, 1.0);
         cloth.pinned.assign(count, 0);
-        for (const auto& [where, point] : unmoved[c]) {
-            cloth.pinned[point] = 1;
-        }
+        std::fill(cloth.pinned.end() - static_cast<std::ptrdiff_t>(cloth.unmovedPoints.size()), cloth.pinned.end(), std::uint8_t{1});
         for (const Pin& pin : m_pins) {
             if (const Place place = placeOf(pin.panel); place.cloth == c) {
                 cloth.pinned[cloth.panels[place.index].firstPoint + pin.particle] = 1;
@@ -2148,7 +2176,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         prepareBends();
     }
     const auto began = std::chrono::steady_clock::now();
-    Diagnostics diagnostics{.stitchesShut = m_stitches};
+    Diagnostics diagnostics{.stitchesWaiting = m_waitingBesideCloths, .stitchesShut = m_stitches};
     for (JoinedPanels& cloth : m_cloths) {
         if (cloth.someAreUnder) {
             auto clock = std::chrono::steady_clock::now();
@@ -2215,17 +2243,25 @@ ClothMotion SimulationWorld::motion() const {
                 its.sewing.push_back(alone ? Sewing::None : Sewing::Shut);
             }
         }
+        const std::size_t firstUnmoved = cloth.particleOfPoint.size() - cloth.unmovedPoints.size();
+        const auto sewingOf = [&](uint32_t point) -> Sewing& {
+            if (point >= firstUnmoved) {
+                const JoinedPanels::UnmovedPoint& there = cloth.unmovedPoints[point - firstUnmoved];
+                return made.panels[there.panel].sewing[there.point];
+            }
+            const JoinedPanel& panel = *std::ranges::find_if(
+                cloth.panels, [&](const JoinedPanel& each) { return point >= each.firstPoint && point < each.firstPoint + each.points; });
+            return made.panels[panel.panel].sewing[point - panel.firstPoint];
+        };
+        for (std::size_t point = firstUnmoved; point < cloth.particleOfPoint.size(); ++point) {
+            sewingOf(static_cast<uint32_t>(point)) = cloth.nextPointThere[point] == point ? Sewing::None : Sewing::Shut;
+        }
         for (std::size_t s = 0; s < cloth.openStitches.size(); ++s) {
             for (const uint32_t end : {cloth.openStitches[s].a, cloth.openStitches[s].b}) {
                 const uint32_t first = cloth.aPointThere[end];
                 uint32_t point = first;
                 do {
-                    const auto panel = std::ranges::find_if(cloth.panels, [&](const JoinedPanel& each) {
-                        return point >= each.firstPoint && point < each.firstPoint + each.points;
-                    });
-                    if (panel != cloth.panels.end()) {
-                        made.panels[panel->panel].sewing[point - panel->firstPoint] = s < cloth.closing ? Sewing::Closing : Sewing::Waiting;
-                    }
+                    sewingOf(point) = s < cloth.closing ? Sewing::Closing : Sewing::Waiting;
                     point = cloth.nextPointThere[point];
                 } while (point != first);
             }

@@ -31,8 +31,9 @@ enum class ClothColouring : std::uint8_t {
     Bent,       // its curvature across a side of a triangle, less the side's as cut: 1 / the radius of the bend in cm
     Speed,      // cm/s
     PressedOn,  // by the floor or the avatar, in Pa (cloth::PanelMotion::pressedOn)
+    Seams,      // what its seams do with it (cloth::Sewing)
 };
-inline constexpr std::size_t clothColourings = 6;
+inline constexpr std::size_t clothColourings = 7;
 
 struct SceneOptions {
     std::optional<PanelId> selected{};
@@ -79,6 +80,10 @@ inline constexpr std::array<Colour, 8> heat{
 
 // Of a particle that is held between two parts of the avatar, in ClothColouring::PressedOn.
 inline constexpr Colour squeezedColour{0.62F, 0.25F, 0.80F};
+
+// Of each cloth::Sewing, in ClothColouring::Seams.
+inline constexpr std::array<Colour, 4> ofSewing{Colour{0.55F, 0.57F, 0.60F}, Colour{0.30F, 0.75F, 0.40F}, Colour{0.90F, 0.22F, 0.20F},
+                                                Colour{0.35F, 0.75F, 0.98F}};
 
 // And of cloth coloured by the length of its threads, from as much shorter as Scene::hottest to as much longer.
 inline constexpr std::array<Colour, 9> shorterToLonger{

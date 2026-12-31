@@ -315,17 +315,17 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     // What the cloth is stepped with. It changes how the cloth is worked out, not what the garment is, and is not saved.
     m_advancedSection = new Section("Advanced", m_page);
     QGridLayout* advanced = gridIn(*m_advancedSection);
-    int row = 0;
+    int line = 0;
     for (std::size_t i = 0; i < simulationNumbers().size(); ++i) {
         const SimulationNumber& number = simulationNumbers()[i];
         QLabel* label = quietLabel(number.name, m_advancedSection->content());
         label->setToolTip(number.tip);
-        advanced->addWidget(label, row, 0);
+        advanced->addWidget(label, line, 0);
         auto* field = m_simulationFields[i] = new ValueField(number.unit, m_advancedSection->content());
         field->setObjectName(QString("simulation: %1").arg(number.name));
         field->setToolTip(number.tip);
         field->setLimits(number.limits);
-        advanced->addWidget(field, row++, 1);
+        advanced->addWidget(field, line++, 1);
         connect(field, &ValueField::typed, this, [this, i](const QString& text) { emit simulationNumberTyped(i, text); });
     }
     QLabel* solved = quietLabel("Lengths solved with", m_advancedSection->content());
@@ -333,12 +333,12 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
         "What makes the solve of the cloth's lengths need fewer iterations. Particles alone: each particle as if its\n"
         "neighbours stood still. Multigrid: and grids over the pattern, each twice as coarse as the last.";
     solved->setToolTip(solvedTip);
-    advanced->addWidget(solved, row, 0);
+    advanced->addWidget(solved, line, 0);
     m_lengthPreconditioner = new QComboBox(m_advancedSection->content());
     m_lengthPreconditioner->setObjectName("lengthPreconditioner");
     m_lengthPreconditioner->addItems({"Particles alone", "Multigrid"});
     m_lengthPreconditioner->setToolTip(solvedTip);
-    advanced->addWidget(m_lengthPreconditioner, row, 1);
+    advanced->addWidget(m_lengthPreconditioner, line, 1);
     connect(m_lengthPreconditioner, &QComboBox::activated, this, [this](int chosen) {
         m_simulationSettings.solver.lengthPreconditioner = static_cast<cloth::Preconditioner>(chosen);
         emit simulationSettingsChosen(m_simulationSettings);
@@ -687,9 +687,9 @@ ValueField* AttributeEditor::field(OpId layer,
 
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return m_space[static_cast<std::size_t>(field)]; }
 
-const std::array<AttributeEditor::SimulationNumber, 13>& AttributeEditor::simulationNumbers() {
+const std::array<AttributeEditor::SimulationNumber, 17>& AttributeEditor::simulationNumbers() {
     using Stepped = session::SimulationSettings;
-    static const std::array<SimulationNumber, 13> numbers{{
+    static const std::array<SimulationNumber, 17> numbers{{
         {"Steps a second", "How many steps the cloth takes for a second of its time. A step is that part of a second long.", Unit::None,
          Limits::between(10.0, 1000.0), [](const Stepped& s) { return 1.0 / s.solver.deltaTime; },
          [](Stepped& s, double value) { s.solver.deltaTime = 1.0 / value; }},
@@ -705,7 +705,8 @@ const std::array<AttributeEditor::SimulationNumber, 13>& AttributeEditor::simula
         {"Length tolerance", "The lengths are solved until what is left would move no particle further than this in a small step.",
          Unit::Length, Limits::moreThanUpTo(0.0, 1.0), [](const Stepped& s) { return s.solver.lengthTolerance; },
          [](Stepped& s, double value) { s.solver.lengthTolerance = value; }},
-        {"Most iterations", "The most iterations the solve of the lengths takes in a small step, for each panel.", Unit::None,
+        {"Most iterations",
+         "The most iterations the solve of the lengths takes in a small step, for each cloth: panels that seams join are one.", Unit::None,
          Limits::wholeBetween(1.0, 100000.0), [](const Stepped& s) { return static_cast<double>(s.solver.mostLengthIterations); },
          [](Stepped& s, double value) { s.solver.mostLengthIterations = static_cast<int>(value); }},
         {"Most floor rounds",
@@ -721,6 +722,18 @@ const std::array<AttributeEditor::SimulationNumber, 13>& AttributeEditor::simula
         {"Comes out at", "A repair, not physics: how fast cloth that is under the floor or inside the avatar is brought out, in cm/s.",
          Unit::None, Limits::moreThanUpTo(0.0, 1000.0), [](const Stepped& s) { return s.solver.comesOutAt; },
          [](Stepped& s, double value) { s.solver.comesOutAt = value; }},
+        {"Seams close at", "How fast a seam draws its two sides together at least, in cm/s.", Unit::None, Limits::moreThanUpTo(0.0, 1000.0),
+         [](const Stepped& s) { return s.solver.seamClosesAt; }, [](Stepped& s, double value) { s.solver.seamClosesAt = value; }},
+        {"Seams gather speed", "How much faster a closing seam gets, in cm/s for each second. 0: it closes evenly.", Unit::None,
+         Limits::between(0.0, 100000.0), [](const Stepped& s) { return s.solver.seamGathers; },
+         [](Stepped& s, double value) { s.solver.seamGathers = value; }},
+        {"Seams stretch at most",
+         "How hard an open seam may pull: as hard as makes the softer of its two fabrics longer by this part of its length. Where that "
+         "is not enough the seam stays open and goes on pulling. A seam that is shut never opens.",
+         Unit::None, Limits::moreThanUpTo(0.0, 10.0), [](const Stepped& s) { return s.solver.seamStretchesAtMost; },
+         [](Stepped& s, double value) { s.solver.seamStretchesAtMost = value; }},
+        {"Seams meet at", "Two sewn particles nearer to each other than this become one.", Unit::Length, Limits::moreThanUpTo(0.0, 1.0),
+         [](const Stepped& s) { return s.solver.seamMeets; }, [](Stepped& s, double value) { s.solver.seamMeets = value; }},
         {"Gravity", "How fast what falls gets faster, in cm/s² downward. On the earth 981; 0 is no weight.", Unit::None,
          Limits::between(0.0, 10000.0), [](const Stepped& s) { return s.gravity; }, [](Stepped& s, double value) { s.gravity = value; }},
         {"Air density", "What a cm³ of the air weighs, in mg. At the sea 1.225; 0 is no air.", Unit::None, Limits::between(0.0, 1000.0),
@@ -1336,26 +1349,27 @@ QString AttributeEditor::problemShown(OpId layer) const {
 //----------------------------------------------------------------------------
 // The seams of the panel, or the selected seams, one card each.
 
-void AttributeEditor::showOpenSeams(const std::vector<sim::OpenSeam>& open) {
-    if (open == m_openSeams) {
+void AttributeEditor::showWaitingSeams(const std::vector<cloth::WaitingSeam>& open) {
+    if (open == m_waitingSeams) {
         return;
     }
-    m_openSeams = open;
-    sayOpenSeams();
+    m_waitingSeams = open;
+    sayWaitingSeams();
 }
 
-void AttributeEditor::sayOpenSeams() {
+void AttributeEditor::sayWaitingSeams() {
     for (std::size_t i = 0; i < m_seamCards.size() && i < m_seams.size(); ++i) {
         SeamCard& card = m_seamCards[i];
         QString state = card.gathered;
         card.open.clear();
         // A broken seam sews nothing, nor does one that is off, so the cloth has nothing to say of them.
-        for (const sim::OpenSeam& open : m_openSeams) {
+        for (const cloth::WaitingSeam& open : m_waitingSeams) {
             if (open.seam == m_seams[i] && !card.broken && !card.off) {
                 const double rounded = std::round(open.widest * 10.0) / 10.0;  // a tenth of a cm: it settles quietly
                 const std::string apart = formatValue(rounded, Unit::Length);
                 state = QString::fromStdString(apart + " open");
-                card.open = QString::fromStdString("Left open: " + apart + " apart. Move the panels closer, then Reset.");
+                card.open = QString::fromStdString("Open: " + apart +
+                                                   " apart. It closes when one of its panels can move: unfreeze or activate one.");
             }
         }
         if (card.state->text() != state) {
@@ -1514,7 +1528,7 @@ void AttributeEditor::rebuildSeams(const Document& doc,
             m_seamCards[i].gathered = rows[i].gathered;
             m_seamCards[i].about = rows[i].about;
         }
-        sayOpenSeams();
+        sayWaitingSeams();
         return;
     }
     hover(std::nullopt);  // the card pointed at goes with the others
@@ -1639,7 +1653,7 @@ void AttributeEditor::rebuildSeams(const Document& doc,
                                .uneven = row.uneven,
                                .off = !row.on});
     }
-    sayOpenSeams();
+    sayWaitingSeams();
 }
 
 void AttributeEditor::toggleSeam(SeamId seam) {

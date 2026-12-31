@@ -73,7 +73,7 @@ struct SolverMemory {
 // Its lists run parallel to ClothMesh::panels.
 struct ClothSnapshot {
     std::shared_ptr<const ClothMesh> mesh{};  // what the positions are positions of; none: there is no cloth
-    Placement positions;
+    Placement positions{};
     // How fast each particle goes, in cm per second, panel by panel; none: at rest. Cloth that hangs still has speeds
     // too: what pulls and what holds it push a particle to and fro between sub-steps.
     std::vector<std::vector<Vec3>> speeds{};

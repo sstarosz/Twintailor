@@ -481,8 +481,8 @@ void MainWindow::tick() {
         refresh();
     }
     showSpace();
-    // TODO(refactor/solver): whether the cloth is still being sewn.
-    m_space->showTime(m_session.clothDraped() ? std::optional<double>(m_session.cloth()->motion.seconds) : std::nullopt, false);
+    m_space->showTime(m_session.clothDraped() ? std::optional<double>(m_session.cloth()->motion.seconds) : std::nullopt,
+                      m_session.status() && m_session.status()->diagnostics.stitchesClosing > 0);
     showAvatarLoad();
     m_outliner->showBody(bodyNow());
     m_outliner->showPanelStates(m_session.hiddenPanels(), m_session.document().panels(SimulationMode::Deactivated),
@@ -494,7 +494,10 @@ void MainWindow::tick() {
     m_measurementsAction->setEnabled(measured > 0);
     m_measurementsAction->setChecked(m_session.hiddenMeasurements().size() < std::max<std::size_t>(measured, 1));
     showMeshCounts();
-    m_attributes->showOpenSeams({});  // TODO(refactor/solver): the seams the cloth could not close
+    const cloth::Shared<session::SimulationSnapshot>& status = m_session.status();
+    m_attributes->showWaitingSeams(status && status->diagnostics.stitchesWaiting > 0 && m_session.cloth()
+                                       ? cloth::waitingSeams(*m_session.cloth())
+                                       : std::vector<cloth::WaitingSeam>());
     if (m_autosave) {
         if (const std::optional<std::string> problem = m_autosave->update(m_session, static_cast<double>(m_clock.nsecsElapsed()) / 1e9,
                                                                           m_title.toStdString(), m_path.toStdString())) {
@@ -503,7 +506,7 @@ void MainWindow::tick() {
     }
     showUnsaved();  // the cloth moves without a change of the document
     m_frameTimes.took(session::FrameTimes::Work::Tick, static_cast<double>(took.nsecsElapsed()) / 1e6);
-    if (const cloth::Shared<session::SimulationSnapshot>& status = m_session.status()) {
+    if (status) {
         m_frameTimes.stepped(status->steps, status->diagnostics, status->generation);
     }
     showDeveloper();

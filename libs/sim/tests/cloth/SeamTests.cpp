@@ -202,12 +202,19 @@ TEST_CASE("a seam between pieces that nothing moves waits, and closes when one o
     }
     SECTION("frozen") {
         hold(Mobility::Frozen, Mobility::Frozen);
-        REQUIRE(cloth.world.step({}).particles == 0);
+        const Diagnostics held = cloth.world.step({});
+        REQUIRE(held.particles == 0);
+        REQUIRE(held.stitchesWaiting == cloth.restShape.stitches.size());
+        REQUIRE(waitingSeams(*cloth.world.snapshot()).size() == 1);
         REQUIRE(cloth.at(1) == cloth.start.panels[1].positions);
         hold(Mobility::Frozen, Mobility::Dynamic);
         REQUIRE(cloth.stepUntilShut().stitchesShut == cloth.restShape.stitches.size());
         REQUIRE(cloth.at(0) == cloth.start.panels[0].positions);
         REQUIRE(cloth.widestStitch() == 0.0);
+        REQUIRE(waitingSeams(*cloth.world.snapshot()).empty());
+        REQUIRE(cloth.world.snapshot()->motion.panels[0].sewing[cloth.restShape.stitches[0].pointA] == Sewing::Shut);
+        hold(Mobility::Frozen, Mobility::Frozen);
+        REQUIRE(cloth.world.step({}).stitchesShut == cloth.restShape.stitches.size());
     }
 }
 
@@ -270,4 +277,13 @@ TEST_CASE("a step asks for no memory, while seams close and when they are shut")
     const long after = asked;
     REQUIRE(last.stitchesShut == cloth.restShape.stitches.size());
     REQUIRE(after == before);
+}
+
+TEST_CASE("a fabric with less stretch on the bias than its threads alone make there does not fly apart") {
+    const Fabric odd{.weight = 2000.0, .stretchWarp = 100.0, .stretchWeft = 100.0, .stretchBias = 1.2};
+    TwoPieces cloth(1_cm, odd, odd);
+    cloth.pinTheTop();
+    for (int i = 0; i < 120; ++i) {
+        REQUIRE(cloth.world.step({}).largestMove < 5_cm);
+    }
 }
