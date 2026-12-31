@@ -181,7 +181,6 @@ struct StrainedTriangle {
 struct BentSide {
     std::array<Vec3, 4> turnsBy{};  // how its turn grows as its a, b, left and right move, in rad/cm
     double turn = 0.0_rad;          // more than it was cut with
-    double moment = 0.0;            // what its triangles hold against its turn, in erg/rad
 };
 
 // A symmetric 3 by 3 matrix.
@@ -277,8 +276,9 @@ struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as JoinedPanels::triangles
     std::vector<BentSide> bent;              // indexed as BendsAtRest::sides
     std::vector<Vec3> moves;                 // of each particle; kept from step to step, to start the next one from
-    std::vector<Symmetric3> holding;         // of each particle, in g: what holds it each way as if its neighbours stood still
-    std::vector<Symmetric3> alone;           // how easily it is moved then: one over that
+    std::vector<Vec3> pulled;         // of each particle: the cloth's pull on it as the part began, times the part's length², in g cm
+    std::vector<Symmetric3> holding;  // of each particle, in g: what holds it each way as if its neighbours stood still
+    std::vector<Symmetric3> alone;    // how easily it is moved then: one over that
     std::vector<Vec3> left, preconditioned, direction, changed;
     std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one with few nodes
     NodesTogether coarsest;          // the last of them
