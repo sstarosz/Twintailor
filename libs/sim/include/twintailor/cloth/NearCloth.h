@@ -46,8 +46,10 @@ struct NearPair {
     // What A and B are: a particle, a side as three times its triangle and which of its sides, an inner point as three
     // times its triangle and which of its points, or a triangle. The same from step to step until a seam shuts.
     uint32_t featureA = 0, featureB = 0;
-    Vec3 fromBToA{};         // 1 long, between the two points; B's normal where they are in one place
-    double distance = 0.0;   // cm, between the two points
+    // 1 long, between the two points; B's normal where they are in one place. Of two sides, where one is over the
+    // inside of a triangle of the other, that face's normal (NearCloth::faceUnder).
+    Vec3 fromBToA{};
+    double distance = 0.0;   // cm, between the two points along fromBToA
     double thickness = 0.0;  // cm, that the two fabrics need between them: half of each
 
     std::size_t particlesOfA() const { return kind == Kind::ParticleAndTriangle ? 1 : kind == Kind::SideAndSide ? 2 : 3; }
@@ -130,6 +132,8 @@ private:
         bool mayStay = false;           // something presses on a corner of it
         std::uint8_t particlesItIsFirstOf = 0, sidesItIsFirstOf = 0;  // a bit for each
         std::uint8_t cornersAtEdge = 0, sidesAtEdge = 0;              // a bit for each that is on an open edge of the mesh
+        std::uint8_t sidesWithCornerAcross = 0;                       // a bit for each
+        std::array<Vec3, 3> cornerAcrossAt{};  // of each such side: where the third corner of the triangle beyond it is
     };
     // What of a surface does not change while its triangles stay the same. A particle and a side are measured for one
     // of the triangles they are of only, the lowest.
@@ -142,6 +146,8 @@ private:
         // Of each triangle, a bit for each corner and side on an open edge of the mesh: a side that one triangle only
         // has. A side along which two pieces are sewn is a border of each piece and no open edge.
         std::vector<std::uint8_t> cornersAtEdge, sidesAtEdge;
+        // Of each side of each triangle that one other triangle has too: that one's third corner.
+        std::vector<std::array<uint32_t, 3>> cornerAcross;
         std::vector<std::array<double, 4>> fromPattern;                    // of each triangle: what makes Laid of two of its sides
     };
 
@@ -178,6 +184,9 @@ private:
     void measure(const Item& one,
                  const Item& other,
                  double beyondThickness);
+    static Vec3 faceUnder(const Item& triangle,
+                          uint32_t side,
+                          Vec3 toPlace);
     static bool onOpenEdge(const Item& triangle,
                            const std::array<double, 3>& shares);
     void measureInnerPoints(const Item& one,
@@ -188,7 +197,8 @@ private:
               Vec3 nearestOfA,
               Vec3 nearestOfB,
               const Item& b,
-              double thickness);
+              double thickness,
+              const Vec3* fromBToA = nullptr);
 };
 
 }  // namespace twintailor::cloth

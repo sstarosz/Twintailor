@@ -28,6 +28,12 @@ enum class Lies : std::uint8_t {
 constexpr double barrel = 60.0_cm;
 constexpr double topOfBarrel = 20.0_cm;
 
+enum class Meshed : std::uint8_t {
+    Evenly,          // as the program meshes a panel
+    InRows,          // squares of the particle distance in rows along x and z, each cut from its low corner to its high one
+    InRowsCutAcross  // the same squares, cut the other way
+};
+
 struct Sheet {
     double height = 0.0_cm;
     double thickness = 0.1_cm;
@@ -40,6 +46,7 @@ struct Sheet {
     double turned = 0.0;  // degrees, about its middle, as it lies
     Lies lies = Lies::Flat;
     double slope = 0.0;  // degrees: all of it and its speed turned about the z axis, after the rest
+    Meshed meshed = Meshed::Evenly;
 };
 
 enum class Laid : std::uint8_t {
@@ -67,6 +74,26 @@ struct Sheets {
         ClothMesh mesh = sim::meshOf(document, evaluate(document));
         for (std::size_t i = 0; i < sheets.size(); ++i) {
             PanelMesh& panel = mesh.panels[i];
+            if (sheets[i].meshed != Meshed::Evenly) {
+                const auto rows = static_cast<uint32_t>(std::lround(sheets[i].side / sheets[i].particleDistance)) + 1;
+                panel.points.clear();
+                panel.triangles.clear();
+                for (uint32_t row = 0; row < rows; ++row) {
+                    for (uint32_t column = 0; column < rows; ++column) {
+                        panel.points.push_back({column * sheets[i].particleDistance, row * sheets[i].particleDistance});
+                        if (row + 1 < rows && column + 1 < rows) {
+                            const uint32_t a = row * rows + column, b = a + 1, d = a + rows, e = d + 1;
+                            if (sheets[i].meshed == Meshed::InRows) {
+                                panel.triangles.push_back({a, b, e});
+                                panel.triangles.push_back({a, e, d});
+                            } else {
+                                panel.triangles.push_back({a, b, d});
+                                panel.triangles.push_back({b, e, d});
+                            }
+                        }
+                    }
+                }
+            }
             PanelMotion& motion = start.panels.emplace_back(PanelMotion{.id = panel.panel, .positions = {}, .velocities = {}});
             const Vec2 low = {std::ranges::min(panel.points, {}, &Vec2::x).x, std::ranges::min(panel.points, {}, &Vec2::y).y};
             const double aside = laid == Laid::Aside ? 1.0_cm : 0.0_cm;
@@ -477,6 +504,24 @@ TEST_CASE("Cloth that slides over round cloth presses on with what it pressed wi
         CAPTURE(i);
         CHECK(now.contactsKnownAgain * 10 >= before.contactsPressing * 9);
         before = now;
+    }
+}
+
+TEST_CASE("A sheet on a barrel of cloth is not pushed along the barrel",
+          "[contact]") {
+    // The barrel is meshed in rows, so that each of its faces runs straight along it: nothing of it leans along its axis,
+    // and nothing may push that way. (Meshed evenly, the faces of a barrel lean along it by a few thousandths each.)
+    for (const Meshed meshed : {Meshed::InRows, Meshed::InRowsCutAcross}) {
+        for (const double along : {14.7_cm, 14.0_cm}) {
+            Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 40.0, .lies = Lies::Arched, .meshed = meshed},
+                        {.height = 50.1_cm, .side = 10.0_cm, .moved = {15.0, along}, .lies = Lies::Arched}});
+            two.environment.ground.enabled = false;
+            two.environment.air.density = 0.0;
+            two.begin();
+            two.step(30);
+            CAPTURE(static_cast<int>(meshed), along, two.velocityOf(1).z);
+            CHECK(std::abs(two.velocityOf(1).z) < 0.01_cm_per_s);
+        }
     }
 }
 
