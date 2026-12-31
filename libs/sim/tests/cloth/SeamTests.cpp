@@ -57,13 +57,16 @@ struct TwoPieces {
 
     explicit TwoPieces(double gap,
                        const Fabric& ofUpper = {},
-                       const Fabric& ofLower = {}) {
+                       const Fabric& ofLower = {},
+                       double fold = 0.0) {
         environment.ground.enabled = false;
         upper = document.add(Panel{.name = "upper", .particleDistance = 1_cm, .fabric = document.add(ofUpper)});
         lower = document.add(Panel{.name = "lower", .particleDistance = 1_cm, .fabric = document.add(ofLower)});
         const OpRef<Rect> above = document.add(upper, Rect{.width = 12_cm, .height = 10_cm});
         const OpRef<Rect> below = document.add(lower, Rect{.width = 12_cm, .height = 10_cm});
-        document.add(Seam::between({upper, above.bottom()}, {lower, below.top()}));
+        Seam seam = Seam::between({upper, above.bottom()}, {lower, below.top()});
+        seam.fold = fold;
+        document.add(seam);
         ClothMesh mesh = sim::meshOf(document, evaluate(document));
         for (PanelMesh& panel : mesh.panels) {
             PanelMotion& motion = start.panels.emplace_back(PanelMotion{.id = panel.panel, .positions = {}, .velocities = {}});
@@ -259,6 +262,21 @@ TEST_CASE("a point sewn to others of its own piece, as in a pleat and a dart, is
             REQUIRE(cloth.stepUntilShut(30).stitchesClosing == 0);
             REQUIRE(cloth.widestStitch() == 0.0);
         }
+    }
+}
+
+TEST_CASE("a seam's fold turns the cloth to its side before the seam is shut") {
+    double lowerGoes = 0.0;
+    for (const double fold : {90.0, -90.0}) {
+        TwoPieces cloth(8_mm, {}, {}, fold);
+        cloth.pinAll(cloth.upper);
+        while (cloth.world.step({}).stitchesShut == 0) {
+        }
+        const std::vector<Vec3> lower = cloth.at(1);
+        const double goes = std::ranges::max(lower, {}, [](Vec3 at) { return std::abs(at.z); }).z;
+        REQUIRE(std::abs(goes) > 0.2_mm);
+        REQUIRE(goes * lowerGoes <= 0.0);
+        lowerGoes = goes;
     }
 }
 

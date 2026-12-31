@@ -268,7 +268,7 @@ struct OpenStitch {
 };
 
 // A side between two triangles of two panels (or of one that is sewn to itself), from one stitch of a seam to the next.
-// Once both are shut it is a side of the cloth as any other. `left` is the triangle of the stitches' first panel.
+// Once they are near it bends as any other side of the cloth. `left` is the triangle of the stitches' first panel.
 struct SeamSide {
     struct Half {
         OutlineTriangle at{};                  // in its panel's mesh
@@ -278,8 +278,8 @@ struct SeamSide {
     Half left{}, right{};
     SidesRun run = SidesRun::AgainstEachOther;
     double turn = 0.0_rad;  // as sewn: the seam's fold
-    uint32_t side = 0;      // in BendsAtRest::sides, where it has no length until it is sewn
-    bool sewn = false;
+    uint32_t side = 0;      // in BendsAtRest::sides, where it has no length until it bends
+    bool bends = false;
 };
 
 // A panel among those it is joined to: where its points, triangles and sides begin, and its fabric.

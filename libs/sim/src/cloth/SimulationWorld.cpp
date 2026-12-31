@@ -1473,17 +1473,18 @@ void bendAnew(JoinedPanels& cloth,
     addToSides(1.0);
 }
 
-// Whether both ends of a seam's side are shut. O(1).
-bool endsAreShut(const JoinedPanels& cloth,
+// Whether the two sides of a seam are nearer to each other, at both ends of one of its sides, than that side is long. O(1).
+bool endsAreNear(const JoinedPanels& cloth,
                  const SeamSide& side) {
-    return cloth.particleOfPoint[side.left.a] == cloth.particleOfPoint[side.right.a] &&
-           cloth.particleOfPoint[side.left.b] == cloth.particleOfPoint[side.right.b];
+    const auto at = [&](uint32_t point) { return cloth.positions[cloth.particleOfPoint[point]]; };
+    const double near = length(at(side.left.b) - at(side.left.a));
+    return length(at(side.left.a) - at(side.right.a)) <= near && length(at(side.left.b) - at(side.right.b)) <= near;
 }
 
-// The cloth of the two sides is one there from now on: it bends across the seam as beside it. O(sides of seams).
+// The cloth of the two sides bends across the seam from now on as beside it. O(sides of seams).
 void joinAcross(JoinedPanels& cloth,
                 SeamSide& side) {
-    side.sewn = true;
+    side.bends = true;
     cloth.bendsAtRest.sides[side.side] = {.a = cloth.particleOfPoint[side.left.a],
                                           .b = cloth.particleOfPoint[side.left.b],
                                           .left = cloth.particleOfPoint[side.left.farCorner],
@@ -1497,6 +1498,17 @@ void joinAcross(JoinedPanels& cloth,
     for (const SeamSide::Half* const half : {&side.left, &side.right}) {
         if (half->triangle != TriangleBendAtRest::noSide) {
             bendAnew(cloth, half->triangle);
+        }
+    }
+}
+
+// A seam's fold says to which side its pieces turn, so it works before the seam is shut: shut, they have turned already.
+// O(sides of seams).
+void bendAcrossNearSeams(JoinedPanels& cloth) {
+    for (SeamSide& side : cloth.seamSides) {
+        if (!side.bends && endsAreNear(cloth, side)) {
+            joinAcross(cloth, side);
+            cloth.turns[side.side] = turnSeenFirst(cloth.bendsAtRest.sides[side.side], cloth.positions);
         }
     }
 }
@@ -1614,9 +1626,6 @@ void giveUpTrianglesSewnAway(JoinedPanels& cloth) {
 // triangles) in a step in which any met; nothing once all are shut.
 void shutStitchesThatMet(JoinedPanels& cloth,
                          double meets) {
-    if (cloth.openStitches.empty()) {
-        return;
-    }
     const auto met = [&](const OpenStitch& stitch) {
         return pulls(cloth, stitch) && length(cloth.positions[stitch.b] - cloth.positions[stitch.a]) <= meets;
     };
@@ -1638,12 +1647,6 @@ void shutStitchesThatMet(JoinedPanels& cloth,
     leaveOutParticles(cloth);
     std::erase_if(cloth.openStitches, [](const OpenStitch& stitch) { return stitch.a == stitch.b; });
     sortStitches(cloth);
-    for (SeamSide& side : cloth.seamSides) {
-        if (!side.sewn && endsAreShut(cloth, side)) {
-            joinAcross(cloth, side);
-            cloth.turns[side.side] = turnSeenFirst(cloth.bendsAtRest.sides[side.side], cloth.positions);
-        }
-    }
 }
 
 }  // namespace
@@ -2242,6 +2245,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
     for (JoinedPanels& cloth : m_cloths) {
         giveUpTrianglesSewnAway(cloth);
         shutStitchesThatMet(cloth, SolverSettings{}.seamMeets);
+        bendAcrossNearSeams(cloth);
         for (const JoinedPanel& panel : cloth.panels) {
             const std::vector<double>& kept = motion.panels[panel.panel].turns;
             for (uint32_t s = 0; s < panel.sides; ++s) {
@@ -2327,7 +2331,7 @@ void SimulationWorld::prepareBends() {
             }
         }
         for (SeamSide& side : cloth.seamSides) {
-            if (side.sewn) {
+            if (side.bends) {
                 joinAcross(cloth, side);
             }
         }
@@ -2364,7 +2368,10 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         const Moved moved = moveParticles(cloth, m_scene.environment, settings, led);
         diagnostics.particles += cloth.positions.size();
         auto clock = std::chrono::steady_clock::now();
-        shutStitchesThatMet(cloth, settings.seamMeets);
+        if (!cloth.openStitches.empty()) {
+            shutStitchesThatMet(cloth, settings.seamMeets);
+            bendAcrossNearSeams(cloth);
+        }
         diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Sewing)] += millisecondsSince(clock);
         diagnostics.stitchesClosing += cloth.closing;
         diagnostics.stitchesWaiting += cloth.openStitches.size() - cloth.closing;

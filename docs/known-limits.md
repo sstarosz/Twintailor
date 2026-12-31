@@ -705,8 +705,9 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
 - A seam closes and is then one cloth for good. What that leaves out:
   - Everything a seam sews lies in one place there: the layers of a pleat, or a seam sewn over another, are not a thickness
     apart at the seam's own line.
-  - A seam folds only once it is shut, and Hold changes nothing about a fold yet. A box sewn from flat walls can fold the wrong way
-    while its corners are drawn together.
+  - Hold changes nothing about a fold yet. A box of soft cloth sewn from flat walls ends crumpled at a corner: its walls go
+    through themselves while they are drawn together, and nothing stops cloth from doing so yet. So does cloth that the hand
+    snatches away while its seam closes.
   - A seam that starts straight through the middle of an arm, to a few millimetres, can stay there, its two sides pressed on the
     arm. Pull one side a little by hand.
   - While a garment is being sewn on an avatar, and until it hangs still, the solver stops at Most iterations in many steps: those
