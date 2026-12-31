@@ -6803,12 +6803,10 @@ Case pulledOnAnArm(bool against,
         fastest = std::max(fastest, bench.fastest());
     };
     bench.step(180);
-    uint32_t point = 0;
-    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
-        const Vec2 at = bench.flat()[0][i];
-        const Vec2 best = bench.flat()[0][point];
-        const Vec2 wanted = against ? Vec2{0, 0} : Vec2{0, 12};
-        if (length(at - wanted) < length(best - wanted)) {
+    // On top of the arm: beside it, straight down is partly along the skin, and the hand draws the sheet round the arm.
+    uint32_t point = bench.nearest(0, {0, 100 + radius, 0});
+    for (uint32_t i = 0; i < bench.at(0).size() && !against; ++i) {
+        if (length(bench.flat()[0][i] - Vec2{0, 12}) < length(bench.flat()[0][point] - Vec2{0, 12})) {
             point = i;
         }
     }

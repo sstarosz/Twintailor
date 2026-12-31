@@ -454,6 +454,8 @@ bool Session::beginGrab(const cloth::Grab& grab) {
     keepClothForUndo();
     m_grabEdit = m_editor.begin();
     m_editor.addStep(*m_grabEdit);
+    // The step changes nothing of the document: the cloth is not given it again, which would count as another cloth.
+    m_submittedVersion = m_editor.version();
     m_clothHistory.goToStepOf(m_editor);
     submitInput(BeginGrab{grab});
     return true;
@@ -470,6 +472,7 @@ void Session::endGrab() {
         return;
     }
     m_editor.commit(*m_grabEdit);
+    m_submittedVersion = m_editor.version();
     endGrabWithItsEdit();
 }
 
