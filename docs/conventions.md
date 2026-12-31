@@ -80,6 +80,8 @@ Older code has more comments. They are brought in line when the code around them
   on Linux alone until the pull request is merged.
 - A test that takes 10 seconds or more on CI is tagged `[slow]`, which adds `-slow` to its label.
 - A test depends on no other test and on no folder another one uses: they run side by side.
+- A right answer of the rating that no equation gives is worked out without the solver by a Python file in
+  `tests/rating/answers/`, one for a test, which the test names. They need numpy and scipy; nothing else in the project does.
 
 ## Units, axes and colours
 

@@ -2233,6 +2233,7 @@ Case meeting(bool band,
         // which a sheet cannot without being stretched. The least energy of a sheet with this fabric's bends, lengths and
         // weight has about 28 % of the turn left from 2.6 cm on one side to 2.6 cm on the other, at 90 degrees and at 170 (67 %
         // if it could be stretched for nothing). Measured over the same width at every particle size.
+        // Worked out without the solver by tests/rating/answers/band_across_a_seam.py.
         constexpr double beside = 2.6;
         const double left = folded * 0.28;
         double turned =
