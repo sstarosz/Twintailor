@@ -94,30 +94,42 @@ int partsOfAStep(double fastestSpeed,
     return std::max({1, settings.smallSteps, forTheAir});
 }
 
-// The threads of every triangle where the particles are now, and how far they are strained. O(triangles).
-void strainTriangles(std::vector<StrainedTriangle>& strainedOut,
-                     std::span<const TriangleAtRest> atRest,
+constexpr double stiffest = 1e10;  // dyn/cm: what a fabric that does not give at all is taken as
+
+// Every triangle where the particles are now, and what it holds in a part of a step of `seconds`. O(triangles).
+void strainTriangles(JoinedPanels& cloth,
                      std::span<const Vec3> positions,
-                     std::span<const std::array<uint32_t, 3>> triangles) {
-    for (std::size_t t = 0; t < triangles.size(); ++t) {
-        const auto& [a, b, c] = triangles[t];
-        const Threads threads = threadsOf(atRest[t], positions[a], positions[b], positions[c]);
+                     double seconds) {
+    std::vector<StrainedTriangle>& strained = cloth.stretch.strained;
+    for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
+        const auto& [a, b, c] = cloth.triangles[t];
+        const TriangleAtRest& rest = cloth.trianglesAtRest[t];
+        const Threads threads = threadsOf(rest, positions[a], positions[b], positions[c]);
         const double warp = length(threads.warp);
         const double weft = length(threads.weft);
-        if (atRest[t].area <= 0.0 || warp <= 0.0 || weft <= 0.0) {
-            strainedOut[t] = {};  // no cloth: nothing to keep
+        if (rest.area <= 0.0 || warp <= 0.0 || weft <= 0.0) {
+            strained[t] = {};  // no cloth: nothing to keep
             continue;
         }
         const Vec3 alongWarp = threads.warp * (1.0 / warp);
         const Vec3 alongWeft = threads.weft * (1.0 / weft);
         const double sine = dot(alongWarp, alongWeft);
-        strainedOut[t] = {.alongWarp = alongWarp,
-                          .alongWeft = alongWeft,
-                          .shearByWarp = (alongWeft - alongWarp * sine) * (1.0 / warp),
-                          .shearByWeft = (alongWarp - alongWeft * sine) * (1.0 / weft),
-                          .strain = {warp - 1.0, weft - 1.0, sine},
-                          .warpLength = warp,
-                          .weftLength = weft};
+        // TODO(refactor/solver): cloth that does not give at all (a stretch of 0 %) is taken as a thousand times as stiff
+        // as cotton: the equations of particle moves have no place for infinitely stiff.
+        const StretchStiffness& stiffness = cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness;
+        const double by = rest.area * seconds * seconds;
+        const double holdsWarp = std::min(stiffness.warp, stiffest) * by;
+        const double holdsWeft = std::min(stiffness.weft, stiffest) * by;
+        strained[t] = {.alongWarp = alongWarp,
+                       .alongWeft = alongWeft,
+                       .shearByWarp = (alongWeft - alongWarp * sine) * (1.0 / warp),
+                       .shearByWeft = (alongWarp - alongWeft * sine) * (1.0 / weft),
+                       .strain = {warp - 1.0, weft - 1.0, sine},
+                       .warp = holdsWarp,
+                       .weft = holdsWeft,
+                       .shear = std::min(stiffness.shear, stiffest) * by,
+                       .acrossWarp = holdsWarp * std::max(warp - 1.0, 0.0) / warp,
+                       .acrossWeft = holdsWeft * std::max(weft - 1.0, 0.0) / weft};
     }
 }
 
@@ -217,22 +229,6 @@ void addToParticles(std::vector<Vec3>& forces,
     forces[side.right] = forces[side.right] + now.turnsBy[3] * by;
 }
 
-constexpr double stiffest = 1e10;  // dyn/cm: what a fabric that does not give at all is taken as (stiffnessInAStep)
-
-// What a step's length times a fabric's stiffness is for one triangle, in g: by its area and the square of the time.
-struct StiffnessInAStep {
-    double warp, weft, shear;
-};
-
-StiffnessInAStep stiffnessInAStep(const StretchStiffness& stiffness,
-                                  double area,
-                                  double seconds) {
-    // TODO(refactor/solver): cloth that does not give at all (a stretch of 0 %) is taken as a thousand times as stiff as
-    // cotton: the equations of particle moves have no place for infinitely stiff.
-    const double by = area * seconds * seconds;
-    return {std::min(stiffness.warp, stiffest) * by, std::min(stiffness.weft, stiffest) * by, std::min(stiffness.shear, stiffest) * by};
-}
-
 // How many times as hard a fabric holds against a turn made within a part of a step as against the turn itself: its
 // damping holds against the speed of the turning.
 double heldAgainstAChange(double dampingTime,
@@ -275,26 +271,15 @@ void changeOfPulls(std::vector<Vec3>& changedOut,
     for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
         const TriangleAtRest& rest = cloth.trianglesAtRest[t];
         const StrainedTriangle& now = cloth.stretch.strained[t];
-        if (now.warpLength <= 0.0) {
-            continue;
-        }
         const auto& [a, b, c] = cloth.triangles[t];
-        const Vec3 ab = of[b] - of[a];
-        const Vec3 ac = of[c] - of[a];
-        const Vec3 warpMoves = ab * rest.warpB + ac * rest.warpC;
-        const Vec3 weftMoves = ab * rest.weftB + ac * rest.weftC;
-        const StiffnessInAStep stiffness = stiffnessInAStep(cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness, rest.area, seconds);
-        // Along a thread its stiffness answers. Across a thread that is under pull, the pull itself answers: that is
-        // what lets a wave run across pulled cloth. A thread that is pushed has no such answer.
-        const double longerWarp = dot(now.alongWarp, warpMoves);
-        const double longerWeft = dot(now.alongWeft, weftMoves);
-        const double sheared = stiffness.shear * (dot(now.shearByWarp, warpMoves) + dot(now.shearByWeft, weftMoves));
-        const Vec3 onWarp = now.alongWarp * (stiffness.warp * longerWarp) +
-                            (warpMoves - now.alongWarp * longerWarp) * (stiffness.warp * std::max(now.strain.warp, 0.0) / now.warpLength) +
-                            now.shearByWarp * sheared;
-        const Vec3 onWeft = now.alongWeft * (stiffness.weft * longerWeft) +
-                            (weftMoves - now.alongWeft * longerWeft) * (stiffness.weft * std::max(now.strain.weft, 0.0) / now.weftLength) +
-                            now.shearByWeft * sheared;
+        const Threads moves = threadsOf(rest, of[a], of[b], of[c]);
+        const double longerWarp = dot(now.alongWarp, moves.warp);
+        const double longerWeft = dot(now.alongWeft, moves.weft);
+        const double sheared = now.shear * (dot(now.shearByWarp, moves.warp) + dot(now.shearByWeft, moves.weft));
+        const Vec3 onWarp =
+            now.alongWarp * ((now.warp - now.acrossWarp) * longerWarp) + moves.warp * now.acrossWarp + now.shearByWarp * sheared;
+        const Vec3 onWeft =
+            now.alongWeft * ((now.weft - now.acrossWeft) * longerWeft) + moves.weft * now.acrossWeft + now.shearByWeft * sheared;
         addToCorners(changedOut, cloth.triangles[t], rest, onWarp, onWeft);
     }
     // A side's turn changes by its particles' moves, and its triangles hold against that as against the turn itself.
@@ -450,13 +435,10 @@ void whatHolds(const JoinedPanels& cloth,
     for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
         const TriangleAtRest& rest = cloth.trianglesAtRest[t];
         const StrainedTriangle& now = cloth.stretch.strained[t];
-        if (now.warpLength <= 0.0) {
+        if (rest.area <= 0.0) {
             continue;
         }
         const std::array<uint32_t, 3>& corners = cloth.triangles[t];
-        const StiffnessInAStep stiffness = stiffnessInAStep(cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness, rest.area, seconds);
-        const double acrossWarp = std::max(now.strain.warp, 0.0) / now.warpLength;
-        const double acrossWeft = std::max(now.strain.weft, 0.0) / now.weftLength;
         const std::array<double, 3> warp{-rest.warpB - rest.warpC, rest.warpB, rest.warpC};
         const std::array<double, 3> weft{-rest.weftB - rest.weftC, rest.weftB, rest.weftC};
         const auto ways = [&](Vec3 byWarp, Vec3 byWeft) {
@@ -464,14 +446,14 @@ void whatHolds(const JoinedPanels& cloth,
                               byWarp * warp[2] + byWeft * weft[2]};
         };
         meet(corners);
-        along(corners, ways(now.alongWarp, {}), stiffness.warp * (1.0 - acrossWarp));
-        along(corners, ways({}, now.alongWeft), stiffness.weft * (1.0 - acrossWeft));
-        along(corners, ways(now.shearByWarp, now.shearByWeft), stiffness.shear);
-        if (acrossWarp > 0.0) {
-            eachWay(corners, warp, stiffness.warp * acrossWarp);
+        along(corners, ways(now.alongWarp, {}), now.warp - now.acrossWarp);
+        along(corners, ways({}, now.alongWeft), now.weft - now.acrossWeft);
+        along(corners, ways(now.shearByWarp, now.shearByWeft), now.shear);
+        if (now.acrossWarp > 0.0) {
+            eachWay(corners, warp, now.acrossWarp);
         }
-        if (acrossWeft > 0.0) {
-            eachWay(corners, weft, stiffness.weft * acrossWeft);
+        if (now.acrossWeft > 0.0) {
+            eachWay(corners, weft, now.acrossWeft);
         }
     }
     for (std::size_t s = 0; s < cloth.stretch.bent.size(); ++s) {
@@ -1147,12 +1129,10 @@ int keepLengths(JoinedPanels& cloth,
     }
     for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
         const StrainedTriangle& now = solve.strained[t];
-        const StiffnessInAStep stiffness =
-            stiffnessInAStep(cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness, cloth.trianglesAtRest[t].area, seconds);
-        const double sheared = stiffness.shear * now.strain.shear;
+        const double sheared = now.shear * now.strain.shear;
         addToCorners(solve.left, cloth.triangles[t], cloth.trianglesAtRest[t],
-                     (now.alongWarp * (stiffness.warp * now.strain.warp) + now.shearByWarp * sheared) * -1.0,
-                     (now.alongWeft * (stiffness.weft * now.strain.weft) + now.shearByWeft * sheared) * -1.0);
+                     (now.alongWarp * (now.warp * now.strain.warp) + now.shearByWarp * sheared) * -1.0,
+                     (now.alongWeft * (now.weft * now.strain.weft) + now.shearByWeft * sheared) * -1.0);
     }
     // The fabric's damping holds against a turn since the part began: none yet, so it is in changeOfPulls alone.
     for (BentSide& side : solve.bent) {
@@ -1361,7 +1341,7 @@ void moveParticles(JoinedPanels& cloth,
         // TODO(refactor/solver): the threads are not damped yet. Damped as the bends are, the solve of a large cloth
         // needs 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
         drawThreads(cloth, from, settings, part);
-        strainTriangles(cloth.stretch.strained, cloth.trianglesAtRest, from, cloth.triangles);
+        strainTriangles(cloth, from, part);
         bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
         particlesAlone(cloth.stretch.alone, cloth, part);
         for (int round = 0; round < settings.mostPlaneRounds; ++round) {
@@ -2054,7 +2034,7 @@ std::vector<FoundSeamSide> seamSidesOf(const ClothRestShape& restShape) {
     return found;
 }
 
-// How hard a fabric is to stretch, for the thread that sews it; one that does not give at all, as in stiffnessInAStep.
+// How hard a fabric is to stretch, for the thread that sews it; one that does not give at all, as in strainTriangles.
 double stiffestThread(const StretchStiffness& stiffness) { return std::min(std::max(stiffness.warp, stiffness.weft), stiffest); }
 
 }  // namespace

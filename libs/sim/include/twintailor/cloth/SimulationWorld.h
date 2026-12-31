@@ -170,12 +170,16 @@ struct Diagnostics {
     double whole() const { return std::accumulate(milliseconds.begin(), milliseconds.end(), 0.0); }
 };
 
-// A triangle's threads where its corners are now.
+// A triangle where its corners are now, and what it holds in a part of a step, in g: its fabric's stiffness times its area
+// and the square of the time. All 0 for one that has no cloth.
 struct StrainedTriangle {
     Vec3 alongWarp, alongWeft;      // 1 long
     Vec3 shearByWarp, shearByWeft;  // how the shear grows as the warp thread moves, and as the weft thread does
     Strain strain;
-    double warpLength = 0.0, weftLength = 0.0;  // over what it was cut; 0: it has no cloth
+    double warp = 0.0, weft = 0.0, shear = 0.0;  // against more of each strain
+    // Against a move across a thread that is under pull: that is what lets a wave run across pulled cloth. None for a
+    // thread that is pushed.
+    double acrossWarp = 0.0, acrossWeft = 0.0;
 };
 
 // A side inside a panel where its particles are now (SideAtRest).
