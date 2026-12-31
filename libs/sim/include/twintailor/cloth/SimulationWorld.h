@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <numeric>
 #include <optional>
@@ -510,6 +511,13 @@ struct JoinedPanels {
 
 class SimulationWorld {
 public:
+    // What moved the cloth last, in a step.
+    enum class Moved : std::uint8_t {
+        OutOfABody,    // before its first part: SolverSettings::comesOutAt
+        ByAPart,       // the ways of a part, as they were accepted
+        ByBecomingOne  // particles of stitches that shut
+    };
+
     const Scene& scene() const { return m_scene; }
     bool empty() const { return m_scene.restShape->panels.empty(); }
     bool grabbed() const { return m_grab.has_value(); }
@@ -535,6 +543,8 @@ public:
 
     Diagnostics step(const SolverSettings& settings);
     Shared<ClothSnapshot> snapshot() const;  // null for an empty world
+    // For tests: called in a step each time cloth was moved, before anything else is worked out. snapshot() has where it is.
+    void watch(std::function<void(Moved)> watcher) { m_watcher = std::move(watcher); }
 
 private:
     // Where a panel is simulated; no cloth: it does not move.
@@ -557,6 +567,7 @@ private:
     NearCloth m_nearCloth;
     Protection m_protection;
     int m_partOfSearch = 0;  // the part of the step that began where cloth near cloth was last looked for
+    std::function<void(Moved)> m_watcher;
     std::vector<SurfaceThatMoves> m_moving;            // the surfaces of m_nearCloth, in a part of a step
     std::vector<std::vector<Vec3>> m_unmovedStand;     // of each panel that does not move: no way, for each particle
     // While stitches shut: of each particle of each cloth that is an end of one, the first of its pairs to protect in

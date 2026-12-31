@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <span>
 #include <utility>
 #include <vector>
@@ -26,6 +27,8 @@ namespace {
 struct Moved {
     std::vector<Vec3> from, to;
     std::vector<std::array<uint32_t, 3>> triangles;
+    // Of each particle: the one it becomes on this way, where some are sewn together on it. None: each stays itself.
+    std::vector<uint32_t> becomes{};
 };
 
 // What the check found. A crossing is a particle that is on the other side of the cloth after it met it, or two sides
@@ -139,6 +142,30 @@ Met whatMet(const Moved& moved) {
     constexpr std::array<double, 4> even{0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0};
     constexpr double within = 1e-9;
     constexpr int looks = 64;  // at a way that stays in one plane
+    const auto one = [&](uint32_t k) { return moved.becomes.empty() ? k : moved.becomes[k]; };
+    // The box that something is in all the way. Two whose boxes do not meet do not meet.
+    struct Box {
+        Vec3 low, high;
+        bool meets(const Box& other) const {
+            return low.x <= other.high.x && other.low.x <= high.x && low.y <= other.high.y && other.low.y <= high.y &&
+                   low.z <= other.high.z && other.low.z <= high.z;
+        }
+    };
+    const auto boxOf = [&](std::span<const uint32_t> particles) {
+        Box box{moved.from[particles[0]], moved.from[particles[0]]};
+        for (const uint32_t k : particles) {
+            for (const Vec3 place : {moved.from[k], moved.to[k]}) {
+                box.low = {std::min(box.low.x, place.x), std::min(box.low.y, place.y), std::min(box.low.z, place.z)};
+                box.high = {std::max(box.high.x, place.x), std::max(box.high.y, place.y), std::max(box.high.z, place.z)};
+            }
+        }
+        const Vec3 around{1e-6, 1e-6, 1e-6};
+        return Box{box.low - around, box.high + around};
+    };
+    std::vector<Box> boxOfTriangle;
+    for (const std::array<uint32_t, 3>& corners : moved.triangles) {
+        boxOfTriangle.push_back(boxOf(corners));
+    }
     using Side = std::array<uint32_t, 2>;
     const auto sideOf = [](uint32_t a, uint32_t b) { return Side{std::min(a, b), std::max(a, b)}; };
     // The triangles of each side, and the triangles turned so that neighbours face the same way.
@@ -194,9 +221,10 @@ Met whatMet(const Moved& moved) {
     std::vector<Hit> hits;
     for (uint32_t p = 0; p < moved.from.size(); ++p) {
         hits.clear();
+        const Box box = boxOf({&p, 1});
         for (uint32_t t = 0; t < moved.triangles.size(); ++t) {
             const auto [a, b, c] = moved.triangles[t];
-            if (p == a || p == b || p == c) {
+            if (one(p) == one(a) || one(p) == one(b) || one(p) == one(c) || !box.meets(boxOfTriangle[t])) {
                 continue;
             }
             // Where the particle is in the triangle's plane: on it if all three shares are 0 or more.
@@ -286,11 +314,15 @@ Met whatMet(const Moved& moved) {
             sides.push_back(side);
         }
     }
+    std::vector<Box> boxOfSide;
+    for (const Side& side : sides) {
+        boxOfSide.push_back(boxOf(side));
+    }
     for (std::size_t i = 0; i < sides.size(); ++i) {
         for (std::size_t j = i + 1; j < sides.size(); ++j) {
             const auto [a, b] = sides[i];
             const auto [c, d] = sides[j];
-            if (a == c || a == d || b == c || b == d) {
+            if (!boxOfSide[i].meets(boxOfSide[j]) || one(a) == one(c) || one(a) == one(d) || one(b) == one(c) || one(b) == one(d)) {
                 continue;
             }
             // Where the two lines meet in their plane, as shares of each: a + s ab = c + r cd. Inside both or not.
@@ -478,38 +510,93 @@ Flown fly(std::vector<Piece> pieces,
 
 constexpr Met nothingMet{};
 
-// What the check of the tests finds in so many steps of the solver, each taken as one straight way of every particle,
-// and what the solver says it shortened.
+// Every place the cloth was put at, one after the other: as it began, and after each time a step moved it.
+struct Path {
+    struct Place {
+        SimulationWorld::Moved by = SimulationWorld::Moved::ByAPart;
+        std::vector<Vec3> positions;   // of the points of all panels, one panel after the other
+        std::vector<uint32_t> isOneWith;  // of each point: the lowest that it is sewn to, or itself
+    };
+    std::vector<std::array<uint32_t, 3>> triangles;  // by their points
+    std::vector<Place> places;
+};
+
+struct Found {
+    Met met;        // on the ways of the parts
+    Met asSewn;     // on the ways of particles that became one
+    std::size_t ways = 0;
+};
+
+// What the check finds on each way from one place to the next, each taken as straight: so it was gone.
+Found whatMetOn(const Path& path) {
+    Found found;
+    for (std::size_t i = 1; i < path.places.size(); ++i) {
+        const Path::Place& place = path.places[i];
+        const bool sewn = place.by == SimulationWorld::Moved::ByBecomingOne;
+        Moved moved{.from = path.places[i - 1].positions, .to = place.positions, .triangles = path.triangles};
+        if (sewn) {
+            moved.becomes = place.isOneWith;
+        } else {
+            for (std::array<uint32_t, 3>& corners : moved.triangles) {
+                for (uint32_t& corner : corners) {
+                    corner = place.isOneWith[corner];
+                }
+            }
+        }
+        const Met here = whatMet(moved);
+        Met& sum = sewn ? found.asSewn : found.met;
+        sum.crossings += here.crossings;
+        sum.touches += here.touches;
+        sum.separations += here.separations;
+        sum.inOnePlane += here.inOnePlane;
+        ++found.ways;
+    }
+    return found;
+}
+
+// The path of the sheets in so many steps, and what the solver says of them.
 struct Stepped {
-    Met met;
+    Path path;
+    Met met, asSewn;           // as Found
     MovesShortened shortened;  // added up over the steps; largestCut the largest of any
+    int parts = 0;             // of all steps
     Diagnostics last;
 };
 Stepped stepAndCheck(Sheets& sheets,
                      int steps,
                      const SolverSettings& settings = {}) {
     Stepped stepped;
-    Moved moved;
     std::vector<uint32_t> firstOf;
-    for (std::size_t s = 0; s < sheets.areas.size(); ++s) {
-        firstOf.push_back(static_cast<uint32_t>(moved.to.size()));
-        const std::vector<Vec3> at = sheets.at(s);
-        moved.to.insert(moved.to.end(), at.begin(), at.end());
-        for (const auto& [a, b, c] : sheets.restShape.panels[s].mesh->triangles) {
-            moved.triangles.push_back({firstOf[s] + a, firstOf[s] + b, firstOf[s] + c});
+    uint32_t points = 0;
+    for (const PanelRestShape& panel : sheets.restShape.panels) {
+        firstOf.push_back(points);
+        points += static_cast<uint32_t>(panel.mesh->points.size());
+        for (const auto& [a, b, c] : panel.mesh->triangles) {
+            stepped.path.triangles.push_back({firstOf.back() + a, firstOf.back() + b, firstOf.back() + c});
         }
     }
+    const auto look = [&](SimulationWorld::Moved by) {
+        Path::Place& place = stepped.path.places.emplace_back(Path::Place{.by = by, .positions = {}, .isOneWith = {}});
+        for (std::size_t s = 0; s < firstOf.size(); ++s) {
+            place.positions.append_range(sheets.at(s));
+        }
+        place.isOneWith.resize(points);
+        std::ranges::iota(place.isOneWith, 0U);
+        for (const Stitch& stitch : sheets.restShape.stitches) {
+            const uint32_t a = firstOf[stitch.panelA] + stitch.pointA, b = firstOf[stitch.panelB] + stitch.pointB;
+            if (place.positions[a] == place.positions[b]) {
+                place.isOneWith[std::max(a, b)] = std::min(a, b);
+            }
+        }
+        for (uint32_t& each : place.isOneWith) {
+            each = place.isOneWith[each];
+        }
+    };
+    look(SimulationWorld::Moved::ByAPart);
+    sheets.world.watch(look);
     for (int i = 0; i < steps; ++i) {
         stepped.last = sheets.world.step(settings);
-        moved.from = moved.to;
-        for (std::size_t s = 0; s < sheets.areas.size(); ++s) {
-            std::ranges::copy(sheets.at(s), moved.to.begin() + firstOf[s]);
-        }
-        const Met here = whatMet(moved);
-        stepped.met.crossings += here.crossings;
-        stepped.met.touches += here.touches;
-        stepped.met.separations += here.separations;
-        stepped.met.inOnePlane += here.inOnePlane;
+        stepped.parts += stepped.last.smallSteps;
         stepped.shortened.pairsThatHold += stepped.last.shortened.pairsThatHold;
         stepped.shortened.particlesShortened += stepped.last.shortened.particlesShortened;
         stepped.shortened.cutOfAll += stepped.last.shortened.cutOfAll;
@@ -517,6 +604,9 @@ Stepped stepAndCheck(Sheets& sheets,
         stepped.shortened.pairsLookedAt += stepped.last.shortened.pairsLookedAt;
         stepped.shortened.largestCut = std::max(stepped.shortened.largestCut, stepped.last.shortened.largestCut);
     }
+    sheets.world.watch({});
+    const Found found = whatMetOn(stepped.path);
+    stepped.met = found.met, stepped.asSewn = found.asSewn;
     return stepped;
 }
 
@@ -636,6 +726,8 @@ TEST_CASE("In the step, cloth that its pressure keeps apart is left alone",
         const Vec3 before = two.momentum();
         const Stepped stepped = stepAndCheck(two, 10);
         EXPECT((stepped.met == nothingMet), "nothing goes through");
+        const auto looked = std::ranges::count(stepped.path.places, SimulationWorld::Moved::ByAPart, &Path::Place::by) - 1;
+        EXPECT((stepped.parts == 40 && looked == 40), "in any of the four parts of a step");
         EXPECT((stepped.shortened.particlesShortened == 0), "no way is shortened");
         EXPECT((length(two.momentum() - before) < 1e-6 * length(before)), "and together they keep the speed they had");
     }
@@ -714,6 +806,61 @@ TEST_CASE("In the step, cloth that stops where it was not foreseen to is not gon
         EXPECT((met.crossings == 0 && met.inOnePlane == 0), "nothing goes through");
         EXPECT((searches > 0), "cloth near cloth was looked for again in the step");
         EXPECT((three.heightOf(0) < three.heightOf(1) && three.heightOf(1) < three.heightOf(2)), "the sheets are in the order they fell in");
+    }
+}
+
+TEST_CASE("The check of the tests looks at every place a step puts the cloth at",
+          "[protection]") {
+    SECTION("cloth that goes through cloth and comes back in the same step") {
+        // A particle over a triangle, under it after a part, and where it was again after the next.
+        const Moved down = particleAndTriangle({1, 1, 1}, {1, -1, 1});
+        const std::vector<uint32_t> itself{0, 1, 2, 3};
+        const Path path{.triangles = down.triangles, .places = {{.positions = down.from, .isOneWith = itself},
+                                                                {.positions = down.to, .isOneWith = itself},
+                                                                {.positions = down.from, .isOneWith = itself}}};
+        EXPECT((whatMetOn(path).met == Met{.crossings = 2}), "it is through, and through again");
+        const Path endsOnly{.triangles = path.triangles, .places = {path.places.front(), path.places.back()}};
+        EXPECT((whatMetOn(endsOnly).met == nothingMet), "which where the step begins and ends does not tell");
+    }
+    SECTION("two particles that become one, with a third sheet between them and without") {
+        // Two triangles that lie beside each other with a gap, and one that stands in the gap and lies in the way.
+        for (const double off : {0.0, 10.0}) {
+            CAPTURE(off);
+            Path path{.triangles = {{0, 1, 2}, {3, 4, 5}, {6, 7, 8}},
+                      .places = {{.positions = {{-0.1, 0, 0}, {-3, 0, -1}, {-3, 0, 1}, {0.1, 0, 0}, {3, 0, -1}, {3, 0, 1},
+                                                {0.05, -1, off - 1}, {0.05, 2, off}, {0.05, -1, off + 1}},
+                                  .isOneWith = {0, 1, 2, 3, 4, 5, 6, 7, 8}}}};
+            Path::Place sewn = path.places.front();
+            sewn.by = SimulationWorld::Moved::ByBecomingOne;
+            sewn.positions[0] = sewn.positions[3] = {};
+            sewn.isOneWith[3] = 0;
+            path.places.push_back(sewn);
+            const Found found = whatMetOn(path);
+            EXPECT((found.met == nothingMet), "no part of a step moved it");
+            EXPECT(((found.asSewn.crossings > 0) == (off == 0.0)), "sewing did, through the third where it is in the way");
+            EXPECT((off == 0.0 || found.asSewn == nothingMet), "and the two that become one do not meet each other");
+        }
+    }
+    SECTION("a seam that shuts, in the step") {
+        // Two sheets in one plane, 1 cm between their edges, sewn along them.
+        Sheets two({{.height = 50.0_cm}, {.height = 50.0_cm, .moved = {21.0_cm, 0}}}, Laid::Exactly);
+        two.environment.ground.enabled = false;
+        const PanelMesh &left = *two.restShape.panels[0].mesh, &right = *two.restShape.panels[1].mesh;
+        for (uint32_t a = 0; a < left.points.size(); ++a) {
+            for (uint32_t b = 0; b < right.points.size(); ++b) {
+                const Vec3 apart = two.start.panels[1].positions[b] - two.start.panels[0].positions[a];
+                if (length(apart - Vec3{1.0_cm, 0, 0}) < 1e-6) {
+                    two.restShape.stitches.push_back(Stitch{0, a, 1, b, {}});
+                }
+            }
+        }
+        REQUIRE(two.restShape.stitches.size() == 11);
+        two.begin();
+        const Stepped stepped = stepAndCheck(two, 12);
+        EXPECT((stepped.last.stitchesShut == two.restShape.stitches.size()), "the seam is shut");
+        const bool looked = std::ranges::contains(stepped.path.places, SimulationWorld::Moved::ByBecomingOne, &Path::Place::by);
+        EXPECT((looked), "which was looked at");
+        EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "and nothing went through");
     }
 }
 

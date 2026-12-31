@@ -2719,8 +2719,10 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (m_surfaces.empty()) {
         findNearCloth(Foreseen::BySpeedAndWeight, settings, diagnostics);  // cloth that is new: what it is near is not known yet
     }
+    const auto bringsOut = [](const JoinedPanels& cloth) { return cloth.someAreUnder; };
+    const bool someAreBroughtOut = std::ranges::any_of(m_cloths, bringsOut);
     for (JoinedPanels& cloth : m_cloths) {
-        if (cloth.someAreUnder) {
+        if (bringsOut(cloth)) {
             auto clock = std::chrono::steady_clock::now();
             diagnostics.broughtOut += bringOut(cloth.positions, cloth.leavesBy, cloth.inverseMasses, cloth.triangles, m_scene.environment,
                                                settings.comesOutAt * settings.deltaTime, settings.planeTolerance);
@@ -2728,6 +2730,11 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         } else {
             cloth.leavesBy.clear();
         }
+    }
+    if (m_watcher && someAreBroughtOut) {
+        m_watcher(Moved::OutOfABody);
+    }
+    for (JoinedPanels& cloth : m_cloths) {
         std::swap(cloth.positions, cloth.positionsBefore);  // no copy: where the particles are becomes where they were
         cloth.velocitiesBefore = cloth.velocities;
         // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
@@ -2756,6 +2763,9 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         clock = std::chrono::steady_clock::now();
         keepClothFromCloth(p, parts, settings, diagnostics);
         addTime(diagnostics, StepPart::Protection, clock);
+        if (m_watcher) {
+            m_watcher(Moved::ByAPart);
+        }
         for (JoinedPanels& cloth : m_cloths) {
             gripsFollow(cloth.stretch.onPlanes, cloth.positions, settings.gripGives);
         }
@@ -2779,6 +2789,9 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     const bool shut = shutStitchesThatMet(settings, diagnostics);
     addTime(diagnostics, StepPart::Sewing, clock);
     if (shut) {
+        if (m_watcher) {
+            m_watcher(Moved::ByBecomingOne);
+        }
         m_contacts.clear();  // the triangles are others: no place is known again
         findNearCloth(Foreseen::AsItWent, settings, diagnostics);
     }
