@@ -135,6 +135,8 @@ struct SolverSettings {
     double seamMeets = 0.05_cm;
     // Cloth is seen by other cloth from this far beyond what their fabrics need between them.
     double clothSeenBeyondThickness = 0.5_cm;
+    // Two cloths that are this much nearer than their fabrics need, or less, are as near as they need to be.
+    double thicknessTolerance = 1e-4_cm;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -172,6 +174,8 @@ struct Diagnostics {
     // that see each other, and those of them that are nearer than their fabrics need.
     std::size_t pairsMeasured = 0, pairsNear = 0, pairsTooNear = 0;
     double deepestInThickness = 0.0_cm;  // the most any pair is nearer than its fabrics need
+    std::size_t trianglesMet = 0;        // pairs of triangles whose boxes met
+    std::array<double, NearCloth::stages> searchMilliseconds{};  // by NearCloth::Stage
     bool finite = true;
 
     double whole() const { return std::accumulate(milliseconds.begin(), milliseconds.end(), 0.0); }

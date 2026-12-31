@@ -40,6 +40,14 @@ struct NearPair {
 class NearCloth {
 public:
     static constexpr float nothingNear = std::numeric_limits<float>::infinity();
+    // What a search is made of, for finding what is slow.
+    enum class Stage : std::uint8_t {
+        Boxes,      // a box round each triangle
+        Tree,       // the boxes in a tree
+        Meeting,    // the triangles whose boxes meet
+        Measuring,  // their particles, triangles and sides: how near
+    };
+    static constexpr std::size_t stages = 4;
 
     // Every pair that is nearer than its thickness and `beyondThickness` more, of all the surfaces together. A particle
     // with a triangle it is a corner of, and two sides that share a particle, are no pair.
@@ -50,6 +58,8 @@ public:
     const std::vector<NearPair>& pairs() const { return m_pairs; }
     // Pairs that the boxes let through and that were measured.
     std::size_t measured() const { return m_measured; }
+    std::size_t trianglesMet() const { return m_met.size(); }  // pairs of triangles whose boxes met
+    const std::array<double, stages>& milliseconds() const { return m_milliseconds; }  // of the last search, by Stage
     // Of each particle of a surface, in cm: the room between it and the nearest cloth of any of its pairs, less the
     // thickness. Under 0 where they are nearer than the thickness.
     std::span<const float> roomOfParticles(std::size_t surface) const { return m_rooms[surface]; }
@@ -63,15 +73,21 @@ private:
         uint32_t first = 0, count = 0;  // its triangles in m_order, for a leaf
         uint32_t left = 0, right = 0;   // nodes; 0 for a leaf
     };
+    // A triangle with what measuring it needs, side by side in memory.
     struct Item {
         uint32_t surface = 0, triangle = 0;
+        std::array<uint32_t, 3> corners{};
+        std::array<Vec3, 3> at{};
+        Vec3 low, high;  // its box, no wider than it is
+        double thickness = 0.0;
+        std::uint8_t particlesItIsFirstOf = 0, sidesItIsFirstOf = 0;  // a bit for each
     };
     // What of a surface does not change while its triangles stay the same. A particle and a side are measured for one
     // of the triangles they are of only, the lowest.
     struct Known {
         std::vector<std::array<uint32_t, 3>> triangles;
         std::vector<uint32_t> firstTriangleOfParticle;
-        std::vector<std::uint8_t> sidesItIsFirstOf;  // of each triangle: a bit for each side
+        std::vector<std::uint8_t> particlesItIsFirstOf, sidesItIsFirstOf;  // of each triangle: a bit for each corner, and side
     };
 
     std::vector<NearPair> m_pairs;
@@ -84,14 +100,20 @@ private:
     std::vector<uint32_t> m_order;
     std::vector<Node> m_nodes;
     std::vector<std::array<uint32_t, 2>> m_toDo;  // pairs of nodes
+    std::vector<std::array<uint32_t, 2>> m_met;   // pairs of items, the lower first
+    std::array<double, stages> m_milliseconds{};
 
     void know(std::span<const ClothSurface> surfaces);
     uint32_t build(uint32_t first,
                    uint32_t count);
-    void measure(std::span<const ClothSurface> surfaces,
-                 uint32_t one,
-                 uint32_t other,
+    void measure(const Item& one,
+                 const Item& other,
                  double beyondThickness);
+    void keep(NearPair pair,
+              Vec3 nearestOfA,
+              Vec3 nearestOfB,
+              const Item& b,
+              double thickness);
 };
 
 }  // namespace twintailor::cloth

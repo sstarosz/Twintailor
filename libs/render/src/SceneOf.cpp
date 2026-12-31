@@ -1030,7 +1030,7 @@ std::vector<float> deformed(const PanelMesh& mesh,
     if (by == ClothColouring::NearCloth) {
         std::vector<float> nearness(positions.size(), 0.0F);
         for (std::size_t k = 0; k < nearness.size() && k < motion.roomToCloth.size(); ++k) {
-            nearness[k] = motion.roomToCloth[k] == cloth::NearCloth::nothingNear ? 0.0F : motion.roomToCloth[k] >= 0.0F ? 1.0F : 2.0F;
+            nearness[k] = motion.roomToCloth[k] == cloth::NearCloth::nothingNear ? 0.0F : motion.roomToCloth[k] >= -static_cast<float>(cloth::SolverSettings{}.thicknessTolerance) ? 1.0F : 2.0F;
         }
         return nearness;
     }

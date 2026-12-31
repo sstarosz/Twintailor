@@ -135,6 +135,8 @@ struct Case {
     // The search for cloth near cloth, in a step on average: its time, the pairs it measured, those that see each other
     // and those nearer than their fabrics need; and the most any pair ever was nearer than that, in mm.
     double searchMilliseconds = 0.0, pairsMeasured = 0.0, pairsNear = 0.0, pairsTooNear = 0.0, deepestInThickness = 0.0;
+    double trianglesMet = 0.0;
+    std::array<double, cloth::NearCloth::stages> searchStages{};  // ms in a step on average, by NearCloth::Stage
     std::size_t particleCount = 0;
     std::vector<std::array<uint32_t, 3>> triangles{};
     std::vector<std::size_t> panels{};                                   // where each panel's points begin
@@ -293,6 +295,10 @@ public:
             m_solvesAtLimit += m_last.lengthSolvesAtLimit;
             m_searched += m_last.milliseconds[static_cast<std::size_t>(cloth::StepPart::NearCloth)];
             m_pairsMeasured += m_last.pairsMeasured, m_pairsNear += m_last.pairsNear, m_pairsTooNear += m_last.pairsTooNear;
+            m_trianglesMet += m_last.trianglesMet;
+            for (std::size_t stage = 0; stage < m_stages.size(); ++stage) {
+                m_stages[stage] += m_last.searchMilliseconds[stage];
+            }
             m_into.deepestInThickness = std::max(m_into.deepestInThickness, m_last.deepestInThickness * 10.0);
             ++m_taken;
             m_now = m_world.snapshot();
@@ -307,6 +313,10 @@ public:
         m_into.pairsMeasured = static_cast<double>(m_pairsMeasured) / m_taken;
         m_into.pairsNear = static_cast<double>(m_pairsNear) / m_taken;
         m_into.pairsTooNear = static_cast<double>(m_pairsTooNear) / m_taken;
+        m_into.trianglesMet = static_cast<double>(m_trianglesMet) / m_taken;
+        for (std::size_t stage = 0; stage < m_stages.size(); ++stage) {
+            m_into.searchStages[stage] = m_stages[stage] / m_taken;
+        }
     }
     // An outfit is put on one garment at a time: `later` wait where they are laid while the others drape for so many
     // steps, and are then sewn over them.
@@ -475,7 +485,8 @@ private:
     double m_spent = 0.0;
     long long m_iterations = 0, m_solves = 0, m_solvesAtLimit = 0;
     double m_searched = 0.0;
-    std::size_t m_pairsMeasured = 0, m_pairsNear = 0, m_pairsTooNear = 0;
+    std::size_t m_pairsMeasured = 0, m_pairsNear = 0, m_pairsTooNear = 0, m_trianglesMet = 0;
+    std::array<double, cloth::NearCloth::stages> m_stages{};
     std::size_t m_count = 0, m_most = 0;
     bool m_newestOnly = false;                 // the last frame is there only as the newest
     std::vector<std::size_t> m_firstTriangle;  // of each panel, in the case's triangles
@@ -1057,6 +1068,14 @@ Case searchCost(Laying laying,
     bench.step(steps);
     const std::string why = "a measurement of the search, not physics";
     made.asked.push_back({"time of the search in a step", 0, made.searchMilliseconds, 1, "ms", false, false, 0.0, why});
+    for (const auto& [stage, of] : {std::pair{cloth::NearCloth::Stage::Boxes, "boxes round the triangles"},
+                                    {cloth::NearCloth::Stage::Tree, "the tree of boxes"},
+                                    {cloth::NearCloth::Stage::Meeting, "finding the triangles whose boxes meet"},
+                                    {cloth::NearCloth::Stage::Measuring, "measuring their pairs"}}) {
+        made.asked.push_back({std::string("of that, ") + of, 0, made.searchStages[static_cast<std::size_t>(stage)], 1, "ms", false,
+                              false, 0.0, why});
+    }
+    made.asked.push_back({"pairs of triangles whose boxes meet", 0, made.trianglesMet, 1, "", false, false, 0.0, why});
     made.asked.push_back({"pairs it measured", 0, made.pairsMeasured, 1, "", false, false, 0.0, why});
     made.asked.push_back({"pairs that see each other", 0, made.pairsNear, 1, "", false, false, 0.0, why});
     made.asked.push_back({"pairs nearer than the fabrics need", 0, made.pairsTooNear, 1, "", false, false, 0.0, why});
@@ -7546,6 +7565,7 @@ int main(int argc,
         std::string preconditioner;
         std::string mostIterations;
         std::string tolerance;
+        std::string clothSeen;
         bool again = false;
         bool chance = false;
         for (int i = 1; i < argc; ++i) {
@@ -7568,10 +7588,11 @@ int main(int argc,
                                        : arg == "--preconditioner"  ? &preconditioner
                                        : arg == "--most-iterations" ? &mostIterations
                                        : arg == "--tolerance"       ? &tolerance
+                                       : arg == "--cloth-seen"      ? &clothSeen
                                                                     : nullptr;
             if (!value || i + 1 == argc) {
                 throw std::invalid_argument(
-                    "Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, --sizes 2,1 for the cm between particles, --small-steps 4 for the parts the solver takes a step in, --preconditioner particles or multigrid for its solve of the lengths, --most-iterations 100 for where a solve stops, --tolerance 0.001 for how near in cm it comes, --chance for the scored set-ups alone that end by chance, and --only fold, turned, layers, over, slope, seam, sewn, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled, rest, or strips for the hung strips of stretch alone.");
+                    "Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, --sizes 2,1 for the cm between particles, --small-steps 4 for the parts the solver takes a step in, --preconditioner particles or multigrid for its solve of the lengths, --most-iterations 100 for where a solve stops, --tolerance 0.001 for how near in cm it comes, --cloth-seen 0.5 for how far beyond its thickness in cm cloth is seen by cloth, --chance for the scored set-ups alone that end by chance, and --only fold, turned, layers, over, slope, seam, sewn, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled, rest, or strips for the hung strips of stretch alone.");
             }
             *value = argv[++i];
         }
@@ -7585,6 +7606,9 @@ int main(int argc,
             }
             solverSettings.lengthPreconditioner =
                 preconditioner == "particles" ? cloth::Preconditioner::ParticlesAlone : cloth::Preconditioner::Multigrid;
+        }
+        if (!clothSeen.empty()) {
+            solverSettings.clothSeenBeyondThickness = std::stod(clothSeen);
         }
         if (!mostIterations.empty()) {
             solverSettings.mostLengthIterations = std::atoi(mostIterations.c_str());
