@@ -157,9 +157,10 @@ std::string FrameTimes::looked(const cloth::Diagnostics& step) {
     const std::size_t each = step.lengthSolves > 0 ? static_cast<std::size_t>(step.lengthIterations / step.lengthSolves) : 0;
     return std::format(
         "{} particles, lengths solved {} times ({} cloths, each of panels that seams join, in {} small steps) with {} iterations each on average, {} of them "
-        "stopped at the limit, {} particles brought out of the floor or the avatar, {} held between two parts of the avatar; stitches: {} closing, {} waiting for cloth that is held, {} shut",
+        "stopped at the limit, {} particles brought out of the floor or the avatar, {} held between two parts of the avatar; stitches: {} closing, {} waiting for cloth that is held, {} shut; cloth near cloth: {} pairs measured, {} near, {} nearer than their fabrics need, the deepest by {:.2f} mm",
         count(step.particles), step.lengthSolves, count(step.cloths), step.smallSteps, count(each), step.lengthSolvesAtLimit,
-        count(step.broughtOut), count(step.squeezed), count(step.stitchesClosing), count(step.stitchesWaiting), count(step.stitchesShut));
+        count(step.broughtOut), count(step.squeezed), count(step.stitchesClosing), count(step.stitchesWaiting), count(step.stitchesShut),
+        count(step.pairsMeasured), count(step.pairsNear), count(step.pairsTooNear), step.deepestInThickness * 10.0);
 }
 
 std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {

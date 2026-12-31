@@ -132,6 +132,9 @@ struct Case {
     // What the solve of the lengths took, over all steps: iterations in one solve, and how many of a hundred solves
     // stopped at the limit.
     double iterationsASolve = 0.0, solvesAtLimit = 0.0;
+    // The search for cloth near cloth, in a step on average: its time, the pairs it measured, those that see each other
+    // and those nearer than their fabrics need; and the most any pair ever was nearer than that, in mm.
+    double searchMilliseconds = 0.0, pairsMeasured = 0.0, pairsNear = 0.0, pairsTooNear = 0.0, deepestInThickness = 0.0;
     std::size_t particleCount = 0;
     std::vector<std::array<uint32_t, 3>> triangles{};
     std::vector<std::size_t> panels{};                                   // where each panel's points begin
@@ -288,6 +291,9 @@ public:
             m_iterations += m_last.lengthIterations;
             m_solves += m_last.lengthSolves;
             m_solvesAtLimit += m_last.lengthSolvesAtLimit;
+            m_searched += m_last.milliseconds[static_cast<std::size_t>(cloth::StepPart::NearCloth)];
+            m_pairsMeasured += m_last.pairsMeasured, m_pairsNear += m_last.pairsNear, m_pairsTooNear += m_last.pairsTooNear;
+            m_into.deepestInThickness = std::max(m_into.deepestInThickness, m_last.deepestInThickness * 10.0);
             ++m_taken;
             m_now = m_world.snapshot();
             keep();
@@ -297,6 +303,10 @@ public:
         m_into.iterationsASolve = static_cast<double>(m_iterations) / static_cast<double>(std::max(1LL, m_solves));
         m_into.solvesAtLimit = 100.0 * static_cast<double>(m_solvesAtLimit) / static_cast<double>(std::max(1LL, m_solves));
         m_into.particleCount = m_last.particles;
+        m_into.searchMilliseconds = m_searched / m_taken;
+        m_into.pairsMeasured = static_cast<double>(m_pairsMeasured) / m_taken;
+        m_into.pairsNear = static_cast<double>(m_pairsNear) / m_taken;
+        m_into.pairsTooNear = static_cast<double>(m_pairsTooNear) / m_taken;
     }
     // An outfit is put on one garment at a time: `later` wait where they are laid while the others drape for so many
     // steps, and are then sewn over them.
@@ -464,6 +474,8 @@ private:
     int m_every = 1, m_taken = 0;
     double m_spent = 0.0;
     long long m_iterations = 0, m_solves = 0, m_solvesAtLimit = 0;
+    double m_searched = 0.0;
+    std::size_t m_pairsMeasured = 0, m_pairsNear = 0, m_pairsTooNear = 0;
     std::size_t m_count = 0, m_most = 0;
     bool m_newestOnly = false;                 // the last frame is there only as the newest
     std::vector<std::size_t> m_firstTriangle;  // of each panel, in the case's triangles
@@ -995,6 +1007,59 @@ Case flyingTogether(double speed,
     made.asked.push_back({"distance between the layers at the end", thickness * 10.0,
                           (bench.middleOf(1).y - bench.middleOf(0).y) * 10.0, 0.5, "mm"});
     made.asked.push_back({"most crossings, ever", 0, static_cast<double>(bench.mostCrossings()), 5, ""});
+    return made;
+}
+
+// What the search for cloth near cloth costs, on cloth that is held as it is laid: no physics is asked, and it is run
+// only when it is named (--only search).
+enum class Laying : std::uint8_t { OneSheet, TwoFarApart, TwoTouching, PileOfFive, Folded };
+Case searchCost(Laying laying,
+                double particles) {
+    constexpr double thickness = 0.1, side = 40.0;
+    const char* const name = laying == Laying::OneSheet      ? "a flat sheet alone"
+                             : laying == Laying::TwoFarApart ? "two sheets far apart"
+                             : laying == Laying::TwoTouching ? "two sheets that touch"
+                             : laying == Laying::PileOfFive  ? "five sheets in a pile"
+                                                             : "a sheet folded over itself";
+    Case made{.test = "search",
+              .group = "search",
+              .title = "Cost of the search for near cloth",
+              .label = name,
+              .name = std::string("search: ") + name,
+              .particles = particles,
+              .added = touchingAdded,
+              .says = "Cloth of 40 cm by 40 cm is held as it is laid. Nothing is asked of the physics: the search for cloth near "
+                      "cloth is timed, and its pairs are counted."};
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{.name = "layer", .thickness = thickness});
+    const int sheets = laying == Laying::OneSheet || laying == Laying::Folded ? 1 : laying == Laying::PileOfFive ? 5 : 2;
+    for (int i = 0; i < sheets; ++i) {
+        const double higher = laying == Laying::TwoFarApart ? 30.0 * i : thickness * i;
+        setup.sheet(side, side, fabric, particles, {{0.3 * (i % 3), 100 + higher, 0.2 * (i % 2)}, {1, 0, 0}, {0, 0, -1}});
+        setup.pinned.push_back(static_cast<uint32_t>(i));
+    }
+    if (laying == Laying::Folded) {
+        // Folded in the middle round half a circle, so that the two halves lie a thickness apart.
+        const double radius = thickness / 2.0, round = std::numbers::pi * radius;
+        setup.bent[0] = [=](Vec2 at) {
+            if (at.x < 0.0) {
+                return Vec3{at.x, 100.0, -at.y};
+            }
+            if (at.x < round) {
+                const double turned = at.x / radius;
+                return Vec3{radius * std::sin(turned), 100.0 + radius * (1.0 - std::cos(turned)), -at.y};
+            }
+            return Vec3{-(at.x - round), 100.0 + thickness, -at.y};
+        };
+    }
+    constexpr int steps = 120;
+    Bench bench(setup, made, steps);
+    bench.step(steps);
+    const std::string why = "a measurement of the search, not physics";
+    made.asked.push_back({"time of the search in a step", 0, made.searchMilliseconds, 1, "ms", false, false, 0.0, why});
+    made.asked.push_back({"pairs it measured", 0, made.pairsMeasured, 1, "", false, false, 0.0, why});
+    made.asked.push_back({"pairs that see each other", 0, made.pairsNear, 1, "", false, false, 0.0, why});
+    made.asked.push_back({"pairs nearer than the fabrics need", 0, made.pairsTooNear, 1, "", false, false, 0.0, why});
     return made;
 }
 
@@ -7607,6 +7672,11 @@ int main(int argc,
                 }
                 ask([=] { return flatLoop(particles); });
             }
+            if (only == "search") {
+                for (const Laying laying : {Laying::OneSheet, Laying::TwoFarApart, Laying::TwoTouching, Laying::PileOfFive, Laying::Folded}) {
+                    ask([=] { return searchCost(laying, particles); });
+                }
+            }
             if (wanted("over")) {
                 ask([=] { return drawnDownOver(300, 2, particles); });
                 for (const double spare : {0.1, 1.0}) {
@@ -7897,12 +7967,13 @@ int main(int argc,
             writeJson(json, name, cases, together == 1);
         }
         std::ofstream csv(folder / "results.csv");
-        csv << "group,case,particles cm,question,right,got,off,unit,points,ms a step,particles,iterations a solve,% of solves at the limit\n";
+        csv << "group,case,particles cm,question,right,got,off,unit,points,ms a step,particles,iterations a solve,% of solves at the limit,ms of the search for near cloth,pairs measured,pairs near,pairs too near,deepest in the thickness mm\n";
         for (const Case& c : cases) {
             for (const Asked& a : c.asked) {
                 csv << c.group << ",\"" << c.name << "\"," << c.particles << ",\"" << a.what << "\"," << a.right << ',' << a.got << ','
                     << a.off() << ',' << a.unit << ',' << a.points() << ',' << c.milliseconds << ',' << c.particleCount << ','
-                    << c.iterationsASolve << ',' << c.solvesAtLimit << '\n';
+                    << c.iterationsASolve << ',' << c.solvesAtLimit << ',' << c.searchMilliseconds << ',' << c.pairsMeasured << ','
+                    << c.pairsNear << ',' << c.pairsTooNear << ',' << c.deepestInThickness << '\n';
                 std::printf("%-7s %-46s %g cm  %-58s right %7.2f  got %8.2f %-8s %5.0f points\n", c.group.c_str(), c.name.c_str(),
                             c.particles, a.what.c_str(), a.right, a.got, a.unit.c_str(), a.points());
             }

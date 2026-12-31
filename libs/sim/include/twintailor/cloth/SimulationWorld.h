@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "twintailor/cloth/Material.h"
+#include "twintailor/cloth/NearCloth.h"
 #include "twintailor/cloth/Scene.h"
 
 namespace twintailor::cloth {
@@ -37,6 +38,10 @@ struct PanelMotion {
     std::vector<float> pressedOn{};
     // 1 for each particle that is held between two parts of the skin (Plane::squeezed) after the last step. As pressedOn.
     std::vector<std::uint8_t> squeezed{};
+    // The room between each particle and the nearest other cloth after the last step, less what their fabrics need
+    // between them, in cm: under 0 where they are nearer than that, NearCloth::nothingNear where no cloth is near. As
+    // pressedOn.
+    std::vector<float> roomToCloth{};
     std::vector<Sewing> sewing{};  // of each particle, for showing it: whether a seam is shut is told by where its particles are
 };
 
@@ -128,6 +133,8 @@ struct SolverSettings {
     // Two particles nearer than this are sewn: from then on they are one. It is less than a cloth is thick, and more than
     // a solve that stops at its limit of iterations leaves undone in cloth that lies in creases (about 0.03 cm).
     double seamMeets = 0.05_cm;
+    // Cloth is seen by other cloth from this far beyond what their fabrics need between them.
+    double clothSeenBeyondThickness = 0.5_cm;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -139,9 +146,10 @@ enum class StepPart : std::uint8_t {
     Ground,        // the particles stay above the floor and outside the avatar
     Sewing,        // the sides of a seam that met become one cloth
     Repair,        // not physics: cloth that is under the floor or inside the avatar is brought out
+    NearCloth,     // the cloth that is near other cloth or itself is found; nothing is done with it yet
     Rest,          // the hand, and what is between the others
 };
-inline constexpr std::size_t stepParts = 6;
+inline constexpr std::size_t stepParts = 7;
 std::string_view nameOf(StepPart part);  // in words, for a person
 
 struct Diagnostics {
@@ -160,6 +168,10 @@ struct Diagnostics {
     std::size_t stitchesClosing = 0;  // whose thread pulls, after the step
     std::size_t stitchesWaiting = 0;  // between cloth that nothing moves
     std::size_t stitchesShut = 0;     // whose particles are one: nothing of the step is for them
+    // Cloth near cloth after the step (NearCloth): the pairs that were measured because their boxes met, those of them
+    // that see each other, and those of them that are nearer than their fabrics need.
+    std::size_t pairsMeasured = 0, pairsNear = 0, pairsTooNear = 0;
+    double deepestInThickness = 0.0_cm;  // the most any pair is nearer than its fabrics need
     bool finite = true;
 
     double whole() const { return std::accumulate(milliseconds.begin(), milliseconds.end(), 0.0); }
@@ -337,6 +349,7 @@ struct JoinedPanel {
 // nothing left to sew, and nothing that could open.
 struct JoinedPanels {
     std::vector<JoinedPanel> panels;
+    std::vector<double> thicknessOfPanel;  // cm
     // The few points of panels that do not move which its own are sewn to.
     struct UnmovedPoint {
         uint32_t panel = 0;  // of the rest shape
@@ -437,6 +450,10 @@ private:
     std::size_t m_waitingBesideCloths = 0;  // of those, the open ones between two panels that do not move
     std::optional<Grab> m_grab;
     std::vector<Pin> m_pins;
+    // Its surfaces are the cloths, and after them the panels that do not move but are there, in their order.
+    NearCloth m_nearCloth;
+    std::vector<ClothSurface> m_surfaces;
+    std::vector<uint32_t> m_unmovedSurfaces;  // panels of the rest shape
     bool m_bendsKnowThePins = true;  // false after a pin was added: the cloth beside held cloth bends otherwise
 
     ClothMotion motion() const;
@@ -444,6 +461,8 @@ private:
     void prepareBends();
     void takeInHand();
     void letOutOfHand();
+    void findNearCloth(const SolverSettings& settings,
+                       Diagnostics& stepInOut);
     Place placeOf(PanelId panel) const;
 };
 

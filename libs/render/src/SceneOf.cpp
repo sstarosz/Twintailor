@@ -1027,6 +1027,13 @@ std::vector<float> deformed(const PanelMesh& mesh,
     if (by == ClothColouring::PressedOn) {
         return motion.pressedOn.size() == positions.size() ? motion.pressedOn : std::vector<float>(positions.size(), 0.0F);
     }
+    if (by == ClothColouring::NearCloth) {
+        std::vector<float> nearness(positions.size(), 0.0F);
+        for (std::size_t k = 0; k < nearness.size() && k < motion.roomToCloth.size(); ++k) {
+            nearness[k] = motion.roomToCloth[k] == cloth::NearCloth::nothingNear ? 0.0F : motion.roomToCloth[k] >= 0.0F ? 1.0F : 2.0F;
+        }
+        return nearness;
+    }
     if (by == ClothColouring::Seams) {
         std::vector<float> sewing(positions.size(), 0.0F);
         for (std::size_t k = 0; k < sewing.size() && k < motion.sewing.size(); ++k) {
@@ -1242,6 +1249,8 @@ Scene sceneOf(const session::Session& session,
         } else {
             if (options.colouring == ClothColouring::Length) {
                 addColoured(scene, surface, values[i], shorterToLonger, -scene.hottest, scene.hottest);
+            } else if (options.colouring == ClothColouring::NearCloth) {
+                addColoured(scene, surface, values[i], ofNearness, 0.0, static_cast<double>(ofNearness.size()));
             } else if (options.colouring == ClothColouring::Seams) {
                 addColoured(scene, surface, values[i], ofSewing, 0.0, static_cast<double>(ofSewing.size()));
             } else if (options.colouring == ClothColouring::PressedOn && states[i].squeezed.size() == values[i].size()) {

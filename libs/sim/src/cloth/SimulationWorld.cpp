@@ -1777,6 +1777,7 @@ std::string_view nameOf(StepPart part) {
     case StepPart::Ground: return "Floor and avatar";
     case StepPart::Sewing: return "Seams: sides that met become one";
     case StepPart::Repair: return "Repair: cloth out of the floor and the avatar";
+    case StepPart::NearCloth: return "Cloth near cloth: found only";
     case StepPart::Rest: return "Rest of the step";
     }
     return {};
@@ -2218,6 +2219,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
                                 .stretchStiffness = stretchStiffnessOf(mesh),
                                 .bendStiffness = bendStiffnessOf(mesh),
                                 .dampingTime = dampingTimeOf(mesh)});
+        cloth.thicknessOfPanel.push_back(mesh.thickness);
         cloth.lightestFabric = cloth.panels.size() == 1 ? mesh.weight : std::min(cloth.lightestFabric, mesh.weight);
         PanelMotion& its = motion.panels[i];
         cloth.positions.insert(cloth.positions.end(), its.positions.begin(), its.positions.end());
@@ -2382,6 +2384,13 @@ void SimulationWorld::prepare(ClothMotion motion) {
         }
     }
     m_unmoved = std::move(motion);
+    m_unmovedSurfaces.clear();
+    m_surfaces.clear();
+    for (uint32_t i = 0; i < panels.size(); ++i) {
+        if (there(i) && !moves(i) && !panels[i].mesh->triangles.empty()) {
+            m_unmovedSurfaces.push_back(i);
+        }
+    }
     takeInHand();
 }
 
@@ -2489,6 +2498,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         diagnostics.stitchesWaiting += cloth.openStitches.size() - cloth.closing;
     }
     diagnostics.stitchesShut -= diagnostics.stitchesClosing + diagnostics.stitchesWaiting;
+    findNearCloth(settings, diagnostics);
     m_seconds += settings.deltaTime;
     diagnostics.seconds = m_seconds;
     const double whole = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
@@ -2496,10 +2506,43 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     return diagnostics;
 }
 
+// Where the cloth is near other cloth or itself, as the step leaves it. It moves nothing.
+// TODO(refactor/solver): nothing is done with the pairs yet: cloth goes through cloth.
+void SimulationWorld::findNearCloth(const SolverSettings& settings,
+                                    Diagnostics& stepInOut) {
+    auto clock = std::chrono::steady_clock::now();
+    m_surfaces.clear();
+    for (const JoinedPanels& cloth : m_cloths) {
+        m_surfaces.push_back({cloth.positions, cloth.triangles, cloth.panelOfTriangle, cloth.thicknessOfPanel});
+    }
+    for (const uint32_t panel : m_unmovedSurfaces) {
+        const PanelMesh& mesh = *m_scene.restShape->panels[panel].mesh;
+        m_surfaces.push_back({m_unmoved.panels[panel].positions, mesh.triangles, {}, {&mesh.thickness, 1}});
+    }
+    m_nearCloth.find(m_surfaces, settings.clothSeenBeyondThickness);
+    stepInOut.pairsMeasured = m_nearCloth.measured();
+    stepInOut.pairsNear = m_nearCloth.pairs().size();
+    for (const NearPair& pair : m_nearCloth.pairs()) {
+        if (pair.distance < pair.thickness) {
+            ++stepInOut.pairsTooNear;
+            stepInOut.deepestInThickness = std::max(stepInOut.deepestInThickness, pair.thickness - pair.distance);
+        }
+    }
+    addTime(stepInOut, StepPart::NearCloth, clock);
+}
+
 // Where every point of every panel is: at its particle. O(points).
 ClothMotion SimulationWorld::motion() const {
     ClothMotion made = m_unmoved;
     made.seconds = m_seconds;
+    // Before the first step nothing was looked for.
+    const bool looked = m_surfaces.size() == m_cloths.size() + m_unmovedSurfaces.size() && !m_surfaces.empty();
+    for (std::size_t i = 0; looked && i < m_unmovedSurfaces.size(); ++i) {
+        if (const std::span<const float> rooms = m_nearCloth.roomOfParticles(m_cloths.size() + i);
+            rooms.size() == made.panels[m_unmovedSurfaces[i]].positions.size()) {
+            made.panels[m_unmovedSurfaces[i]].roomToCloth.assign(rooms.begin(), rooms.end());
+        }
+    }
     for (const JoinedPanels& cloth : m_cloths) {
         for (const JoinedPanel& panel : cloth.panels) {
             PanelMotion& its = made.panels[panel.panel];
@@ -2513,6 +2556,10 @@ ClothMotion SimulationWorld::motion() const {
             ofEach(cloth.velocities, its.velocities);
             ofEach(cloth.pressedOn, its.pressedOn);
             ofEach(cloth.squeezed, its.squeezed);
+            if (const auto which = static_cast<std::size_t>(&cloth - m_cloths.data());
+                looked && m_nearCloth.roomOfParticles(which).size() == cloth.positions.size()) {
+                ofEach(m_nearCloth.roomOfParticles(which), its.roomToCloth);
+            }
             const auto firstTurn = cloth.turns.begin() + panel.firstSide;
             its.turns.assign(firstTurn, firstTurn + panel.sides);
             its.sewing.reserve(panel.points);

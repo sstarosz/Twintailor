@@ -32,8 +32,9 @@ enum class ClothColouring : std::uint8_t {
     Speed,      // cm/s
     PressedOn,  // by the floor or the avatar, in Pa (cloth::PanelMotion::pressedOn)
     Seams,      // what its seams do with it (cloth::Sewing)
+    NearCloth,  // whether other cloth, or its own, is near it or nearer than the fabrics need (cloth::PanelMotion::roomToCloth)
 };
-inline constexpr std::size_t clothColourings = 7;
+inline constexpr std::size_t clothColourings = 8;
 
 struct SceneOptions {
     std::optional<PanelId> selected{};
@@ -84,6 +85,10 @@ inline constexpr Colour squeezedColour{0.62F, 0.25F, 0.80F};
 // Of each cloth::Sewing, in ClothColouring::Seams.
 inline constexpr std::array<Colour, 4> ofSewing{Colour{0.55F, 0.57F, 0.60F}, Colour{0.30F, 0.75F, 0.40F}, Colour{0.90F, 0.22F, 0.20F},
                                                 Colour{0.35F, 0.75F, 0.98F}};
+
+// In ClothColouring::NearCloth: of cloth that no cloth is near, that cloth is near, and that is nearer to cloth than
+// their fabrics need. It says nothing of whether one presses on the other.
+inline constexpr std::array<Colour, 3> ofNearness{Colour{0.55F, 0.57F, 0.60F}, Colour{0.93F, 0.85F, 0.25F}, Colour{0.90F, 0.20F, 0.15F}};
 
 // And of cloth coloured by the length of its threads, from as much shorter as Scene::hottest to as much longer.
 inline constexpr std::array<Colour, 9> shorterToLonger{

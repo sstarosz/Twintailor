@@ -40,7 +40,7 @@ const std::array<QColor, cloth::stepParts> partColours{
 };
 
 const std::array<const char*, render::clothColourings> colouringNames{
-    "Its fabric", "Length of its threads", "Sheared threads", "Bent", "Speed", "Pressed on", "Seams"};
+    "Its fabric", "Length of its threads", "Sheared threads", "Bent", "Speed", "Pressed on", "Seams", "Near cloth"};
 
 constexpr double aSixtieth = 1000.0 / 60.0;  // ms: a step that takes longer cannot keep up with the clock
 
@@ -65,6 +65,7 @@ ScaleEnds endsOf(render::ClothColouring colouring,
     case render::ClothColouring::Speed: return {"0", QString::fromStdString(std::format("{:.1f} cm/s", top))};
     case render::ClothColouring::PressedOn: return {"free", QString::fromStdString(std::format("{:.1f} Pa", top))};
     case render::ClothColouring::Seams: return {"no seam", "shut, waiting, closing"};
+    case render::ClothColouring::NearCloth: return {"no cloth near", "near, nearer than the fabrics need"};
     case render::ClothColouring::Fabric: break;
     }
     return {"", "The cloth has its own colours."};
@@ -332,7 +333,9 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         "Pressed on: red where the floor or the avatar presses hardest on the cloth, blue where nothing carries it, purple where "
         "it is held between two parts of the avatar.\n"
         "Seams: green where a seam is shut and both panels are one cloth, light blue where it is still drawn together, red where it\n"
-        "waits because both sides are held or frozen. Only light blue costs time in a step.");
+        "waits because both sides are held or frozen. Only light blue costs time in a step.\n"
+        "Near cloth: yellow where other cloth, or the cloth itself, is near, red where it is nearer than the two fabrics need\n"
+        "between them. It does not say that one presses on the other: nothing is done with it yet.");
     connect(m_watch, &QComboBox::activated, this,
             [this](int chosen) { emit colouringChosen(static_cast<render::ClothColouring>(chosen)); });
     colouring->addWidget(m_watch, 1);
@@ -360,6 +363,7 @@ void DeveloperPanel::showScale(render::ClothColouring colouring,
     m_scaleStrip->setVisible(colouring != render::ClothColouring::Fabric);
     m_scaleStrip->setPixmap(colouring == render::ClothColouring::Length  ? stripOf(render::shorterToLonger, 120, 10)
                             : colouring == render::ClothColouring::Seams ? stripOf(render::ofSewing, 120, 10)
+                            : colouring == render::ClothColouring::NearCloth ? stripOf(render::ofNearness, 120, 10)
                                                                          : stripOf(render::heat, 120, 10));
 }
 
