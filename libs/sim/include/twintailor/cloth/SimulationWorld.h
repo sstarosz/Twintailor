@@ -355,9 +355,17 @@ struct ClothContact {
     bool presses = false;                  // in the solve that runs
     double pushes = 0.0;                   // dyn: the pressure as the step before ended with it, and then as this one does
     // Which two places of the cloth it is between: the same from step to step until a seam shuts.
-    std::array<uint32_t, 4> places{};  // the surfaces of A and B, and NearPair's featureA and featureB
+    // The surfaces of A and B, NearPair's featureA, and its featureB for two sides: 0 for what presses on a triangle.
+    std::array<uint32_t, 4> places{};
     NearPair::Kind kind = NearPair::Kind::ParticleAndTriangle;
 };
+
+// Each contact of a step begins with the pressure (ClothContact::pushes) that the same two places ended the step before
+// with, pressing the same way. A particle or an inner point presses on whichever triangle is nearest, so its pressure goes
+// with it over the cloth: to the triangle it was on, or else to one that has a particle of that triangle. Not to another
+// layer, and to one contact only. Returns how many go on. O((before + now) x log before).
+std::size_t pressOnAsBefore(std::span<const ClothContact> before,
+                            std::span<ClothContact> nowInOut);
 
 // Cloths that are near each other are solved together.
 struct ClothsTogether {
@@ -533,17 +541,7 @@ private:
     void letOutOfHand();
     void findNearCloth(const SolverSettings& settings,
                        Diagnostics& stepInOut);
-    struct PressureKept {
-        std::array<uint32_t, 4> places{};
-        NearPair::Kind kind = NearPair::Kind::ParticleAndTriangle;
-        Vec3 fromBToA{};
-        double pushes = 0.0;  // dyn
-        std::array<uint32_t, 3> triangleOfB{};  // the particles of the triangle that a particle or an inner point pressed on
-        bool given = false;                     // to a contact of this step: a pressure goes on in one contact
-    };
-    bool pressesOnAsBefore(ClothContact& contactInOut,
-                           bool onTheSameTriangle);
-    std::vector<PressureKept> m_pressuresKept;  // of the step before, in the order of their places
+    std::vector<ClothContact> m_contactsBefore;  // of the step before
     // A particle near a triangle.
     struct NearestOnTriangle {
         std::array<uint32_t, 3> ofWhat{};   // A's surface and particle, and B's surface

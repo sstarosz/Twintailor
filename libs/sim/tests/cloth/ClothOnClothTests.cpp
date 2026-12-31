@@ -525,6 +525,66 @@ TEST_CASE("A sheet on a barrel of cloth is not pushed along the barrel",
     }
 }
 
+TEST_CASE("What pressed goes on in one contact, on the cloth it pressed on",
+          "[contact]") {
+    // Inner point 7 of one cloth on triangles of another, by their particles.
+    const auto onTriangle = [](std::array<uint32_t, 3> triangle, double pushes, Vec3 fromBToA = {0, 1, 0}) {
+        return ClothContact{.particles = {1, 2, 3, triangle[0], triangle[1], triangle[2]},
+                            .fromBToA = fromBToA,
+                            .pushes = pushes,
+                            .places = {0, 1, 7, 0},
+                            .kind = NearPair::Kind::PointAndTriangle};
+    };
+    SECTION("over a border to the next triangle, and not to one that is no neighbour") {
+        const std::vector<ClothContact> before{onTriangle({10, 11, 12}, 5.0)};
+        std::vector<ClothContact> next{onTriangle({11, 12, 13}, 0.0)}, far{onTriangle({40, 41, 42}, 0.0)};
+        CHECK(pressOnAsBefore(before, next) == 1);
+        CHECK(next[0].pushes == 5.0);
+        CHECK(pressOnAsBefore(before, far) == 0);
+        CHECK(far[0].pushes == 0.0);
+    }
+    SECTION("to one contact: the one on the same triangle, whichever comes first") {
+        const std::vector<ClothContact> before{onTriangle({10, 11, 12}, 5.0)};
+        for (const bool sameFirst : {true, false}) {
+            std::vector<ClothContact> now{onTriangle({11, 12, 13}, 0.0), onTriangle({10, 11, 12}, 0.0)};
+            if (sameFirst) {
+                std::swap(now[0], now[1]);
+            }
+            CHECK(pressOnAsBefore(before, now) == 1);
+            CHECK(now[sameFirst ? 0 : 1].pushes == 5.0);
+            CHECK(now[sameFirst ? 1 : 0].pushes == 0.0);
+        }
+    }
+    SECTION("on two layers that are near each other, each layer keeps its own") {
+        const std::vector<ClothContact> before{onTriangle({10, 11, 12}, 5.0), onTriangle({30, 31, 32}, 9.0)};
+        for (const bool upperFirst : {true, false}) {
+            std::vector<ClothContact> now{onTriangle({11, 12, 13}, 0.0), onTriangle({31, 32, 33}, 0.0)};
+            if (!upperFirst) {
+                std::swap(now[0], now[1]);
+            }
+            CHECK(pressOnAsBefore(before, now) == 2);
+            CHECK(now[upperFirst ? 0 : 1].pushes == 5.0);
+            CHECK(now[upperFirst ? 1 : 0].pushes == 9.0);
+        }
+    }
+    SECTION("not to the other side of the cloth") {
+        const std::vector<ClothContact> before{onTriangle({10, 11, 12}, 5.0)};
+        std::vector<ClothContact> now{onTriangle({10, 11, 12}, 0.0, {0, -1, 0})};
+        CHECK(pressOnAsBefore(before, now) == 0);
+        CHECK(now[0].pushes == 0.0);
+    }
+    SECTION("two sides go on only as the same two sides") {
+        const auto sides = [](uint32_t ofB, double pushes) {
+            return ClothContact{.fromBToA = {0, 1, 0}, .pushes = pushes, .places = {0, 1, 21, ofB}, .kind = NearPair::Kind::SideAndSide};
+        };
+        const std::vector<ClothContact> before{sides(33, 4.0)};
+        std::vector<ClothContact> now{sides(34, 0.0), sides(33, 0.0)};
+        CHECK(pressOnAsBefore(before, now) == 1);
+        CHECK(now[0].pushes == 0.0);
+        CHECK(now[1].pushes == 4.0);
+    }
+}
+
 TEST_CASE("What presses on one layer of a fold is not taken to press on the other",
           "[contact]") {
     // A sheet on a sheet that is folded in half: each of its points is near both layers, and presses on the upper.

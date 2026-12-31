@@ -2835,29 +2835,46 @@ std::array<uint32_t, 3> triangleOfB(const ClothContact& contact) {
 
 }  // namespace
 
-// A contact begins with the pressure that the same two places ended the step before with, pressing the same way. A
-// particle or an inner point presses on whichever triangle is nearest, so its pressure goes with it over the cloth: to
-// the triangle it was on, or else to one that has a particle of that triangle. Not to another layer, and to one contact
-// only. O(log contacts that pressed + those of the same places).
-bool SimulationWorld::pressesOnAsBefore(ClothContact& contactInOut,
-                                        bool onTheSameTriangle) {
-    const auto placesOf = [](const PressureKept& kept) { return std::pair(kept.places, kept.kind); };
-    const bool ofSides = contactInOut.kind == NearPair::Kind::SideAndSide;
-    const std::array<uint32_t, 3> triangle = triangleOfB(contactInOut);
-    for (PressureKept& kept : std::ranges::equal_range(m_pressuresKept, std::pair(contactInOut.places, contactInOut.kind), {}, placesOf)) {
-        if (kept.given || dot(kept.fromBToA, contactInOut.fromBToA) <= 0.0) {
-            continue;
-        }
-        const auto particlesOfBoth = ofSides ? 3 : std::ranges::count_if(kept.triangleOfB, [&](uint32_t particle) {
-            return std::ranges::find(triangle, particle) != triangle.end();
-        });
-        if (particlesOfBoth >= (onTheSameTriangle ? 3 : 1)) {
-            contactInOut.pushes = kept.pushes;
-            kept.given = true;
-            return true;
+std::size_t pressOnAsBefore(std::span<const ClothContact> before,
+                            std::span<ClothContact> nowInOut) {
+    struct Kept {
+        const ClothContact* contact = nullptr;
+        bool given = false;
+    };
+    std::vector<Kept> kept;
+    for (const ClothContact& contact : before) {
+        if (contact.pushes > 0.0) {
+            kept.push_back({&contact});
         }
     }
-    return false;
+    const auto placesOf = [](const Kept& each) { return std::pair(each.contact->places, each.contact->kind); };
+    std::ranges::stable_sort(kept, {}, placesOf);
+    std::size_t goOn = 0;
+    // First every contact has what it had on the triangle it is still on, then what has come over the next triangle.
+    for (const bool onTheSameTriangle : {true, false}) {
+        for (ClothContact& contact : nowInOut) {
+            const bool ofSides = contact.kind == NearPair::Kind::SideAndSide;
+            if (contact.pushes > 0.0 || (ofSides && !onTheSameTriangle)) {
+                continue;
+            }
+            const std::array<uint32_t, 3> triangle = triangleOfB(contact);
+            for (Kept& each : std::ranges::equal_range(kept, std::pair(contact.places, contact.kind), {}, placesOf)) {
+                if (each.given || dot(each.contact->fromBToA, contact.fromBToA) <= 0.0) {
+                    continue;
+                }
+                const auto particlesOfBoth = ofSides ? 3 : std::ranges::count_if(triangleOfB(*each.contact), [&](uint32_t particle) {
+                    return std::ranges::find(triangle, particle) != triangle.end();
+                });
+                if (particlesOfBoth >= (onTheSameTriangle ? 3 : 1)) {
+                    contact.pushes = each.contact->pushes;
+                    each.given = true;
+                    ++goOn;
+                    break;
+                }
+            }
+        }
+    }
+    return goOn;
 }
 
 // The pairs of the last search become the contacts of this step, each with the pressure it ended the step before with
@@ -2884,20 +2901,7 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
         }
     }
     std::ranges::sort(m_threads);
-    const auto placesOf = [](const PressureKept& kept) { return std::pair(kept.places, kept.kind); };
-    m_pressuresKept.clear();
-    if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
-        for (const ClothContact& contact : m_contacts) {
-            if (contact.pushes > 0.0) {
-                m_pressuresKept.push_back({.places = contact.places,
-                                           .kind = contact.kind,
-                                           .fromBToA = contact.fromBToA,
-                                           .pushes = contact.pushes,
-                                           .triangleOfB = triangleOfB(contact)});
-            }
-        }
-        std::ranges::sort(m_pressuresKept, {}, placesOf);
-    }
+    std::swap(m_contacts, m_contactsBefore);
     m_contacts.clear();
     findPairsThatSayTheSame();
     for (std::size_t each = 0; each < m_nearCloth.pairs().size(); ++each) {
@@ -2947,18 +2951,13 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             continue;
         }
         contact.stiffness = settings.clothPushesBack / easeTogether;
-        stepInOut.contactsKnownAgain += pressesOnAsBefore(contact, true) ? 1 : 0;
         m_contacts.push_back(contact);
         if (pair.surfaceA < cloths && pair.surfaceB < cloths) {
             m_groupOfCloth[std::max(groupOf(pair.surfaceA), groupOf(pair.surfaceB))] = std::min(groupOf(pair.surfaceA), groupOf(pair.surfaceB));
         }
     }
-    // What has come over the next triangle goes on with what it pressed with: when every contact has what it had on the
-    // triangle it is still on.
-    for (ClothContact& contact : m_contacts) {
-        if (contact.kind != NearPair::Kind::SideAndSide && contact.pushes <= 0.0) {
-            stepInOut.contactsKnownAgain += pressesOnAsBefore(contact, false) ? 1 : 0;
-        }
+    if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
+        stepInOut.contactsKnownAgain = pressOnAsBefore(m_contactsBefore, m_contacts);
     }
     // A group is named by its lowest cloth, so the groups and the cloths in them are in the cloths' order.
     const auto groupOfContact = [&](const ClothContact& contact) {
