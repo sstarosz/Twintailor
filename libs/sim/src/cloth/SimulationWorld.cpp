@@ -133,33 +133,10 @@ void strainTriangles(JoinedPanels& cloth,
     }
 }
 
-// How far a side is turned from how it was cut, for cloth that is looked at for the first time. Cloth does not go through
-// itself, so a side is turned no further than shut, either way. Shut, the two ways look alike but for rounding: then it
-// is shut the way it was cut to fold. O(1).
-double turnSeenFirst(const SideAtRest& rest,
-                     std::span<const Vec3> positions) {
-    constexpr double rounding = 1e-6;
-    const Vec3 side = positions[rest.b] - positions[rest.a];
-    const Vec3 ofLeft = cross(side, positions[rest.left] - positions[rest.a]);
-    const Vec3 ofRight = cross(positions[rest.right] - positions[rest.a], side);
-    const double along = length(side);
-    if (along <= 0.0 || dot(ofLeft, ofLeft) <= 0.0 || dot(ofRight, ofRight) <= 0.0) {
-        return 0.0;
-    }
-    double seen = std::atan2(dot(cross(ofRight, ofLeft), side) / along, dot(ofRight, ofLeft));
-    if (seen > std::numbers::pi - rounding && rest.turn < 0.0) {
-        seen -= 2.0 * std::numbers::pi;
-    }
-    if (seen < -std::numbers::pi + rounding && rest.turn > 0.0) {
-        seen += 2.0 * std::numbers::pi;
-    }
-    return seen - rest.turn;
-}
-
 // How far every side is turned from how it was cut, where the particles are now, and how its turn
 // grows as they move. Where the particles are says a turn only up to a whole one round: a side goes on from the turn it
 // had (`turnsInOut`, the drape's), by the shorter way, and writes the new one there. O(sides).
-void bendSides(std::vector<BentSide>& bentOut,
+void bendSides(std::span<BentSide> bentOut,
                std::span<double> turnsInOut,
                std::span<const SideAtRest> atRest,
                std::span<const Vec3> positions) {
@@ -192,6 +169,18 @@ void bendSides(std::vector<BentSide>& bentOut,
                                   byLeft * -footOfLeft + byRight * -footOfRight, byLeft, byRight},
                       .turn = turn};
     }
+}
+
+// The same of one side of cloth that is looked at for the first time: it goes on from cloth laid flat. Cloth does not go
+// through itself, so a side is turned no further than shut, either way, and the shorter way from flat is the way it went.
+// Shut, the two ways look alike but for rounding: then it is shut the way it was cut to fold. O(1).
+double turnSeenFirst(const SideAtRest& rest,
+                     std::span<const Vec3> positions) {
+    constexpr double rounding = 1e-6_rad;
+    double turn = rest.turn == 0.0 ? 0.0 : std::copysign(rounding, rest.turn) - rest.turn;
+    BentSide bent;
+    bendSides({&bent, 1}, {&turn, 1}, {&rest, 1}, positions);
+    return turn;
 }
 
 // What the triangles hold against the turns (or changes of turn) of their sides, added at each side to its moment,
