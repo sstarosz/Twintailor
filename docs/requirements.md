@@ -42,6 +42,11 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 ## The solver
 
 - It is true cloth physics, not a cure for one garment. Every rule in it holds for any cloth.
+- A pattern or an avatar that is wrong stays wrong in the drape. The solver shows the fault and does not make up for it.
+- Nothing in it is made or tuned for one garment or one avatar. A garment that goes wrong is made again as the smallest set-up
+  with a known answer, and only that decides whether the solver is changed.
+- Garments are no part of the physics rating or of the comparisons of speed. They are run now and then, to find physics that no
+  test asks for yet.
 - The same start gives the same drape, every time.
 - A start moved by a hair, or particles a little nearer together, give nearly the same drape.
 - How fast the computer is never changes the drape. A slow one shows slow motion and skips no step. Two computers end about 98 %
