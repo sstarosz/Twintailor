@@ -72,7 +72,15 @@ struct Pin {
                            const Pin&) = default;
 };
 
-// What makes the solve of a panel's lengths need fewer iterations (keepLengths).
+// One particle of the cloth: its panel's place in ClothRestShape::panels, and its own in the panel.
+struct ParticleOfCloth {
+    uint32_t panel = 0, particle = 0;
+
+    friend bool operator==(const ParticleOfCloth&,
+                           const ParticleOfCloth&) = default;
+};
+
+// What makes the solve of the cloth's lengths need fewer iterations (keepLengths).
 enum class Preconditioner : std::uint8_t {
     ParticlesAlone,  // every particle as if its neighbours stood still: a pull crosses one particle in an iteration
     Multigrid,       // and grids over the pattern, each twice as coarse as the last: a pull crosses the panel in one
@@ -98,6 +106,9 @@ struct SolverSettings {
     double gripGives = 0.005_cm;
     // A repair, not physics: how fast cloth that is under the floor or inside the avatar is brought out.
     double comesOutAt = 20.0_cm_per_s;
+    // Sewing: the thread of each open stitch pulls its two particles together with this force for each cm of the seam,
+    // in g/s² (dyn/cm), however far apart they are. 10000 is the weight of 10 g on each cm.
+    double seamPull = 10000.0;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -108,9 +119,10 @@ enum class StepPart : std::uint8_t {
     Lengths,       // the cloth keeps its lengths
     Ground,        // the particles stay above the floor and outside the avatar
     Repair,        // not physics: cloth that is under the floor or inside the avatar is brought out
+    Sewing,        // the open stitches are looked at, and those whose particles met are shut
     Rest,          // the hand, and what is between the others
 };
-inline constexpr std::size_t stepParts = 5;
+inline constexpr std::size_t stepParts = 6;
 std::string_view nameOf(StepPart part);  // in words, for a person
 
 struct Diagnostics {
@@ -118,16 +130,19 @@ struct Diagnostics {
     double seconds = 0.0_s;                        // the cloth's time after the step (ClothMotion::seconds)
     double largestMove = 0.0_cm;                   // of any particle in the step
     std::size_t particles = 0;                     // that the step moved
-    int smallSteps = 0;                            // the most parts a panel's step was taken in
-    // The lengths are solved once for each panel in each part of the step.
+    int smallSteps = 0;                            // the parts the step was taken in
+    // The lengths are solved for all the cloth together in each part of the step, and again when what the floor and
+    // the avatar hold changes.
     int lengthSolves = 0;
-    int lengthIterations = 0;     // of all those solves together
-    int lengthSolvesAtLimit = 0;  // that stopped at SolverSettings::mostLengthIterations, short of the tolerance
-    std::size_t broughtOut = 0;   // particles that the repair moved out of the floor or the avatar
-    std::size_t squeezed = 0;     // particles held between two parts of the skin after the step (Plane::squeezed)
+    int lengthIterations = 0;       // of all those solves together
+    int lengthSolvesAtLimit = 0;    // that stopped at SolverSettings::mostLengthIterations, short of the tolerance
+    std::size_t broughtOut = 0;     // particles that the repair moved out of the floor or the avatar
+    std::size_t squeezed = 0;       // particles held between two parts of the skin after the step (Plane::squeezed)
+    std::size_t openStitches = 0;   // that still pull after the step
+    std::size_t sewnParticles = 0;  // that shut stitches have made one with another
     bool finite = true;
 
-    double whole() const { return milliseconds[0] + milliseconds[1] + milliseconds[2] + milliseconds[3]; }
+    double whole() const { return milliseconds[0] + milliseconds[1] + milliseconds[2] + milliseconds[3] + milliseconds[4]; }
 };
 
 // A triangle's threads where its corners are now.
@@ -190,6 +205,17 @@ struct HeldOnPlane {
     double grip = 0.0;      // g: as a weight in the equations
 };
 
+// A stitch that is not shut yet: a thread from particle a to particle b, which pulls them together as hard however
+// far apart they are. Sewing is a process: it brings the pieces of a garment together round the avatar. When the two
+// particles meet the stitch is shut for good, and is no stitch any more (SimulationWorld::m_sewn).
+struct OpenStitch {
+    ParticleOfCloth a, b;
+    bool bMoves = true;      // false: b is of a panel that does not move, and only a is pulled
+    double ofSeam = 0.0_cm;  // the length of seam this stitch holds
+    Vec3 fromBToA;           // 1 long, as the part of the step begins
+    double apart = 0.0_cm;   // as the part of the step begins
+};
+
 // What the solve of a panel's lengths works in (keepLengths).
 struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as PanelMesh::triangles
@@ -217,6 +243,11 @@ struct PanelWork {
     BendsAtRest bendsAtRest;
     std::vector<double> stiffnessOfSideAlone;  // erg for each rad²: what its triangles hold when it alone is turned
     StretchSolve stretch;
+    std::span<const Vec3> asPartBegan;  // where the particles are as the part of the step in hand begins
+    // Shut stitches make particles one (SimulationWorld::m_sewn). Of each particle: which of those it is, none for a
+    // particle by itself; and 1 by how many it is one with, so that what is added up over all particles counts it once.
+    std::vector<uint32_t> sewnIn;
+    std::vector<double> countsAs;
     std::vector<Vec3> airPushes;         // g cm/s², on each particle
     double fastestSpeed = 0.0_cm_per_s;  // of any particle, after the last step
     // Of the lowest particle after the last step; not known before the first one. A step that cannot bring it down to
@@ -261,14 +292,27 @@ private:
     std::optional<Grab> m_grab;
     std::vector<Pin> m_pins;
     bool m_bendsKnowThePins = true;  // false after a pin was added: the cloth beside held cloth bends otherwise
-    std::optional<uint32_t> m_grabbedParticle;
-    double m_grabbedInverseMass = 0.0;  // what the particle in the hand weighs, which nothing but the hand moves
-    std::vector<PanelWork> m_work;      // of each panel
+    // The particle the hand took, with those it is sewn to, and what each weighs: in the hand nothing else moves them.
+    struct InHand {
+        ParticleOfCloth particle;
+        double inverseMass = 0.0;
+    };
+    std::vector<InHand> m_inHand;
+    std::vector<PanelWork> m_work;  // of each panel
+    std::vector<OpenStitch> m_openStitches;
+    // The particles that shut stitches have made one, each group one particle of the cloth: they are at one place, move
+    // as one, and are one unknown of the equations, with the weight and the cloth of all of them. Nothing opens it:
+    // there is no stitch left that could give. Each keeps the fabric of its own panel.
+    std::vector<std::vector<ParticleOfCloth>> m_sewn;
 
     void prepare();
     void prepareBends();
     void takeInHand();
     void letOutOfHand();
+    void openAllStitches();
+    void makeOne(ParticleOfCloth a,
+                 ParticleOfCloth b);
+    std::size_t shutStitchesThatMet(double within);
 };
 
 }  // namespace twintailor::cloth
