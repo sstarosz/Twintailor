@@ -1273,9 +1273,8 @@ bool pulls(const JoinedPanels& cloth,
 
 // The stitches whose thread pulls first, those that wait after them. When something is held or let go. O(particles).
 void sortStitches(JoinedPanels& cloth) {
-    const auto waiting =
-        std::partition(cloth.openStitches.begin(), cloth.openStitches.end(), [&](const OpenStitch& each) { return pulls(cloth, each); });
-    cloth.closing = static_cast<std::size_t>(waiting - cloth.openStitches.begin());
+    const auto waiting = std::ranges::partition(cloth.openStitches, [&](const OpenStitch& each) { return pulls(cloth, each); });
+    cloth.closing = cloth.openStitches.size() - waiting.size();
     cloth.drawn.assign(cloth.positions.size(), 0);
     for (const OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
         cloth.drawn[stitch.a] = cloth.drawn[stitch.b] = 1;
@@ -1760,6 +1759,9 @@ void SimulationWorld::beginGrab(const Grab& grab) {
 
 // O(points of the panel), when the hand takes hold and when the cloth is another, never in a step.
 void SimulationWorld::takeInHand() {
+    if (!m_grab) {
+        return;
+    }
     const Place place = placeOf(m_grab->panel);
     if (place.cloth == Place::none) {
         m_grab.reset();
@@ -1905,7 +1907,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
     const auto there = [&](uint32_t panel) { return panels[panel].mobility != Mobility::Excluded; };
     // Each panel is joined to the lowest one that seams join it to.
     std::vector<uint32_t> joinedTo(panels.size());
-    std::iota(joinedTo.begin(), joinedTo.end(), 0U);
+    std::ranges::iota(joinedTo, 0U);
     const auto lowest = [&](uint32_t panel) {
         while (joinedTo[panel] != panel) {
             panel = joinedTo[panel];
@@ -2036,7 +2038,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         JoinedPanels& cloth = m_cloths[c];
         const std::size_t count = cloth.positions.size();
         cloth.particleOfPoint.resize(count);
-        std::iota(cloth.particleOfPoint.begin(), cloth.particleOfPoint.end(), 0U);
+        std::ranges::iota(cloth.particleOfPoint, 0U);
         cloth.nextPointThere = cloth.aPointThere = cloth.newNumber = cloth.particleOfPoint;
         cloth.shareOfPoint.assign(count, 1.0);
         cloth.pinned.assign(count, 0);
@@ -2059,6 +2061,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         cloth.stretch.onPlanes.reserve(count);
         cloth.stretch.strained.resize(cloth.triangles.size());
         std::vector<const PanelMesh*> meshes;
+        meshes.reserve(cloth.panels.size());
         for (const JoinedPanel& panel : cloth.panels) {
             meshes.push_back(panels[panel.panel].mesh.get());
         }
@@ -2092,9 +2095,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         }
     }
     m_unmoved = std::move(motion);
-    if (m_grab) {
-        takeInHand();
-    }
+    takeInHand();
 }
 
 // What the cloth holds against bending, which is another beside pinned cloth. O(triangles), and it asks for memory:
@@ -2195,7 +2196,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         std::swap(cloth.positions, cloth.positionsBefore);  // no copy: where the particles are becomes where they were
         // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
         std::optional<LedByHand> led;
-        if (cloth.inHand) {
+        if (cloth.inHand && m_grab) {
             led = LedByHand{*cloth.inHand, m_grab->target};
             cloth.velocities[*cloth.inHand] = {};
         }
