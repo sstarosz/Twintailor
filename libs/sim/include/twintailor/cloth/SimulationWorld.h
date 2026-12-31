@@ -538,7 +538,11 @@ private:
         NearPair::Kind kind = NearPair::Kind::ParticleAndTriangle;
         Vec3 fromBToA{};
         double pushes = 0.0;  // dyn
+        std::array<uint32_t, 3> triangleOfB{};  // the particles of the triangle that a particle or an inner point pressed on
+        bool given = false;                     // to a contact of this step: a pressure goes on in one contact
     };
+    bool pressesOnAsBefore(ClothContact& contactInOut,
+                           bool onTheSameTriangle);
     std::vector<PressureKept> m_pressuresKept;  // of the step before, in the order of their places
     // A particle near a triangle.
     struct NearestOnTriangle {

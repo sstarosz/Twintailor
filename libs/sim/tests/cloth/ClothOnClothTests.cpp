@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <numbers>
 #include <vector>
 
 #include "twintailor/cloth/SimulationWorld.h"
@@ -18,6 +19,15 @@ namespace {
 
 constexpr double side = 20.0_cm;
 
+enum class Lies : std::uint8_t {
+    Flat,
+    Upright,  // stands on an edge of it, along x, from `height` up
+    Folded,   // its second half lies back over its first, 1 mm above it
+    Arched,   // over a lying barrel of 60 cm, its top along z at x = 20 cm; `height` is that of its top
+};
+constexpr double barrel = 60.0_cm;
+constexpr double topOfBarrel = 20.0_cm;
+
 struct Sheet {
     double height = 0.0_cm;
     double thickness = 0.1_cm;
@@ -27,7 +37,9 @@ struct Sheet {
     double side = 20.0_cm;
     Vec2 moved{};  // cm, along x and z
     double particleDistance = 2.0_cm;
-    bool upright = false;  // stands on an edge of it, along x, from `height` up
+    double turned = 0.0;  // degrees, about its middle, as it lies
+    Lies lies = Lies::Flat;
+    double slope = 0.0;  // degrees: all of it and its speed turned about the z axis, after the rest
 };
 
 enum class Laid : std::uint8_t {
@@ -58,17 +70,29 @@ struct Sheets {
             PanelMotion& motion = start.panels.emplace_back(PanelMotion{.id = panel.panel, .positions = {}, .velocities = {}});
             const Vec2 low = {std::ranges::min(panel.points, {}, &Vec2::x).x, std::ranges::min(panel.points, {}, &Vec2::y).y};
             const double aside = laid == Laid::Aside ? 1.0_cm : 0.0_cm;
+            const Sheet& sheet = sheets[i];
+            const double turned = sheet.turned * std::numbers::pi / 180.0, slope = sheet.slope * std::numbers::pi / 180.0;
+            const auto sloped = [&](Vec3 flat) {
+                return Vec3{flat.x * std::cos(slope) - flat.y * std::sin(slope), flat.x * std::sin(slope) + flat.y * std::cos(slope), flat.z};
+            };
             for (const Vec2 point : panel.points) {
-                const Vec2 moved = sheets[i].moved;
-                const double x = point.x - low.x + moved.x, y = point.y - low.y;
-                if (sheets[i].upright) {
-                    motion.positions.push_back({x, sheets[i].height + y, moved.y});
-                } else {
-                    motion.positions.push_back({x + aside * 0.31 * static_cast<double>(i % 3), sheets[i].height,
-                                                y + moved.y + aside * 0.17 * static_cast<double>(i % 2)});
+                const Vec2 fromMiddle = point - low - Vec2{sheet.side / 2.0, sheet.side / 2.0};
+                const double own = sheet.side / 2.0 + fromMiddle.x * std::cos(turned) - fromMiddle.y * std::sin(turned);
+                const double x = own + sheet.moved.x + aside * 0.31 * static_cast<double>(i % 3);
+                const double z = sheet.side / 2.0 + fromMiddle.x * std::sin(turned) + fromMiddle.y * std::cos(turned) + sheet.moved.y +
+                                 aside * 0.17 * static_cast<double>(i % 2);
+                Vec3 at{x, sheet.height, z};
+                if (sheet.lies == Lies::Upright) {
+                    at = {x, sheet.height + z - sheet.moved.y, sheet.moved.y};
+                } else if (sheet.lies == Lies::Folded && own > sheet.side / 2.0) {
+                    at = {x - 2.0 * (own - sheet.side / 2.0), sheet.height + 0.1_cm, z};
+                } else if (sheet.lies == Lies::Arched) {
+                    const double radius = barrel + sheet.height - 50.0_cm, round = (x - topOfBarrel) / radius;
+                    at = {topOfBarrel + radius * std::sin(round), 50.0_cm - barrel + radius * std::cos(round), z};
                 }
+                motion.positions.push_back(sloped(at));
             }
-            motion.velocities.assign(motion.positions.size(), sheets[i].velocity);
+            motion.velocities.assign(motion.positions.size(), sloped(sheet.velocity));
             std::vector<double>& ofSheet = areas.emplace_back(panel.points.size(), 0.0);
             for (const auto& [a, b, c] : panel.triangles) {
                 const Vec2 ab = panel.points[b] - panel.points[a], ac = panel.points[c] - panel.points[a];
@@ -105,7 +129,28 @@ struct Sheets {
         }
         return sum / static_cast<double>(positions.size());
     }
-    // Of all sheets together, for sheets of one fabric: cm² of cloth times cm/s.
+    // cm, the farthest that a particle of a sheet is sideways from where another state has it.
+    double farthestSideways(std::size_t sheet,
+                            const std::vector<Vec3>& from) const {
+        double farthest = 0.0;
+        const std::vector<Vec3> now = at(sheet);
+        for (std::size_t k = 0; k < now.size(); ++k) {
+            farthest = std::max(farthest, std::hypot(now[k].x - from[k].x, now[k].z - from[k].z));
+        }
+        return farthest;
+    }
+    // cm/s, the most that a particle of a sheet has another velocity than this, not counting the way `across`.
+    double farthestFromVelocity(std::size_t sheet,
+                                Vec3 velocity,
+                                Vec3 across = {0, 1, 0}) const {
+        const std::shared_ptr<const ClothSnapshot> now = world.snapshot();
+        double farthest = 0.0;
+        for (const Vec3 each : now->motion.panels[sheet].velocities) {
+            const Vec3 off = each - velocity;
+            farthest = std::max(farthest, length(off - across * dot(off, across)));
+        }
+        return farthest;
+    }
     // cm/s, the mean over the area of one sheet.
     Vec3 velocityOf(std::size_t sheet) const {
         const std::shared_ptr<const ClothSnapshot> now = world.snapshot();
@@ -117,6 +162,7 @@ struct Sheets {
         }
         return sum * (1.0 / area);
     }
+    // Of all sheets together, for sheets of one fabric: cm² of cloth times cm/s.
     Vec3 momentum() const {
         Vec3 sum;
         const Shared<ClothSnapshot> now = world.snapshot();
@@ -298,54 +344,157 @@ TEST_CASE("A pile of ten sheets does not begin to move by itself",
     CHECK(last.largestMove < 2e-3_cm);
 }
 
-TEST_CASE("Sheets that lie on each other are not driven sideways",
+TEST_CASE("Sheets that lie on each other stay where they lie",
           "[contact]") {
     // Level sheets carry each other straight up, however they lie over each other and however they are meshed. A push
-    // that leans grows with the way it drove, so it shows in the speed long before it is seen.
+    // that leans grows with the way it drove: no particle of any sheet goes sideways, in the second second or in the fifth.
     struct Lying {
         const char* how;
         int sheets;
-        Laid laid;
         Sheet top;
     };
     const cloth::Ground ground;
     const double on = ground.height + ground.clearance;
-    for (const Lying& lying : {Lying{"exactly over each other", 2, Laid::Exactly, {}},
-                               Lying{"five exactly over each other", 5, Laid::Exactly, {}},
-                               Lying{"a thousandth of a mm aside", 2, Laid::Exactly, {.moved = {0.0001, 0}}},
-                               Lying{"half a particle distance aside", 2, Laid::Exactly, {.moved = {1.0, 0}}},
-                               Lying{"meshed otherwise", 2, Laid::Exactly, {.particleDistance = 1.7}}}) {
+    for (const Lying& lying : {Lying{"exactly over each other", 2, {}},
+                               Lying{"five exactly over each other", 5, {}},
+                               Lying{"a thousandth of a mm aside", 2, {.moved = {0.0001, 0}}},
+                               Lying{"half a particle distance aside", 2, {.moved = {1.0, 0}}},
+                               Lying{"a particle distance aside, edge over a row of sides", 2, {.moved = {2.0, 0}}},
+                               Lying{"edge near edge, along it", 2, {.moved = {0.05, 0.7}}},
+                               Lying{"turned by 45 degrees, its corners over the edges", 2, {.turned = 45.0}},
+                               Lying{"meshed finer", 2, {.particleDistance = 1.0}},
+                               Lying{"meshed coarser", 2, {.particleDistance = 3.3}}}) {
         std::vector<Sheet> sheets(lying.sheets);
         sheets.back() = lying.top;
         for (int i = 0; i < lying.sheets; ++i) {
             sheets[i].height = on + 0.1_cm * i;
+            sheets[i].side = 10.0_cm;
         }
-        Sheets pile(sheets, lying.laid);
+        Sheets pile(sheets, Laid::Exactly);
         pile.begin();
-        const std::size_t top = sheets.size() - 1;
-        double fastest = 0.0;
-        for (int i = 0; i < 60; ++i) {
-            pile.step(1);
-            const Vec3 speed = pile.velocityOf(top);
-            fastest = std::max(fastest, std::hypot(speed.x, speed.z));
+        const auto all = [&] {
+            std::vector<std::vector<Vec3>> at;
+            for (std::size_t i = 0; i < sheets.size(); ++i) {
+                at.push_back(pile.at(i));
+            }
+            return at;
+        };
+        pile.step(60);
+        const std::vector<std::vector<Vec3>> afterOne = all();
+        pile.step(60);
+        const std::vector<std::vector<Vec3>> afterTwo = all();
+        pile.step(120);
+        const std::vector<std::vector<Vec3>> afterFour = all();
+        pile.step(60);
+        for (std::size_t i = 0; i < sheets.size(); ++i) {
+            CAPTURE(lying.how, i);
+            const double inTheLast = pile.farthestSideways(i, afterFour[i]);
+            double inTheFirst = 0.0;
+            for (std::size_t k = 0; k < afterOne[i].size(); ++k) {
+                inTheFirst = std::max(inTheFirst, std::hypot(afterTwo[i][k].x - afterOne[i][k].x, afterTwo[i][k].z - afterOne[i][k].z));
+            }
+            CHECK(inTheFirst < 0.005_cm);
+            CHECK(inTheLast < 0.005_cm);
         }
-        CAPTURE(lying.how, fastest);
-        CHECK(fastest < 0.002_cm_per_s);
-        CHECK(std::abs(pile.heightOf(top) - pile.heightOf(top - 1) - 0.1_cm) < 0.005_cm);
     }
 }
 
-// Without friction nothing holds a sheet back that slides over another: it keeps its speed. It loses about 0.6 cm/s of
-// it in a second, which is not right yet.
-TEST_CASE("A sheet that slides over a larger one is not held back",
-          "[contact][!mayfail]") {
-    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 30.0},
-                {.height = 50.1_cm, .velocity = {5.0, 0, 0}, .moved = {2.0, 5.0}}});
+TEST_CASE("A sheet that slides over a larger one keeps its speed",
+          "[contact]") {
+    // Without friction nothing holds it back or turns it, whichever way it goes over the triangles and however fine
+    // either is meshed; and what it lies on carries it as before, each place with the pressure it had.
+    struct Sliding {
+        Vec3 velocity;
+        double particleDistance = 2.0_cm, ofLower = 2.0_cm, side = 10.0_cm;
+    };
+    for (const Sliding& sliding : {Sliding{{5.0, 0, 0}},
+                                   Sliding{{-5.0, 0, 0}},
+                                   Sliding{{0, 0, 5.0}},
+                                   Sliding{{3.5, 0, 3.5}},
+                                   Sliding{{3.5, 0, -3.5}},
+                                   Sliding{{5.0, 0, 0}, 1.0_cm, 2.0_cm},
+                                   Sliding{{5.0, 0, 0}, 2.0_cm, 1.0_cm},
+                                   Sliding{{5.0, 0, 0}, 3.3_cm, 2.0_cm},
+                                   // The smallest: a few triangles, with the lower sheet's points coming under its open edge.
+                                   Sliding{{5.0, 0, 0}, 2.0_cm, 2.0_cm, 2.0_cm}}) {
+        Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 30.0, .particleDistance = sliding.ofLower},
+                    {.height = 50.1_cm,
+                     .velocity = sliding.velocity,
+                     .side = sliding.side,
+                     .moved = {10.3, 10.7},
+                     .particleDistance = sliding.particleDistance}});
+        two.environment.ground.enabled = false;
+        two.environment.air.density = 0.0;
+        two.begin();
+        const double weight = 200.0 * 1e-4 * sliding.side * sliding.side * 981.0;
+        double mostOff = 0.0, leastKnown = 1.0, pressOff = 0.0;
+        Diagnostics before = two.step(5);
+        for (int i = 5; i < 60; ++i) {
+            const Diagnostics now = two.step(1);
+            mostOff = std::max(mostOff, two.farthestFromVelocity(1, sliding.velocity));
+            leastKnown = std::min(leastKnown, static_cast<double>(now.contactsKnownAgain) / static_cast<double>(before.contactsPressing));
+            pressOff = std::max(pressOff, std::abs(now.clothPressesOnCloth / weight - 1.0));
+            before = now;
+        }
+        CAPTURE(sliding.velocity.x, sliding.velocity.z, sliding.particleDistance, sliding.ofLower, sliding.side);
+        CHECK(mostOff < 0.05_cm_per_s);
+        if (sliding.side >= 10.0_cm) {
+            CHECK(leastKnown > 0.9);  // of the two triangles' few contacts, more come and go
+        }
+        CHECK(pressOff < 0.02);
+        CHECK(std::abs(two.heightOf(1) - 50.1_cm) < 0.005_cm);
+    }
+}
+
+TEST_CASE("A sheet on a slope of cloth slides down it as fast as its weight draws it",
+          "[contact]") {
+    // Without friction: 981 cm/s² times the sine of the slope, along it, and nothing across it.
+    constexpr double slope = 20.0;
+    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 40.0, .slope = slope},
+                {.height = 50.1_cm, .side = 10.0_cm, .moved = {25.3, 14.7}, .slope = slope}});
     two.environment.ground.enabled = false;
     two.environment.air.density = 0.0;
     two.begin();
-    two.step(60);
-    CHECK(std::abs(two.velocityOf(1).x - 5.0_cm_per_s) < 0.05_cm_per_s);
+    two.step(15);
+    const double radians = slope * std::numbers::pi / 180.0;
+    const double along = -981.0 * std::sin(radians) * 0.25;
+    const Vec3 right{along * std::cos(radians), along * std::sin(radians), 0};
+    const Vec3 across{-std::sin(radians), std::cos(radians), 0};
+    CHECK(two.farthestFromVelocity(1, right, across) < 0.01 * std::abs(along));
+}
+
+TEST_CASE("Cloth that slides over round cloth presses on with what it pressed with",
+          "[contact]") {
+    // Over the top of a barrel of cloth: every triangle it comes to stands another way than the last.
+    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 40.0, .lies = Lies::Arched},
+                {.height = 50.1_cm, .velocity = {5.0, 0, 0}, .side = 10.0_cm, .moved = {13.3, 14.7}, .lies = Lies::Arched}});
+    two.environment.ground.enabled = false;
+    two.environment.air.density = 0.0;
+    two.begin();
+    Diagnostics before = two.step(5);
+    for (int i = 5; i < 45; ++i) {
+        const Diagnostics now = two.step(1);
+        CAPTURE(i);
+        CHECK(now.contactsKnownAgain * 10 >= before.contactsPressing * 9);
+        before = now;
+    }
+}
+
+TEST_CASE("What presses on one layer of a fold is not taken to press on the other",
+          "[contact]") {
+    // A sheet on a sheet that is folded in half: each of its points is near both layers, and presses on the upper.
+    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 20.0, .lies = Lies::Folded},
+                {.height = 50.2_cm, .side = 6.0_cm, .moved = {2.3, 6.7}}});
+    two.environment.ground.enabled = false;
+    two.begin();
+    Diagnostics before = two.step(10);
+    for (int i = 0; i < 5; ++i) {
+        const Diagnostics now = two.step(1);
+        CHECK(now.contactsKnownAgain <= before.contactsPressing);
+        CHECK(now.contactsKnownAgain * 10 >= before.contactsPressing * 9);
+        before = now;
+    }
+    CHECK(std::abs(two.heightOf(1) - 50.2_cm) < 0.005_cm);
 }
 
 TEST_CASE("A sheet that lies on another for less than half of it falls off",
@@ -361,7 +510,7 @@ TEST_CASE("The edge of a sheet that stands on a sheet is held by it",
           "[contact]") {
     // Between the particles of the one below, where only its corners and its sides can hold it.
     Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 30.0},
-                {.height = 50.6_cm, .moved = {4.7, 14.3}, .upright = true}});
+                {.height = 50.6_cm, .moved = {4.7, 14.3}, .lies = Lies::Upright}});
     two.environment.ground.enabled = false;
     two.begin();
     for (int i = 0; i < 30; ++i) {

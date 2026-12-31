@@ -188,10 +188,6 @@ std::set<Named> allPairs(const std::vector<Sheet>& sheets,
         }
         sides[s].assign(known.begin(), known.end());
     }
-    std::vector<OpenEdges> open;
-    for (const Sheet& each : sheets) {
-        open.push_back(openEdgesOf(each));
-    }
     for (uint32_t s = 0; s < sheets.size(); ++s) {
         for (uint32_t o = 0; o < sheets.size(); ++o) {
             const double seen = (sheets[s].thickness + sheets[o].thickness) / 2.0 + beyondThickness;
@@ -218,7 +214,7 @@ std::set<Named> allPairs(const std::vector<Sheet>& sheets,
                             continue;
                         }
                         const Vec3 nearest = nearestOf(point, sheets[o].positions[a], sheets[o].positions[b], sheets[o].positions[c]);
-                        if (length(point - nearest) < seen && !onOpenEdgeOf(sheets[o], open[o], u, nearest)) {
+                        if (length(point - nearest) < seen) {
                             found.insert({2, s, o, {t * 3 + k, u, 0, 0}});
                         }
                     }
@@ -451,6 +447,22 @@ Found expectTheSame(const std::vector<Sheet>& sheets,
     EXPECT(std::ranges::none_of(missed, [&](const Named& pair) { return facesEachOther(sheets[std::get<1>(pair)], pair); }),
            "and no pair that is missed is cloth over cloth");
     EXPECT(more.empty(), "no pair is found that is none");
+    std::vector<OpenEdges> open;
+    for (const Sheet& each : sheets) {
+        open.push_back(openEdgesOf(each));
+    }
+    for (const NearPair& pair : search.pairs()) {
+        if (pair.kind == NearPair::Kind::SideAndSide) {
+            EXPECT(pair.pressesApart, "sides press on sides");
+            continue;
+        }
+        const Sheet& ofB = sheets[pair.surfaceB];
+        const std::size_t first = pair.particlesOfA();
+        const Vec3 nearest = ofB.positions[pair.particles[first]] * pair.shares[first] + ofB.positions[pair.particles[first + 1]] * pair.shares[first + 1] +
+                             ofB.positions[pair.particles[first + 2]] * pair.shares[first + 2];
+        EXPECT((pair.pressesApart == !onOpenEdgeOf(ofB, open[pair.surfaceB], pair.featureB, nearest)),
+               "a particle or an inner point presses, but not on an open edge");
+    }
     EXPECT(!all.empty(), "the case has pairs");
     return {fast.size(), missed.size()};
 }

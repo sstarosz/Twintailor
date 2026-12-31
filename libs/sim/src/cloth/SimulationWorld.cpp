@@ -2776,11 +2776,13 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     return diagnostics;
 }
 
-// One touch is one contact. The search gives a pair for every triangle that a particle or an inner point is near, and where the nearest
-// point of one triangle is on a side or a corner that another triangle has too, the other is at least as near: the first
-// says nothing that the other does not say. Six pairs for a particle that lies over a particle are one touch.
-// Left in, each would press by itself; and one whose nearest point is beside the particle leans, and pushes the cloth
-// sideways with what it still carries.
+// One touch is one contact. The search gives a pair for every triangle that a particle or an inner point is near, and
+// where the nearest point of one triangle is on a side or a corner that another triangle has too, the other is at least
+// as near: the first says nothing that the other does not say. Six pairs for a particle that lies over a particle are
+// one touch. Left in, each would press by itself; and one whose nearest point is beside the particle leans, and pushes
+// the cloth sideways with what it still carries.
+// The nearest is found among all pairs, and whether it presses is asked after (NearPair::pressesApart): beside an open
+// edge the nearest pair presses nothing, and no farther one presses in its place.
 // Of two that have each other's nearest point, which is then one point, the lower pair stays.
 // O(pairs x log pairs), and for each particle the square of the triangles it is near.
 void SimulationWorld::findPairsThatSayTheSame() {
@@ -2790,7 +2792,7 @@ void SimulationWorld::findPairsThatSayTheSame() {
     m_nearestOnTriangles.clear();
     for (uint32_t i = 0; i < pairs.size(); ++i) {
         const NearPair& pair = pairs[i];
-        if (pair.pressesApart && pair.kind != NearPair::Kind::SideAndSide) {
+        if (pair.kind != NearPair::Kind::SideAndSide) {
             const std::size_t b = pair.particlesOfA();
             const uint32_t point = pair.kind == NearPair::Kind::PointAndTriangle ? innerPoint | pair.featureA : pair.featureA;
             m_nearestOnTriangles.push_back({.ofWhat = {pair.surfaceA, point, pair.surfaceB},
@@ -2823,6 +2825,41 @@ void SimulationWorld::findPairsThatSayTheSame() {
     }
 }
 
+namespace {
+
+// The particles of the triangle that a particle or an inner point presses on.
+std::array<uint32_t, 3> triangleOfB(const ClothContact& contact) {
+    const std::size_t first = contact.kind == NearPair::Kind::ParticleAndTriangle ? 1 : 3;
+    return {contact.particles[first], contact.particles[first + 1], contact.particles[first + 2]};
+}
+
+}  // namespace
+
+// A contact begins with the pressure that the same two places ended the step before with, pressing the same way. A
+// particle or an inner point presses on whichever triangle is nearest, so its pressure goes with it over the cloth: to
+// the triangle it was on, or else to one that has a particle of that triangle. Not to another layer, and to one contact
+// only. O(log contacts that pressed + those of the same places).
+bool SimulationWorld::pressesOnAsBefore(ClothContact& contactInOut,
+                                        bool onTheSameTriangle) {
+    const auto placesOf = [](const PressureKept& kept) { return std::pair(kept.places, kept.kind); };
+    const bool ofSides = contactInOut.kind == NearPair::Kind::SideAndSide;
+    const std::array<uint32_t, 3> triangle = triangleOfB(contactInOut);
+    for (PressureKept& kept : std::ranges::equal_range(m_pressuresKept, std::pair(contactInOut.places, contactInOut.kind), {}, placesOf)) {
+        if (kept.given || dot(kept.fromBToA, contactInOut.fromBToA) <= 0.0) {
+            continue;
+        }
+        const auto particlesOfBoth = ofSides ? 3 : std::ranges::count_if(kept.triangleOfB, [&](uint32_t particle) {
+            return std::ranges::find(triangle, particle) != triangle.end();
+        });
+        if (particlesOfBoth >= (onTheSameTriangle ? 3 : 1)) {
+            contactInOut.pushes = kept.pushes;
+            kept.given = true;
+            return true;
+        }
+    }
+    return false;
+}
+
 // The pairs of the last search become the contacts of this step, each with the pressure it ended the step before with
 // where it is known again (SolverSettings::pressureBegins), and the cloths that have one between them a group
 // that is solved together. Which way a contact presses, and where on its triangle or its sides, stays as the search found
@@ -2852,7 +2889,11 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
     if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
         for (const ClothContact& contact : m_contacts) {
             if (contact.pushes > 0.0) {
-                m_pressuresKept.push_back({contact.places, contact.kind, contact.fromBToA, contact.pushes});
+                m_pressuresKept.push_back({.places = contact.places,
+                                           .kind = contact.kind,
+                                           .fromBToA = contact.fromBToA,
+                                           .pushes = contact.pushes,
+                                           .triangleOfB = triangleOfB(contact)});
             }
         }
         std::ranges::sort(m_pressuresKept, {}, placesOf);
@@ -2872,9 +2913,9 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
         ClothContact contact{.particles = pair.particles,
                              .fromBToA = pair.fromBToA,
                              .thicknessLessUnmoved = pair.thickness,
-                             // An inner point presses on whichever triangle is nearest: it is known again without it.
+                             // What presses on a triangle is known again without it: it goes from one to the next.
                              .places = {pair.surfaceA, pair.surfaceB, pair.featureA,
-                                        pair.kind == NearPair::Kind::PointAndTriangle ? 0 : pair.featureB},
+                                        pair.kind == NearPair::Kind::SideAndSide ? pair.featureB : 0},
                              .kind = pair.kind};
         double easeTogether = 0.0;  // 1/g: one over what the two places weigh together
         contact.cloths.fill(ClothContact::doesNotMove);  // those past the pair's particles take no part
@@ -2906,16 +2947,17 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             continue;
         }
         contact.stiffness = settings.clothPushesBack / easeTogether;
-        for (const PressureKept& kept : std::ranges::equal_range(m_pressuresKept, std::pair(contact.places, contact.kind), {}, placesOf)) {
-            if (dot(kept.fromBToA, contact.fromBToA) > 0.0) {
-                contact.pushes = kept.pushes;
-                ++stepInOut.contactsKnownAgain;
-                break;
-            }
-        }
+        stepInOut.contactsKnownAgain += pressesOnAsBefore(contact, true) ? 1 : 0;
         m_contacts.push_back(contact);
         if (pair.surfaceA < cloths && pair.surfaceB < cloths) {
             m_groupOfCloth[std::max(groupOf(pair.surfaceA), groupOf(pair.surfaceB))] = std::min(groupOf(pair.surfaceA), groupOf(pair.surfaceB));
+        }
+    }
+    // What has come over the next triangle goes on with what it pressed with: when every contact has what it had on the
+    // triangle it is still on.
+    for (ClothContact& contact : m_contacts) {
+        if (contact.kind != NearPair::Kind::SideAndSide && contact.pushes <= 0.0) {
+            stepInOut.contactsKnownAgain += pressesOnAsBefore(contact, false) ? 1 : 0;
         }
     }
     // A group is named by its lowest cloth, so the groups and the cloths in them are in the cloths' order.

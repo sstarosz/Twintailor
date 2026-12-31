@@ -31,7 +31,8 @@ struct ClothSurface {
 // What presses cloths apart are the pairs with pressesApart. The cloth of a triangle presses with its area, which three
 // inner points stand for, and with its particles, which hold where it is bent, on the cloth that lies under them: not
 // where the nearest point of the other triangle is on an open edge of its mesh, for there is no cloth beside it, and a
-// push from there leans and drives the two apart. Sides press as they are. The other pairs say where cloth is.
+// push from there leans and drives the two apart. Sides press as they are. The other pairs say where cloth is, and
+// that no triangle farther off is to press in their place.
 struct NearPair {
     enum class Kind : std::uint8_t { ParticleAndTriangle, SideAndSide, PointAndTriangle };
     static constexpr std::size_t mostParticles = 6;

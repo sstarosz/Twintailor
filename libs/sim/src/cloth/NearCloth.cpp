@@ -400,9 +400,9 @@ void NearCloth::measureInnerPoints(const Item& one,
         ++m_measured;
         const std::array<double, 3> shares = nearestOnTriangle(at, other.at[0], other.at[1], other.at[2]);
         const Vec3 nearest = other.at[0] * shares[0] + other.at[1] * shares[1] + other.at[2] * shares[2];
-        if (const Vec3 between = at - nearest; dot(between, between) < seen * seen && !onOpenEdge(other, shares)) {
+        if (const Vec3 between = at - nearest; dot(between, between) < seen * seen) {
             keep({.kind = NearPair::Kind::PointAndTriangle,
-                  .pressesApart = true,
+                  .pressesApart = !onOpenEdge(other, shares),
                   .surfaceA = one.surface,
                   .surfaceB = other.surface,
                   .particles = {one.corners[0], one.corners[1], one.corners[2], other.corners[0], other.corners[1], other.corners[2]},
