@@ -132,7 +132,7 @@ fold:(c,end)=>c.name.includes("pleats")?[0,1,pointsOf(end)]:[...sides.side,point
 turned:(c,end)=>[1.05,.15,[...pointsOf(end),...pointsOf(c.frames[0])]],
 layers:(c,end)=>{const led=c.frames.flatMap((f,i)=>c.hand[i]<0?[]:[[0,1,2].map(d=>f[3*c.hand[i]+d])]);
  if(led.length)return[...(c.name.includes("curtain")?sides.side:sides.front),led.flatMap(p=>[-5,5].map(by=>p.map((v,d)=>v+(d===1&&by<0&&c.name.includes("sleeve")?-12:by))))];
- if(c.name.includes("loop"))return[...sides.front,pointsOf(end)];const loose=pointsOf(end,(p,i)=>i>=c.panels[1]),edge=boxOf(loose)[1][0];return[...sides.front,loose.filter(p=>p[0]>edge-2.5)]},
+ if(c.name.includes("loop"))return[...sides.front,pointsOf(end)];if(c.name.includes("towel"))return[.5,.2,[...pointsOf(end),...pointsOf(c.right.flat())]];if(c.name.includes("its seam")||c.name.includes("fly on"))return[...sides.front,pointsOf(end)];const loose=pointsOf(end,(p,i)=>i>=c.panels[1]),edge=boxOf(loose)[1][0];return[...sides.front,loose.filter(p=>p[0]>edge-2.5)]},
 over:(c,end)=>c.name.includes("sheet")||c.name.includes("body")?[...sides.front,pointsOf(end)]:c.name.includes("belt")||c.name.includes("lining")?[.5,.25,pointsOf(end)]:[...sides.side,pointsOf(end,(p,i)=>i>=c.panels[c.name.includes("armhole")?1:0])],
 slope:(c,end)=>c.name.includes("pulled")?[0,.6,[...pointsOf(c.frames[0]),...pointsOf(end)]]:[...sides.front,[...pointsOf(c.frames[0],(p,i)=>i>=c.panels.at(-1)),...pointsOf(end,(p,i)=>i>=c.panels.at(-1))]],
 seam:(c,end)=>[...(c.name.includes("fold")?sides.side:sides.front),pointsOf(end)],

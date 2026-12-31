@@ -171,6 +171,7 @@ struct Setup {
     std::vector<uint32_t> pinned;                 // panels held still
     BodySurface body;
     bool ground = false;
+    bool inEmptySpace = false;  // nothing has weight and there is no air
 
     PanelId sheet(double width,
                   double height,
@@ -250,6 +251,10 @@ public:
             into.stitches.push_back({into.panels[s.panelA] + s.pointA, into.panels[s.panelB] + s.pointB});
         }
         m_environment.ground.enabled = setup.ground;
+        if (setup.inEmptySpace) {
+            m_environment.gravity = {};
+            m_environment.air.density = 0.0;
+        }
         into.ground = setup.ground;
         if (!setup.body.points.empty()) {
             setBody(sim::bodyFrom(setup.body));
@@ -920,28 +925,210 @@ Case pleated(double angle,
     return made;
 }
 
-// A sheet dropped on one held still: how far apart they come to rest.
-Case lying(double thickness,
+constexpr const char* touchingAdded = "2026-12-31 15:40";
+
+// A sheet dropped on one held still: how far apart they come to rest. Half of each fabric's thickness is between their
+// middles, whichever of the two lies below.
+Case lying(double below,
+           double above,
            double particles) {
+    const bool alike = below == above;
+    const double apart = (below + above) / 2.0;
     Case made{.test = "layers",
               .group = "layers",
               .title = "Sheets lie on each other",
-              .label = "2 sheets",
-              .name = words("lying, %.0f mm thick", thickness * 10.0),
+              .label = alike ? "2 sheets" : words("%.1f mm on ", above * 10.0) + words("%.1f mm", below * 10.0),
+              .name = alike ? words("lying, %.0f mm thick", above * 10.0)
+                            : words("lying, %.1f mm thick on ", above * 10.0) + words("%.1f mm thick", below * 10.0),
               .particles = particles,
-              .properties = {Property::OnCloth}};
-    made.says = "A sheet falls on one that is held flat. It should come to lie on it, as far above it as the fabric is thick.";
+              .properties = {Property::OnCloth},
+              .added = alike ? "" : touchingAdded};
+    made.says = alike ? "A sheet falls on one that is held flat. It should come to lie on it, as far above it as the fabric is thick."
+                      : "A sheet falls on one of another fabric that is held flat. Their middles should come to lie half of the one's "
+                        "thickness and half of the other's apart, the same whichever of the two is below.";
     Setup setup;
-    const FabricId fabric = setup.document.add(Fabric{.name = "layer", .thickness = thickness});
-    setup.sheet(26, 26, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 0, -1}});
-    setup.sheet(20, 20, fabric, particles, {{0.3, 101.5, 0.2}, {1, 0, 0}, {0, 0, -1}});
+    setup.sheet(26, 26, setup.document.add(Fabric{.name = "below", .thickness = below}), particles, {{0, 100, 0}, {1, 0, 0}, {0, 0, -1}});
+    setup.sheet(20, 20, setup.document.add(Fabric{.name = "above", .thickness = above}), particles,
+                {{0.3, 101.5, 0.2}, {1, 0, 0}, {0, 0, -1}});
     setup.pinned = {0};
     Bench bench(setup, made, 180);
     bench.step(180);
-    made.asked.push_back({"distance between the layers", thickness * 10.0, (bench.middleOf(1).y - 100.0) * 10.0, 0.5, "mm"});
+    made.asked.push_back({"distance between the layers", apart * 10.0, (bench.middleOf(1).y - 100.0) * 10.0, 0.5, "mm"});
     made.asked.push_back({"most crossings, ever", 0, static_cast<double>(bench.mostCrossings()), 5, ""});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
-    made.right.push_back(outline({{0.3, 100 + thickness, 0.2}, {1, 0, 0}, {0, 0, -1}}, 20, 20));
+    made.right.push_back(outline({{0.3, 100 + apart, 0.2}, {1, 0, 0}, {0, 0, -1}}, 20, 20));
+    return made;
+}
+
+// Two sheets that touch fly on together where nothing has weight and there is no air. Nothing acts on them, so nothing
+// may change: what keeps cloth from going through cloth takes no speed from cloth that does not come nearer.
+Case flyingTogether(double speed,
+                    double particles) {
+    constexpr double thickness = 0.1;
+    constexpr int steps = 60;
+    Case made{.test = "layers",
+              .group = "layers",
+              .title = "Two sheets fly on together",
+              .label = words("%.0f cm/s", speed),
+              .name = words("two sheets that touch fly on together at %.0f cm/s", speed),
+              .particles = particles,
+              .properties = {Property::OnCloth},
+              .added = touchingAdded,
+              .says = "Two sheets lie on each other, one thickness apart, where nothing has weight and there is no air. Both are sent "
+                      "off at the same speed, the lower one towards the upper. They should keep their speed and their distance."};
+    Setup setup;
+    setup.inEmptySpace = true;
+    const FabricId fabric = setup.document.add(Fabric{.name = "layer", .thickness = thickness});
+    for (const double height : {100.0, 100.0 + thickness}) {
+        setup.sheet(20, 20, fabric, particles, {{0, height, 0}, {1, 0, 0}, {0, 0, -1}});
+    }
+    Bench bench(setup, made, steps);
+    bench.sendOff({0, speed, 0});
+    const std::array<double, 2> from{bench.middleOf(0).y, bench.middleOf(1).y};
+    bench.step(steps);
+    const double seconds = steps * solverSettings.deltaTime;
+    double lost = 0.0;
+    for (const uint32_t sheet : {0U, 1U}) {
+        lost = std::max(lost, std::abs(speed - (bench.middleOf(sheet).y - from[sheet]) / seconds));
+    }
+    made.asked.push_back({"speed that a sheet lost or won in 1 s", 0, lost, speed * 0.01, "cm/s"});
+    made.asked.push_back({"distance between the layers at the end", thickness * 10.0,
+                          (bench.middleOf(1).y - bench.middleOf(0).y) * 10.0, 0.5, "mm"});
+    made.asked.push_back({"most crossings, ever", 0, static_cast<double>(bench.mostCrossings()), 5, ""});
+    return made;
+}
+
+// A towel lies over a line of cloth that is held at both ends, beside a line with nothing on it. Cloth carries cloth: the
+// line under the towel sags as its own weight and the towel's make it. A strip of length L, held at its ends without
+// slack, that carries q for each cm of its length and takes EA to get longer by its whole length, sags in its middle by
+// the third root of 3 q L^4 / (64 EA), while the sag is small beside its length.
+Case towelOnALine(double particles) {
+    constexpr double length = 30.0, lineWide = 6.0, towelLong = 40.0, aside = 44.0;
+    const Fabric knit{.name = "Knit", .stretchWarp = 20.0, .stretchWeft = 20.0, .stretchBias = 20.0};
+    const Fabric towel{.name = "Towel"};
+    // In gf and cm: the fabric gets longer by `stretchWarp` % for 100 gf on each cm of its width.
+    const double takes = 100.0 / (knit.stretchWarp / 100.0) * lineWide;
+    const auto sagUnder = [&](double carried) { return std::cbrt(3.0 * carried * std::pow(length, 4.0) / (64.0 * takes)); };
+    const double ofItsOwn = knit.weight * 1e-4 * lineWide;
+    const double bare = sagUnder(ofItsOwn);
+    const double loaded = sagUnder(ofItsOwn + towel.weight * 1e-4 * towelLong);
+    Case made{.test = "layers",
+              .group = "layers",
+              .title = "Towel over a line of cloth",
+              .label = "towel on a line",
+              .name = "a towel laid over a line of cloth, beside a line with nothing on it",
+              .particles = particles,
+              .properties = {Property::OnCloth, Property::Stretch, Property::Weight, Property::Rest},
+              .added = touchingAdded,
+              .says = "Two strips of stretchy cloth are held at both ends. A towel falls on one and hangs over it. The towel should "
+                      "stay on its line, and its weight should make that line sag by " +
+                      words("%.2f", loaded) + " cm, where the line with nothing on it sags by " + words("%.2f", bare) +
+                      " cm (the dashed lines)."};
+    Setup setup;
+    const FabricId ofLines = setup.document.add(knit);
+    for (const double at : {0.0, aside}) {
+        setup.sheet(length, lineWide, ofLines, particles, {{at, 100, 0}, {1, 0, 0}, {0, 0, -1}});
+    }
+    setup.sheet(length, towelLong, setup.document.add(towel), particles, {{0, 101.5, 0}, {1, 0, 0}, {0, 0, -1}});
+    Bench bench(setup, made, 360, 2 * framesShown);
+    for (const uint32_t line : {0U, 1U}) {
+        for (uint32_t i = 0; i < bench.at(line).size(); ++i) {
+            if (std::abs(bench.flat()[line][i].x) > length / 2.0 - 0.01) {
+                bench.pin(line, i);
+            }
+        }
+    }
+    bench.step(360);
+    // Of the particles of a panel across its middle: how high they are, on average.
+    const auto middleHeight = [&](uint32_t panel, double reach) {
+        double sum = 0.0;
+        int on = 0;
+        for (uint32_t i = 0; i < bench.at(panel).size(); ++i) {
+            if (const Vec2 at = bench.flat()[panel][i]; std::abs(at.x) < particles * 0.6 && std::abs(at.y) < reach) {
+                sum += bench.at(panel)[i].y, ++on;
+            }
+        }
+        return sum / on;
+    };
+    const double underTowel = 100.0 - middleHeight(0, lineWide);
+    const double alone = 100.0 - middleHeight(1, lineWide);
+    made.asked.push_back({.what = "sag of the line with nothing on it",
+                          .right = bare,
+                          .got = alone,
+                          .halfAt = 0.2,
+                          .unit = "cm",
+                          .within = std::max(0.05, bare * 0.05)});
+    made.asked.push_back({.what = "how much more the line under the towel sags",
+                          .right = loaded - bare,
+                          .got = underTowel - alone,
+                          .halfAt = 0.2,
+                          .unit = "cm",
+                          .within = std::max(0.05, (loaded - bare) * 0.05)});
+    made.asked.push_back({"middle of the towel above its line", (knit.thickness + towel.thickness) / 2.0 * 10.0,
+                          (middleHeight(2, particles * 0.6) - (100.0 - underTowel)) * 10.0, 0.5, "mm"});
+    made.asked.push_back({"crossings at the end", 0, static_cast<double>(bench.crossings()), 5, ""});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
+    for (const auto& [at, sag] : {std::pair{0.0, loaded}, {aside, bare}}) {
+        std::vector<Vec3>& line = made.right.emplace_back();
+        for (int i = 0; i <= 20; ++i) {
+            const double along = (i / 10.0 - 1.0) * length / 2.0;
+            line.push_back({at + along, 100.0 - sag * (1.0 - std::pow(along / (length / 2.0), 2.0)), 0});
+        }
+    }
+    return made;
+}
+
+// Two pieces sewn along one edge, as every seam is sewn: one lies on the other. The upper one is let fall shut on the
+// lower, which is held. At the seam they are one cloth and nothing is between them; away from it they lie one thickness
+// apart. Cloth that is sewn to cloth is not cloth that touches it.
+Case shutOnItsSeam(double particles) {
+    constexpr double side = 12.0, opened = 25.0, thickness = 0.1, fromTheSeam = 4.0;
+    Case made{.test = "layers",
+              .group = "layers",
+              .title = "Piece falls shut on the one it is sewn to",
+              .label = "shut on its seam",
+              .name = "a piece falls shut on the one it is sewn to along its seam",
+              .particles = particles,
+              .properties = {Property::OnCloth, Property::Seam, Property::Rest},
+              .added = touchingAdded,
+              .says = "Two pieces are sewn along their left edge. The lower one is held flat, the upper one falls shut on it. At the "
+                      "seam they are one, and from " +
+                      words("%.0f", fromTheSeam) + " cm beside it they should lie as far apart as the fabric is thick, and rest."};
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{.name = "layer", .thickness = thickness});
+    OpRef<Rect> lower;
+    OpRef<Rect> upper;
+    const PanelId a = setup.sheet(side, side, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 0, -1}}, &lower);
+    const PanelId b = setup.sheet(side, side, fabric, particles, {{0, 100, 0}, {1, 0, 0}, {0, 0, -1}}, &upper);
+    const double turn = opened * std::numbers::pi / 180.0;
+    setup.bent[1] = [=](Vec2 at) {
+        const double out = at.x + side / 2.0;
+        return Vec3{-side / 2.0 + out * std::cos(turn), 100.0 + out * std::sin(turn), -at.y};
+    };
+    setup.document.add(Seam{.a = {SeamStretch::whole({a, lower.left()})}, .b = {SeamStretch::whole({b, upper.left()})}});
+    setup.pinned = {0};
+    Bench bench(setup, made, 240);
+    bench.step(240);
+    double sum = 0.0, highest = -1e9;
+    int on = 0;
+    for (uint32_t i = 0; i < bench.at(1).size(); ++i) {
+        const double above = bench.at(1)[i].y - 100.0;
+        highest = std::max(highest, above);
+        if (bench.flat()[1][i].x + side / 2.0 >= fromTheSeam) {
+            sum += above, ++on;
+        }
+    }
+    made.asked.push_back({words("distance between the pieces from %.0f cm beside the seam", fromTheSeam), thickness * 10.0,
+                          sum / on * 10.0, 0.5, "mm"});
+    made.asked.push_back({.what = "highest place of the upper piece above the lower, at most",
+                          .right = thickness * 10.0,
+                          .got = highest * 10.0,
+                          .halfAt = 0.5,
+                          .unit = "mm",
+                          .atMost = true});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
+    made.asked.push_back({"crossings at the end", 0, static_cast<double>(bench.crossings()), 5, ""});
+    made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     return made;
 }
 
@@ -2040,8 +2227,15 @@ Case pile(int sheets,
     setup.pinned = {0};
     Bench bench(setup, made, 240);
     bench.step(240);
-    made.asked.push_back({"height of the highest sheet", sheets * thickness * 10.0,
-                          (bench.middleOf(static_cast<uint32_t>(sheets)).y - 100.0) * 10.0, 0.5 * sheets, "mm"});
+    // Each gap by itself: one too wide and one too narrow would give the right height of the pile.
+    double worst = thickness;
+    for (uint32_t i = 1; i <= static_cast<uint32_t>(sheets); ++i) {
+        if (const double gap = bench.middleOf(i).y - bench.middleOf(i - 1).y; std::abs(gap - thickness) > std::abs(worst - thickness)) {
+            worst = gap;
+        }
+    }
+    made.asked.push_back({"distance between two sheets, where it is farthest from right", thickness * 10.0,
+                          worst * 10.0, 0.5, "mm"});
     made.asked.push_back({"most crossings, ever", 0, static_cast<double>(bench.mostCrossings()), 5, ""});
     made.asked.push_back({"speed of the fastest particle at the end", 0, bench.fastest(), 5, "cm/s"});
     made.right.push_back(outline({{0, 100 + sheets * thickness, 0}, {1, 0, 0}, {0, 0, -1}}, 20, 20));
@@ -7392,8 +7586,15 @@ int main(int argc,
                 ask([=] { return turnedByHand(particles); });
             }
             if (wanted("layers")) {
-                ask([=] { return lying(0.1, particles); });
+                ask([=] { return lying(0.1, 0.1, particles); });
+                ask([=] { return lying(0.02, 0.3, particles); });
+                ask([=] { return lying(0.3, 0.02, particles); });
                 ask([=] { return pile(5, particles); });
+                ask([=] { return towelOnALine(particles); });
+                ask([=] { return shutOnItsSeam(particles); });
+                for (const double speed : {100.0, 1000.0}) {
+                    ask([=] { return flyingTogether(speed, particles); });
+                }
                 for (const double speed : {25.0, 100.0, 300.0}) {
                     ask([=] { return pushing(speed, particles); });
                 }
