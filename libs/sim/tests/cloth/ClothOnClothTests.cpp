@@ -26,6 +26,11 @@ struct Sheet {
     double weight = 200.0;  // g/m²
 };
 
+enum class Laid : std::uint8_t {
+    Aside,    // each a little beside the last, so that no particle lies exactly over a particle or a side
+    Exactly,  // each particle over the same particle of the sheet below
+};
+
 // Square sheets of 20 cm that lie flat, one for each of `sheets`, each a cloth of its own.
 struct Sheets {
     ClothRestShape restShape;
@@ -35,6 +40,7 @@ struct Sheets {
     SimulationWorld world;
 
     explicit Sheets(const std::vector<Sheet>& sheets,
+                    Laid laid = Laid::Aside,
                     double particleDistance = 2.0_cm) {
         Document document;
         for (const Sheet& sheet : sheets) {
@@ -48,10 +54,10 @@ struct Sheets {
             PanelMesh& panel = mesh.panels[i];
             PanelMotion& motion = start.panels.emplace_back(PanelMotion{.id = panel.panel, .positions = {}, .velocities = {}});
             const Vec2 low = {std::ranges::min(panel.points, {}, &Vec2::x).x, std::ranges::min(panel.points, {}, &Vec2::y).y};
+            const double aside = laid == Laid::Aside ? 1.0_cm : 0.0_cm;
             for (const Vec2 point : panel.points) {
-                // Each a little beside the last, so that no particle lies exactly over a particle or a side.
-                motion.positions.push_back({point.x - low.x + 0.31 * static_cast<double>(i % 3), sheets[i].height,
-                                            point.y - low.y + 0.17 * static_cast<double>(i % 2)});
+                motion.positions.push_back({point.x - low.x + aside * 0.31 * static_cast<double>(i % 3), sheets[i].height,
+                                            point.y - low.y + aside * 0.17 * static_cast<double>(i % 2)});
             }
             motion.velocities.assign(motion.positions.size(), sheets[i].velocity);
             std::vector<double>& ofSheet = areas.emplace_back(panel.points.size(), 0.0);
@@ -106,13 +112,14 @@ struct Sheets {
 constexpr double weightOfASheet = 200.0 * 1e-4 * side * side * 981.0;  // dyn
 
 // So many sheets of 1 mm in a pile on the floor.
-Sheets pileOf(int sheets) {
+Sheets pileOf(int sheets,
+              Laid laid = Laid::Aside) {
     std::vector<Sheet> pile;
     const cloth::Ground ground;
     for (int i = 0; i < sheets; ++i) {
         pile.push_back({.height = ground.height + ground.clearance + 0.1_cm * i});
     }
-    Sheets made(pile);
+    Sheets made(pile, laid);
     made.begin();
     return made;
 }
@@ -259,4 +266,40 @@ TEST_CASE("A pile at rest needs one solve in a small step, with the pressure it 
     CHECK(last.contactsKnownAgain * 10 >= last.contactsPressing * 9);  // a few come and go at the border
     CHECK(last.lengthSolves == settings.smallSteps);
     CHECK(last.solvesForPressure == 0);
+}
+
+TEST_CASE("A pile of ten sheets does not begin to move by itself",
+          "[contact]") {
+    // With a contact for every triangle that a particle is as near to, it rested for a second and then slid.
+    Sheets pile = pileOf(10);
+    const Diagnostics last = pile.step(80);
+    CAPTURE(last.solvesForPressure, last.contactsPressing);
+    CHECK(last.partsWithPressureUnsettled == 0);
+    CHECK(last.largestMove < 2e-3_cm);
+}
+
+TEST_CASE("A particle that lies over a particle touches it once",
+          "[contact]") {
+    Sheets two = pileOf(2, Laid::Exactly);
+    const Diagnostics first = two.step(1);
+    const std::size_t particles = two.at(0).size() + two.at(1).size();
+    CAPTURE(particles, first.contactsPressing, first.pairsThatSayTheSame);
+    // One for each particle, and some for sides that cross; six for each when every triangle round it counted.
+    CHECK(first.contactsPressing < 2 * particles);
+    two.step(119);
+    CHECK(std::abs(two.heightOf(1) - two.heightOf(0) - 0.1_cm) < 0.005_cm);
+}
+
+TEST_CASE("Cloth that is taken off cloth leaves no pressure behind",
+          "[contact]") {
+    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen}, {.height = 50.1_cm}});
+    two.environment.ground.enabled = false;
+    two.begin();
+    CHECK(two.step(30).contactsPressing > 0);
+    // Lifted so hard that it is off the other within a small step, and still near it after the step.
+    two.world.setWeightAndAir({0, 3.0 * 981.0, 0}, two.environment.air);
+    const Diagnostics lifted = two.step(1);
+    CHECK(lifted.pairsNear > 0);
+    CHECK(lifted.contactsPressing == 0);
+    CHECK(lifted.clothPressesOnCloth == 0.0);
 }

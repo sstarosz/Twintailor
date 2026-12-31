@@ -157,10 +157,10 @@ std::string FrameTimes::looked(const cloth::Diagnostics& step) {
     const std::size_t each = step.lengthSolves > 0 ? static_cast<std::size_t>(step.lengthIterations / step.lengthSolves) : 0;
     return std::format(
         "{} particles, lengths solved {} times ({} cloths, each of panels that seams join, in {} small steps) with {} iterations each on average, {} of them "
-        "stopped at the limit and left a particle {:.4f} mm off at most, {} particles brought out of the floor or the avatar, {} held between two parts of the avatar; stitches: {} closing, {} waiting for cloth that is held, {} shut; cloth near cloth: {} triangles lie open and were not looked at, {} pairs measured, {} near, {} nearer than their fabrics need, the deepest by {:.2f} mm, a particle moved {:.2f} mm otherwise than the search foresaw at most; cloth on cloth: {} contacts press with {:.0f} dyn together, {} began with the pressure they had, {} solves more for their pressure, {} small steps ended with it unsettled",
+        "stopped at the limit and left a particle {:.4f} mm off at most, {} particles brought out of the floor or the avatar, {} held between two parts of the avatar; stitches: {} closing, {} waiting for cloth that is held, {} shut; cloth near cloth: {} triangles lie open and were not looked at, {} pairs measured, {} near ({} say what another says), {} nearer than their fabrics need, the deepest by {:.2f} mm, a particle moved {:.2f} mm otherwise than the search foresaw at most; cloth on cloth: {} contacts press with {:.0f} dyn together, {} began with the pressure they had, {} solves more for their pressure, {} small steps ended with it unsettled",
         count(step.particles), step.lengthSolves, count(step.cloths), step.smallSteps, count(each), step.lengthSolvesAtLimit, step.farthestOffAtLimit * 10.0,
         count(step.broughtOut), count(step.squeezed), count(step.stitchesClosing), count(step.stitchesWaiting), count(step.stitchesShut),
-        count(step.trianglesInOpenCloth), count(step.pairsMeasured), count(step.pairsNear), count(step.pairsTooNear), step.deepestInThickness * 10.0,
+        count(step.trianglesInOpenCloth), count(step.pairsMeasured), count(step.pairsNear), count(step.pairsThatSayTheSame), count(step.pairsTooNear), step.deepestInThickness * 10.0,
         step.farthestFromForeseen * 10.0,
         count(step.contactsPressing), step.clothPressesOnCloth, count(step.contactsKnownAgain), step.solvesForPressure, step.partsWithPressureUnsettled);
 }

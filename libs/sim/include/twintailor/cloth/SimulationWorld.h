@@ -204,6 +204,7 @@ struct Diagnostics {
     std::size_t contactsPressing = 0;   // that press as the step ends
     double clothPressesOnCloth = 0.0;   // dyn: all of them together, as the step ends
     int solvesForPressure = 0;          // solves of the lengths after which a pressure was still another
+    std::size_t pairsThatSayTheSame = 0;  // near pairs that were no contact, because another pair stands for the same touch
     std::size_t contactsKnownAgain = 0;  // that began with the pressure they ended the step before with
     int partsWithPressureUnsettled = 0; // small steps that ended so, at SolverSettings::mostPressureRounds
     bool finite = true;
@@ -539,6 +540,17 @@ private:
         double pushes = 0.0;  // dyn
     };
     std::vector<PressureKept> m_pressuresKept;  // of the step before, in the order of their places
+    // A particle near a triangle.
+    struct NearestOnTriangle {
+        std::array<uint32_t, 3> ofWhat{};   // A's surface and particle, and B's surface
+        uint32_t pair = 0;
+        std::array<uint32_t, 3> corners{};  // of the triangle
+        std::array<bool, 3> made{};         // which of them the nearest point is made of
+        auto operator<=>(const NearestOnTriangle&) const = default;
+    };
+    std::vector<NearestOnTriangle> m_nearestOnTriangles;
+    std::vector<std::uint8_t> m_pairSaysTheSame;  // of each pair of the search: another one stands for this touch
+    void findPairsThatSayTheSame();
     void makeContacts(const SolverSettings& settings,
                       Diagnostics& stepInOut);
     Place placeOf(PanelId panel) const;

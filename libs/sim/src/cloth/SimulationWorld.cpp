@@ -1710,6 +1710,9 @@ void moveParticles(std::span<JoinedPanels> cloths,
             for (ClothContact& contact : contacts) {
                 contact.pressure = contact.pushes * part * part;
                 contact.presses = contact.pressure - contact.stiffness * apartOf(contact, cloths) > 0.0;
+                if (!contact.presses) {
+                    contact.pressure = 0.0;  // the two places part: what pressed between them is gone
+                }
             }
         }
         for (int round = 0;; ++round) {
@@ -2773,6 +2776,50 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     return diagnostics;
 }
 
+// One touch is one contact. The search gives a pair for every triangle that a particle is near, and where the nearest
+// point of one triangle is on a side or a corner that another triangle has too, the other is at least as near: the first
+// says nothing that the other does not say. Six pairs for a particle that lies over a particle are one touch.
+// Left in, each would press by itself; and one whose nearest point is beside the particle leans, and pushes the cloth
+// sideways with what it still carries.
+// Of two that have each other's nearest point, which is then one point, the lower pair stays.
+// O(pairs x log pairs), and for each particle the square of the triangles it is near.
+void SimulationWorld::findPairsThatSayTheSame() {
+    const std::vector<NearPair>& pairs = m_nearCloth.pairs();
+    m_pairSaysTheSame.assign(pairs.size(), 0);
+    m_nearestOnTriangles.clear();
+    for (uint32_t i = 0; i < pairs.size(); ++i) {
+        const NearPair& pair = pairs[i];
+        if (pair.kind == NearPair::Kind::ParticleAndTriangle) {
+            m_nearestOnTriangles.push_back({.ofWhat = {pair.surfaceA, pair.particles[0], pair.surfaceB},
+                                            .pair = i,
+                                            .corners = {pair.particles[1], pair.particles[2], pair.particles[3]},
+                                            .made = {pair.shares[1] > 0.0, pair.shares[2] > 0.0, pair.shares[3] > 0.0}});
+        }
+    }
+    std::ranges::sort(m_nearestOnTriangles);
+    // Whether `other` has every particle that the nearest point of `one` is made of.
+    const auto hasNearestOf = [](const NearestOnTriangle& other, const NearestOnTriangle& one) {
+        for (std::size_t k = 0; k < 3; ++k) {
+            if (one.made[k] && std::ranges::find(other.corners, one.corners[k]) == other.corners.end()) {
+                return false;
+            }
+        }
+        return true;
+    };
+    for (auto first = m_nearestOnTriangles.begin(); first != m_nearestOnTriangles.end();) {
+        const auto last = std::find_if(first, m_nearestOnTriangles.end(), [&](const NearestOnTriangle& each) { return each.ofWhat != first->ofWhat; });
+        for (auto one = first; one != last; ++one) {
+            for (auto other = first; other != last; ++other) {
+                if (other != one && hasNearestOf(*other, *one) && !(hasNearestOf(*one, *other) && one->pair < other->pair)) {
+                    m_pairSaysTheSame[one->pair] = 1;
+                    break;
+                }
+            }
+        }
+        first = last;
+    }
+}
+
 // The pairs of the last search become the contacts of this step, each with the pressure it ended the step before with
 // where it is known again (SolverSettings::pressureBegins), and the cloths that have one between them a group
 // that is solved together. Which way a contact presses, and where on its triangle or its sides, stays as the search found
@@ -2808,7 +2855,13 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
         std::ranges::sort(m_pressuresKept, {}, placesOf);
     }
     m_contacts.clear();
-    for (const NearPair& pair : m_nearCloth.pairs()) {
+    findPairsThatSayTheSame();
+    for (std::size_t each = 0; each < m_nearCloth.pairs().size(); ++each) {
+        const NearPair& pair = m_nearCloth.pairs()[each];
+        if (m_pairSaysTheSame[each]) {
+            ++stepInOut.pairsThatSayTheSame;
+            continue;
+        }
         const std::size_t ofA = pair.kind == NearPair::Kind::ParticleAndTriangle ? 1 : 2;
         ClothContact contact{.particles = pair.particles,
                              .fromBToA = pair.fromBToA,
