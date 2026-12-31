@@ -2229,10 +2229,12 @@ Case meeting(bool band,
         made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, shape), 1, "cm"});
     } else {
         // Right beside the seam cloth turns as far as the fold asks. The band holds the pieces flat above and their weight
-        // pulls them straight, so they bend back from there: the least energy of such cloth has 46 % of the turn left from
-        // 2.6 cm on one side to 2.6 cm on the other. Measured over the same width at every particle size.
+        // pulls them straight, so they bend back from there, and more than bending alone asks: such a shape curves both ways,
+        // which a sheet cannot without being stretched. The least energy of a sheet with this fabric's bends, lengths and
+        // weight has about 28 % of the turn left from 2.6 cm on one side to 2.6 cm on the other, at 90 degrees and at 170 (67 %
+        // if it could be stretched for nothing). Measured over the same width at every particle size.
         constexpr double beside = 2.6;
-        const double left = folded * 0.46;
+        const double left = folded * 0.28;
         double turned =
             turnBetween(alongHem(bench, 1, side / 2.0 - beside, side / 2.0), alongHem(bench, 2, -side / 2.0, beside - side / 2.0));
         if (turned * folded < 0.0 && std::abs(turned) > 90.0) {
