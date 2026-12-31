@@ -1076,15 +1076,13 @@ void moveBySolve(JoinedPanels& cloth,
 // makes it a pull and not an even creep; where something holds the ends apart, only at the least speed. A thread also
 // holds its ends back across it, as any thread does that is under pull.
 // Drawn in whole it still gives a little, and cloth that is under pull would keep its ends that far apart. So it goes on
-// pulling as it did and as much more as they are still apart, part after part: that brings them together to any nearness.
-// The thread holds against a change of what is between its ends then as well, as long as `partsOfDamping` parts of a step:
-// a pull that grows and is not damped throws two ends past each other, to and fro, and they never meet.
+// pulling as it did when the last part ended, and as much more as they are still apart, part after part: that brings them
+// together to any nearness. As it did when that part began would not do: then the ends swing past each other for ever.
 // O(open stitches that close).
 void drawThreads(JoinedPanels& cloth,
                  std::span<const Vec3> positions,
                  const SolverSettings& settings,
                  double seconds) {
-    constexpr double partsOfDamping = 3.0;
     for (OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
         const Vec3 between = positions[stitch.b] - positions[stitch.a];
         const double apart = length(between);
@@ -1099,16 +1097,18 @@ void drawThreads(JoinedPanels& cloth,
             stitch.threadLength = std::max(drawnIn, apart - std::max(comesTogether, 0.0) * seconds - mostLonger);
             const double pull = stitch.stiffness * std::max(0.0, apart - stitch.threadLength);
             stitch.pull = stitch.fromAToB * pull;
-            stitch.pulledOn = {};
+            stitch.drawnInWhole = false;
             stitch.holdsAlong = stitch.stiffness;
             stitch.holdsAcross = apart > 0.0 ? std::min(pull / apart, stitch.stiffness) : stitch.stiffness;
             continue;
         }
-        const Vec3 asked = stitch.pulledOn + between * stitch.stiffness;
+        const Vec3 pulled = stitch.drawnInWhole ? stitch.pull + threadHolds(stitch, between - stitch.between) : Vec3{};
+        const Vec3 asked = pulled + between * stitch.stiffness;
         const double pull = length(asked);
         stitch.pull = pull > mostPull ? asked * (mostPull / pull) : asked;
-        stitch.pulledOn = stitch.pull;
-        stitch.holdsAlong = stitch.holdsAcross = stitch.stiffness * (1.0 + partsOfDamping);
+        stitch.between = between;
+        stitch.drawnInWhole = true;
+        stitch.holdsAlong = stitch.holdsAcross = stitch.stiffness;
     }
 }
 

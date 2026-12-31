@@ -248,8 +248,9 @@ struct OpenStitch {
     double stiffness = 0.0;  // dyn for each cm the thread is pulled longer: as 1 cm of the softer of the two cloths
     double mostPull = 0.0;   // dyn, for a stretch of the softer of the two cloths of 1 (SolverSettings::seamStretchesAtMost)
     double threadLength = std::numeric_limits<double>::infinity();  // drawn in as far as this
-    Vec3 pulledOn{};  // dyn, on a: once it is drawn in whole, how it pulled in the part before
+    bool drawnInWhole = false;
     // As a part of the step begins.
+    Vec3 between{};                              // from a to b, once it is drawn in whole
     Vec3 fromAToB{};                             // 1 long
     Vec3 pull{};                                 // dyn, on a
     double holdsAlong = 0.0, holdsAcross = 0.0;  // dyn for each cm that b moves away from a, along the thread and across it
