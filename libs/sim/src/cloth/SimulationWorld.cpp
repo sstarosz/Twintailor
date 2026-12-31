@@ -182,16 +182,13 @@ void bendSides(std::vector<BentSide>& bentOut,
     }
 }
 
-// What the triangles hold against the turns (or changes of turn) of their sides, gathered at each side: its moment,
-// in erg/rad. `times` says of a triangle how many times its fabric's stiffness answers. O(sides + triangles).
+// What the triangles hold against the turns (or changes of turn) of their sides, added at each side to its moment,
+// in erg/rad. `times` says of a triangle how many times its fabric's stiffness answers. O(triangles).
 template <class Times>
 void gatherMoments(std::vector<BentSide>& bent,
                    std::span<const TriangleBendAtRest> triangles,
                    double BentSide::* turned,
                    const Times& times) {
-    for (BentSide& side : bent) {
-        side.moment = 0.0;
-    }
     for (std::size_t t = 0; t < triangles.size(); ++t) {
         const TriangleBendAtRest& triangle = triangles[t];
         const auto& k = triangle.stiffness;
@@ -306,6 +303,7 @@ void changeOfPulls(std::vector<Vec3>& changedOut,
         const SideAtRest& side = cloth.bendsAtRest.sides[s];
         const auto& by = bent[s].turnsBy;
         bent[s].change = dot(by[0], of[side.a]) + dot(by[1], of[side.b]) + dot(by[2], of[side.left]) + dot(by[3], of[side.right]);
+        bent[s].moment = 0.0;
     }
     gatherMoments(bent, cloth.bendsAtRest.triangles, &BentSide::change,
                   [&](std::size_t t) { return heldAgainstAChange(cloth.panels[cloth.panelOfTriangle[t]].dampingTime, seconds); });
@@ -1138,6 +1136,7 @@ int keepLengths(JoinedPanels& cloth,
     // The fabric's damping holds against a turn since the part began: none yet, so it is in changeOfPulls alone.
     for (BentSide& side : solve.bent) {
         side.change = side.turn;
+        side.moment = 0.0;
     }
     gatherMoments(solve.bent, cloth.bendsAtRest.triangles, &BentSide::change, [](std::size_t) { return 1.0; });
     for (std::size_t s = 0; s < solve.bent.size(); ++s) {
