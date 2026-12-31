@@ -161,8 +161,10 @@ void SimulationController::advance() {
     }
     m_observedSeconds += m_settings.solver.deltaTime;
     m_movedWhileObserved = std::max(m_movedWhileObserved, m_diagnostics.largestMove);
-    if (m_observedSeconds >= m_sleep.observationSeconds) {
-        m_resting = m_movedWhileObserved < m_sleep.displacement && !m_world.grabbed();
+    constexpr double looksFor = 1.0_s;
+    constexpr double restsUnder = 0.05_cm;  // of every particle's move in one step
+    if (m_observedSeconds >= looksFor) {
+        m_resting = m_movedWhileObserved < restsUnder && !m_world.grabbed();
         m_observedSeconds = 0.0_s;
         m_movedWhileObserved = 0.0_cm;
     }

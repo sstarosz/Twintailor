@@ -1,6 +1,6 @@
 #pragma once
 // TODO(refactor/solver): the new solver's inputs, beside the old ones (ClothMesh, sim::Environment) until it has taken over.
-// The design is scratch/solver-design-v4.h. A field arrives with the part of the solver that reads it.
+// A field arrives with the part of the solver that reads it.
 
 #include <cstdint>
 #include <memory>

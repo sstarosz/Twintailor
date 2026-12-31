@@ -1,11 +1,6 @@
 #pragma once
 // The only background thread of the program: it takes requests in the order they were made, builds the scene, steps the
 // cloth and publishes what came of it. The window's thread never waits for it.
-//
-//   SimulationController controller;
-//   controller.submit({generation, ApplyDocument{source}});
-//   controller.submit({generation, Playback::Playing});
-//   const cloth::Shared<SimulationSnapshot> latest = controller.latest();  // null before the first one
 
 #include <atomic>
 #include <condition_variable>
@@ -79,11 +74,6 @@ struct SimulationSnapshot {
     std::optional<std::string> problem;
 };
 
-struct SleepSettings {
-    double displacement = 0.05_cm;      // the cloth rests when no particle moved further than this ...
-    double observationSeconds = 1.0_s;  // ... in this long
-};
-
 class SimulationController {
 public:
     SimulationController();
@@ -119,7 +109,6 @@ private:
     cloth::SceneSource m_source;  // what the world's scene was built from
     SimulationSettings m_settings;
     int m_stepsLeft = 0;  // of an Advance
-    SleepSettings m_sleep;
     Playback m_playback = Playback::Paused;
     Generation m_generation = 0;
     cloth::Diagnostics m_diagnostics;

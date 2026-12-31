@@ -1,10 +1,6 @@
 #pragma once
 // A Scene of a document: its panels meshed, and its avatar made ready to collide with. An ordinary function, on the
 // thread that calls it.
-//
-//   cloth::BuildProgress progress;
-//   cloth::BuildResult built = cloth::buildScene(next, previousSource, world.scene(), stop, progress);
-//   if (cloth::Scene* scene = std::get_if<cloth::Scene>(&built)) { world.apply(std::move(*scene)); }
 
 #include <atomic>
 #include <cstdint>
