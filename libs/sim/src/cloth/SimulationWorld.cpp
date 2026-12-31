@@ -633,21 +633,12 @@ std::vector<PatternGrid> gridsOver(std::span<const PanelMesh* const> meshes) {
         }
         grid.easeOfNode.resize(nodes);
         grid.ofNode.resize(nodes);
+        grid.pulls.ofNode.resize(nodes);
+        grid.pulls.isMet.resize(nodes);
+        grid.pulls.met.reserve(nodes);
         grids.push_back(std::move(grid));
     }
     return grids;
-}
-
-void add(Symmetric3& to,
-         Vec3 way,
-         double times) {
-    to.xx += times * way.x * way.x, to.xy += times * way.x * way.y, to.xz += times * way.x * way.z;
-    to.yy += times * way.y * way.y, to.yz += times * way.y * way.z, to.zz += times * way.z * way.z;
-}
-
-void addEachWay(Symmetric3& to,
-                double amount) {
-    to.xx += amount, to.yy += amount, to.zz += amount;
 }
 
 Symmetric3 inverseOf(const Symmetric3& m) {
@@ -667,166 +658,104 @@ Vec3 operator*(const Symmetric3& m,
     return {m.xx * v.x + m.xy * v.y + m.xz * v.z, m.xy * v.x + m.yy * v.y + m.yz * v.z, m.xz * v.x + m.yz * v.y + m.zz * v.z};
 }
 
-// What holds the cloth in keepLengths, as squares to be added up: `along(particles, ways, stiffness)` holds against the sum
-// of each particle's move along its way, and `eachWay(particles, shares, stiffness)` against the sum of their moves times
-// their shares, whichever way it goes. `meet(particles)` comes before all that is of the same particles. The
-// preconditioners are made of this. O(particles + triangles).
-template <class Meet, class Along, class EachWay>
-void whatHolds(const JoinedPanels& cloth,
-               double seconds,
-               const Meet& meet,
-               const Along& along,
-               const EachWay& eachWay) {
-    for (uint32_t k = 0; k < cloth.masses.size(); ++k) {
-        meet(std::array{k});
-        eachWay(std::array{k}, std::array{1.0}, cloth.masses[k]);
-    }
-    for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
-        const TriangleAtRest& rest = cloth.trianglesAtRest[t];
-        const StrainedTriangle& now = cloth.stretch.strained[t];
-        if (rest.area <= 0.0) {
-            continue;
-        }
-        const std::array<uint32_t, 3>& corners = cloth.triangles[t];
-        const std::array<double, 3> warp{-rest.warpB - rest.warpC, rest.warpB, rest.warpC};
-        const std::array<double, 3> weft{-rest.weftB - rest.weftC, rest.weftB, rest.weftC};
-        const auto ways = [&](Vec3 byWarp, Vec3 byWeft) {
-            return std::array{byWarp * warp[0] + byWeft * weft[0], byWarp * warp[1] + byWeft * weft[1],
-                              byWarp * warp[2] + byWeft * weft[2]};
-        };
-        meet(corners);
-        along(corners, ways(now.alongWarp, {}), now.warp - now.acrossWarp);
-        along(corners, ways({}, now.alongWeft), now.weft - now.acrossWeft);
-        along(corners, ways(now.shearByWarp, now.shearByWeft), now.shear);
-        if (now.acrossWarp > 0.0) {
-            eachWay(corners, warp, now.acrossWarp);
-        }
-        if (now.acrossWeft > 0.0) {
-            eachWay(corners, weft, now.acrossWeft);
-        }
-    }
-    for (std::size_t s = 0; s < cloth.stretch.bent.size(); ++s) {
-        const SideAtRest& side = cloth.bendsAtRest.sides[s];
-        const std::array corners{side.a, side.b, side.left, side.right};
-        meet(corners);
-        along(corners, cloth.stretch.bent[s].turnsBy,
-              cloth.stiffnessOfSideAlone[s] * seconds * seconds + cloth.dampingOfSideAlone[s] * seconds);
-    }
-    for (const OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
-        const std::array ends{stitch.a, stitch.b};
-        meet(ends);
-        along(ends, std::array{stitch.fromAToB * -1.0, stitch.fromAToB}, (stitch.holdsAlong - stitch.holdsAcross) * seconds * seconds);
-        eachWay(ends, std::array{-1.0, 1.0}, stitch.holdsAcross * seconds * seconds);
-    }
+void add(Symmetric3& to,
+         const PullTable::Block& pull,
+         double times) {
+    const double half = 0.5 * times;
+    to.xx += times * pull[0], to.xy += half * (pull[1] + pull[3]), to.xz += half * (pull[2] + pull[6]);
+    to.yy += times * pull[4], to.yz += half * (pull[5] + pull[7]), to.zz += times * pull[8];
 }
 
 // The simple preconditioner: every particle by itself, as if its neighbours stood still, each way it can move: cloth
-// that is not flat is stiff along its threads, which lie along no axis. O(particles + triangles).
-void particlesAlone(std::vector<Symmetric3>& aloneOut,
-                    const JoinedPanels& cloth,
-                    double seconds) {
-    std::ranges::fill(aloneOut, Symmetric3{});
-    whatHolds(
-        cloth, seconds, [](const auto&) {},
-        [&](const auto& particles, const auto& ways, double stiffness) {
-            for (std::size_t i = 0; i < particles.size(); ++i) {
-                add(aloneOut[particles[i]], ways[i], stiffness);
-            }
-        },
-        [&](const auto& particles, const auto& shares, double stiffness) {
-            for (std::size_t i = 0; i < particles.size(); ++i) {
-                addEachWay(aloneOut[particles[i]], shares[i] * shares[i] * stiffness);
-            }
-        });
-    for (Symmetric3& each : aloneOut) {
-        each = inverseOf(each);
+// that is not flat is stiff along its threads, which lie along no axis. O(particles + pairs).
+void particlesAlone(StretchSolve& solve,
+                    std::span<const double> masses) {
+    const PullTable& pulls = solve.pulls;
+    for (std::size_t k = 0; k < masses.size(); ++k) {
+        solve.holding[k] = {.xx = masses[k], .yy = masses[k], .zz = masses[k]};
+    }
+    for (std::size_t k = 0; k < masses.size(); ++k) {
+        for (uint32_t pair = pulls.firstPair[k]; pair < pulls.firstPair[k + 1]; ++pair) {
+            add(solve.holding[k], pulls.blocks[pair], -1.0);
+            add(solve.holding[pulls.higher[pair]], pulls.blocks[pair], -1.0);
+        }
+        solve.alone[k] = inverseOf(solve.holding[k]);  // its pairs with lower particles are in it already
     }
 }
 
-// A node of a grid, and how far each of a few particles moves with it.
-struct NodeAndShares {
-    uint32_t node = 0;
-    std::array<double, 4> shares{};
-};
-// Of four particles whose places in the patterns are up to four each, as where four panels meet.
-struct NodesOfParticles {
-    std::array<NodeAndShares, 64> nodes;
-    std::size_t count = 0;
-};
-
-// How what moves along `ways` moves as the node does by 1.
-template <std::size_t Count>
-Vec3 wayOfNode(const NodeAndShares& node,
-               const std::array<Vec3, Count>& ways) {
-    Vec3 way;
-    for (std::size_t i = 0; i < Count; ++i) {
-        way = way + ways[i] * node.shares[i];
-    }
-    return way;
+// `each(node, share)` for each node that moves a particle, and how far. A particle that is a point of several panels
+// moves with the nodes of all of them, by as much less of each. O(points it is).
+template <class Each>
+void nodesOfParticle(const PatternGrid& grid,
+                     const JoinedPanels& cloth,
+                     uint32_t particle,
+                     const Each& each) {
+    const uint32_t first = cloth.aPointThere[particle];
+    uint32_t point = first;
+    do {
+        for (std::size_t slot = 0; slot < 4; ++slot) {
+            if (const double share = grid.sharesOfPoint[point][slot] * cloth.shareOfPoint[particle]; share > 0.0) {
+                each(grid.nodesOfPoint[point][slot], share);
+            }
+        }
+        point = cloth.nextPointThere[point];
+    } while (point != first);
 }
 
-// The nodes that move any of the particles. A particle that is a point of several panels moves with the nodes of all of
-// them, by as much less of each; one that nothing moves, with none. O(particles).
-template <std::size_t Count>
-void nodesOfParticles(NodesOfParticles& nodesOut,
-                      const PatternGrid& grid,
-                      const JoinedPanels& cloth,
-                      const std::array<uint32_t, Count>& particles) {
-    nodesOut.count = 0;
-    for (std::size_t i = 0; i < Count; ++i) {
-        const uint32_t particle = particles[i];
-        if (cloth.inverseMasses[particle] <= 0.0) {
+// The equations of keepLengths for the nodes of a grid instead of the particles, from the pulls between the particles.
+// `each(node, share, pulls)` is told of each particle and each node that moves it: what is gathered in `pulls` times the
+// share, and the same turned about its diagonal with the two nodes changed over, is what the node holds as others move.
+// `alongPlanes(block, lower, higher)` leaves of a block what the two particles are free to move. A particle that
+// nothing moves moves with no node. O(particles + pairs).
+template <class AlongPlanes, class Each>
+void pullsOnNodes(PatternGrid& grid,
+                  const JoinedPanels& cloth,
+                  const AlongPlanes& alongPlanes,
+                  const Each& each) {
+    const PullTable& table = cloth.stretch.pulls;
+    PullsOnNodes& pulls = grid.pulls;
+    for (uint32_t k = 0; k < cloth.positions.size(); ++k) {
+        if (cloth.inverseMasses[k] <= 0.0) {
             continue;
         }
-        const uint32_t first = cloth.aPointThere[particle];
-        uint32_t point = first;
-        do {
-            for (std::size_t slot = 0; slot < 4; ++slot) {
-                const double share = grid.sharesOfPoint[point][slot] * cloth.shareOfPoint[particle];
-                if (share <= 0.0) {
-                    continue;
+        const auto gather = [&](uint32_t particle, const PullTable::Block& block) {
+            nodesOfParticle(grid, cloth, particle, [&](uint32_t node, double share) {
+                if (pulls.isMet[node] == 0) {
+                    pulls.isMet[node] = 1;
+                    pulls.met.push_back(node);
                 }
-                const uint32_t node = grid.nodesOfPoint[point][slot];
-                std::size_t at = 0;
-                while (at < nodesOut.count && nodesOut.nodes[at].node != node) {
-                    ++at;
+                std::array<double, 9>& to = pulls.ofNode[node];
+                for (std::size_t i = 0; i < to.size(); ++i) {
+                    to[i] += block[i] * share;
                 }
-                if (at == nodesOut.nodes.size()) {
-                    continue;  // more panels in one place than there is room for: the solve only takes a little longer
-                }
-                if (at == nodesOut.count) {
-                    nodesOut.nodes[nodesOut.count++] = {.node = node};
-                }
-                nodesOut.nodes[at].shares[i] += share;
+            });
+        };
+        const Symmetric3& own = cloth.stretch.holding[k];  // half of it: it is added as it is and turned
+        gather(k, alongPlanes({own.xx / 2.0, own.xy / 2.0, own.xz / 2.0, own.xy / 2.0, own.yy / 2.0, own.yz / 2.0, own.xz / 2.0,
+                               own.yz / 2.0, own.zz / 2.0},
+                              k, k));
+        for (uint32_t pair = table.firstPair[k]; pair < table.firstPair[k + 1]; ++pair) {
+            if (const uint32_t higher = table.higher[pair]; cloth.inverseMasses[higher] > 0.0) {
+                gather(higher, alongPlanes(table.blocks[pair], k, higher));
             }
-            point = cloth.nextPointThere[point];
-        } while (point != first);
+        }
+        nodesOfParticle(grid, cloth, k, [&](uint32_t node, double share) { each(node, share, pulls); });
+        for (const uint32_t node : pulls.met) {
+            pulls.isMet[node] = 0;
+            pulls.ofNode[node] = {};
+        }
+        pulls.met.clear();
     }
 }
 
 // How easily the cloth that moves with each node of a grid is moved: the equations of keepLengths for a node alone,
-// as if the other nodes stood still. O(particles + triangles) for a grid, once in a step.
+// as if the other nodes stood still. O(particles + pairs) for a grid, once in a step.
 void easeOfNodes(PatternGrid& grid,
-                 const JoinedPanels& cloth,
-                 double seconds) {
+                 const JoinedPanels& cloth) {
     std::ranges::fill(grid.easeOfNode, Symmetric3{});
-    NodesOfParticles found;
-    whatHolds(
-        cloth, seconds, [&](const auto& particles) { nodesOfParticles(found, grid, cloth, particles); },
-        [&](const auto& /*particles*/, const auto& ways, double stiffness) {
-            for (std::size_t n = 0; n < found.count; ++n) {
-                add(grid.easeOfNode[found.nodes[n].node], wayOfNode(found.nodes[n], ways), stiffness);
-            }
-        },
-        [&](const auto& /*particles*/, const auto& shares, double stiffness) {
-            for (std::size_t n = 0; n < found.count; ++n) {
-                double share = 0.0;
-                for (std::size_t i = 0; i < shares.size(); ++i) {
-                    share += found.nodes[n].shares[i] * shares[i];
-                }
-                addEachWay(grid.easeOfNode[found.nodes[n].node], share * share * stiffness);
-            }
-        });
+    pullsOnNodes(
+        grid, cloth, [](const PullTable::Block& block, uint32_t, uint32_t) { return block; },
+        [&](uint32_t node, double share, const PullsOnNodes& pulls) { add(grid.easeOfNode[node], pulls.ofNode[node], 2.0 * share); });
     for (Symmetric3& each : grid.easeOfNode) {
         each = inverseOf(each);
     }
@@ -835,11 +764,10 @@ void easeOfNodes(PatternGrid& grid,
 // The equations of keepLengths for the nodes of the coarsest grid all together, as they move each other through the cloth
 // and through its seams: each grid lies over one pattern piece, and this alone tells the solve that a pull goes on into
 // the next piece. A particle that is held moves along its plane only. Made ready to be solved (Cholesky).
-// O(particles + triangles + nodes³), once in a step.
+// O(particles + pairs + nodes³), once in a step.
 void joinNodes(NodesTogether& together,
-               const PatternGrid& grid,
-               const JoinedPanels& cloth,
-               double seconds) {
+               PatternGrid& grid,
+               const JoinedPanels& cloth) {
     const std::size_t size = 3 * grid.ofNode.size();
     std::vector<double>& rows = together.rows;
     std::ranges::fill(rows, 0.0);
@@ -847,61 +775,48 @@ void joinNodes(NodesTogether& together,
     for (const HeldOnPlane& held : cloth.stretch.onPlanes) {
         together.normals[held.particle] = held.plane.normal;
     }
-    NodesOfParticles found;
-    // Adds `block(n, m)`, what the found node n holds as the found node m moves, for each pair of them once: only what is
-    // under the diagonal is read.
-    const auto addBlocks = [&](const auto& block) {
-        for (std::size_t n = 0; n < found.count; ++n) {
-            for (std::size_t m = 0; m < found.count; ++m) {
-                if (found.nodes[m].node <= found.nodes[n].node) {
-                    block(n, m,
-                          rows.data() + (3 * static_cast<std::size_t>(found.nodes[n].node) * size) +
-                              (3 * static_cast<std::size_t>(found.nodes[m].node)));
+    const auto alongPlanes = [&](PullTable::Block block, uint32_t lower, uint32_t higher) {
+        // What the block has along the lower one's normal, down each column, and along the higher one's, in each row.
+        for (const auto& [normal, next, step] : {std::tuple{together.normals[lower], std::size_t{3}, std::size_t{1}},
+                                                 std::tuple{together.normals[higher], std::size_t{1}, std::size_t{3}}}) {
+            if (dot(normal, normal) <= 0.0) {
+                continue;
+            }
+            for (std::size_t line = 0; line < 3; ++line) {
+                double& x = block[line * step];
+                double& y = block[line * step + next];
+                double& z = block[line * step + 2 * next];
+                const Vec3 kept = Vec3{x, y, z} - normal * dot(normal, Vec3{x, y, z});
+                x = kept.x, y = kept.y, z = kept.z;
+            }
+        }
+        return block;
+    };
+    // Only what is under the diagonal is read, so only that is written, and on it what is there twice.
+    pullsOnNodes(grid, cloth, alongPlanes, [&](uint32_t node, double share, const PullsOnNodes& pulls) {
+        for (const uint32_t other : pulls.met) {
+            const std::array<double, 9>& pull = pulls.ofNode[other];
+            const auto at = [&](uint32_t row, uint32_t column) {
+                return rows.data() + 3 * static_cast<std::size_t>(row) * size + 3 * static_cast<std::size_t>(column);
+            };
+            if (other <= node) {
+                double* const to = at(node, other);
+                for (std::size_t i = 0; i < 3; ++i) {
+                    for (std::size_t j = 0; j < 3; ++j) {
+                        to[i * size + j] += share * pull[3 * i + j];
+                    }
+                }
+            }
+            if (node <= other) {
+                double* const to = at(other, node);
+                for (std::size_t i = 0; i < 3; ++i) {
+                    for (std::size_t j = 0; j < 3; ++j) {
+                        to[i * size + j] += share * pull[3 * j + i];
+                    }
                 }
             }
         }
-    };
-    std::array<Vec3, std::tuple_size_v<decltype(found.nodes)>> wayOf{};
-    const auto along = [&](const auto& particles, const auto& ways, double stiffness) {
-        auto freeWays = ways;
-        for (std::size_t i = 0; i < particles.size(); ++i) {
-            const Vec3 normal = together.normals[particles[i]];
-            freeWays[i] = ways[i] - normal * dot(normal, ways[i]);
-        }
-        for (std::size_t n = 0; n < found.count; ++n) {
-            wayOf[n] = wayOfNode(found.nodes[n], freeWays);
-        }
-        addBlocks([&](std::size_t n, std::size_t m, double* to) {
-            const Vec3 by = wayOf[n] * stiffness;
-            const Vec3 of = wayOf[m];
-            to[0] += by.x * of.x, to[1] += by.x * of.y, to[2] += by.x * of.z;
-            to += size;
-            to[0] += by.y * of.x, to[1] += by.y * of.y, to[2] += by.y * of.z;
-            to += size;
-            to[0] += by.z * of.x, to[1] += by.z * of.y, to[2] += by.z * of.z;
-        });
-    };
-    whatHolds(
-        cloth, seconds, [&](const auto& particles) { nodesOfParticles(found, grid, cloth, particles); }, along,
-        [&](const auto& particles, const auto& shares, double stiffness) {
-            std::array<Vec3, std::tuple_size_v<std::remove_cvref_t<decltype(shares)>>> ways;
-            const auto isHeld = [&](uint32_t particle) { return dot(together.normals[particle], together.normals[particle]) > 0.0; };
-            if (std::ranges::any_of(particles, isHeld)) {
-                for (const Vec3 axis : {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}}) {
-                    std::ranges::transform(shares, ways.begin(), [&](double share) { return axis * share; });
-                    along(particles, ways, stiffness);
-                }
-                return;
-            }
-            std::ranges::transform(shares, ways.begin(), [](double share) { return Vec3{share, 0, 0}; });
-            for (std::size_t n = 0; n < found.count; ++n) {
-                wayOf[n] = wayOfNode(found.nodes[n], ways);
-            }
-            addBlocks([&](std::size_t n, std::size_t m, double* to) {
-                const double amount = wayOf[n].x * wayOf[m].x * stiffness;
-                to[0] += amount, to[size + 1] += amount, to[2 * size + 2] += amount;
-            });
-        });
+    });
     for (std::size_t down = 0; down < size; ++down) {
         double* const its = rows.data() + down * size;
         const double own = its[down];
@@ -1326,15 +1241,14 @@ bool isInBalance(const JoinedPanels& cloth,
 }
 
 // Once for all parts of a step, and only for cloth that needs an iteration: the threads turn little in a step.
-// O(particles + triangles) for each grid.
-void makeGridsReady(JoinedPanels& cloth,
-                    double seconds) {
+// O(particles + pairs) for each grid.
+void makeGridsReady(JoinedPanels& cloth) {
     StretchSolve& solve = cloth.stretch;
     for (PatternGrid& grid : solve.grids) {
         if (&grid == &solve.grids.back() && !solve.coarsest.rows.empty()) {
-            joinNodes(solve.coarsest, grid, cloth, seconds);
+            joinNodes(solve.coarsest, grid, cloth);
         } else {
-            easeOfNodes(grid, cloth, seconds);
+            easeOfNodes(grid, cloth);
         }
     }
     solve.gridsReady = true;
@@ -1406,7 +1320,7 @@ int keepLengths(JoinedPanels& cloth,
             return 0;
         }
         if (settings.lengthPreconditioner == Preconditioner::Multigrid && !solve.gridsReady) {
-            makeGridsReady(cloth, seconds);
+            makeGridsReady(cloth);
         }
         precondition(cloth, settings.lengthPreconditioner);
         keepOnPlanes(solve.preconditioned, solve.onPlanes);
@@ -1590,7 +1504,7 @@ void moveParticles(JoinedPanels& cloth,
         strainTriangles(cloth, from, part);
         bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
         fillPulls(cloth, part);
-        particlesAlone(cloth.stretch.alone, cloth, part);
+        particlesAlone(cloth.stretch, cloth.masses);
         for (int round = 0; round < settings.mostPlaneRounds; ++round) {
             const int iterations = keepLengths(cloth, from, settings, part);
             ++stepInOut.lengthSolves;
@@ -1670,16 +1584,6 @@ void bendAnew(JoinedPanels& cloth,
               uint32_t triangle) {
     const JoinedPanel& panel = cloth.panels[cloth.panelOfTriangle[triangle]];
     TriangleBendAtRest& bend = cloth.bendsAtRest.triangles[triangle];
-    constexpr std::array<std::size_t, 3> ofItself{0, 3, 5};
-    const auto addToSides = [&](double times) {
-        for (std::size_t i = 0; i < 3; ++i) {
-            if (bend.sides[i] != TriangleBendAtRest::noSide) {
-                cloth.stiffnessOfSideAlone[bend.sides[i]] += times * bend.stiffness[ofItself[i]];
-                cloth.dampingOfSideAlone[bend.sides[i]] += times * bend.stiffness[ofItself[i]] * panel.dampingTime;
-            }
-        }
-    };
-    addToSides(-1.0);
     std::array<const BendResponse*, 3> responses{};
     std::array<BendResponse, 3> atSeams{};
     for (std::size_t i = 0; i < 3; ++i) {
@@ -1707,7 +1611,6 @@ void bendAnew(JoinedPanels& cloth,
         responses[i] = &atSeams[i];
     }
     bend.stiffness = bendOfTriangle(panel.bendStiffness, cloth.trianglesAtRest[triangle].area, responses);
-    addToSides(1.0);
 }
 
 // Whether the two sides of a seam are nearer to each other, at both ends of one of its sides, than that side is long. O(1).
@@ -1799,8 +1702,8 @@ void leaveOutParticles(JoinedPanels& cloth) {
     const auto shorten = [&](auto&... ofEach) { (ofEach.resize(kept), ...); };
     shorten(cloth.positions, cloth.velocities, cloth.aPointThere, cloth.shareOfPoint, cloth.masses, cloth.inverseMasses, cloth.pinned,
             cloth.areas, cloth.frictions, cloth.pressedOn, cloth.squeezed, cloth.positionsBefore, cloth.positionsAsPartBegan,
-            cloth.midPositions, cloth.midVelocities, cloth.airPushes, cloth.stretch.moves, cloth.stretch.alone, cloth.stretch.left,
-            cloth.stretch.preconditioned, cloth.stretch.direction, cloth.stretch.changed, cloth.stretch.nearestPlanes);
+            cloth.midPositions, cloth.midVelocities, cloth.airPushes, cloth.stretch.moves, cloth.stretch.holding, cloth.stretch.alone,
+            cloth.stretch.left, cloth.stretch.preconditioned, cloth.stretch.direction, cloth.stretch.changed, cloth.stretch.nearestPlanes);
     std::ranges::fill(cloth.shareOfPoint, 0.0);
     for (uint32_t& particle : cloth.particleOfPoint) {
         particle = newNumber[particle];
@@ -2455,6 +2358,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         }
         cloth.pressedOn.resize(count);
         cloth.squeezed.resize(count);
+        cloth.stretch.holding.resize(count);
         cloth.stretch.alone.resize(count);
         cloth.stretch.nearestPlanes.resize(count);
         cloth.stretch.onPlanes.reserve(count);
@@ -2553,19 +2457,6 @@ void SimulationWorld::prepareBends() {
         cloth.stretch.bent.resize(bends.sides.size());
         if (first) {
             cloth.turns.assign(bends.sides.size(), 0.0);
-        }
-        cloth.stiffnessOfSideAlone.assign(bends.sides.size(), 0.0);
-        cloth.dampingOfSideAlone.assign(bends.sides.size(), 0.0);
-        for (std::size_t t = 0; t < bends.triangles.size(); ++t) {
-            constexpr std::array<std::size_t, 3> ofItself{0, 3, 5};
-            const TriangleBendAtRest& triangle = bends.triangles[t];
-            for (std::size_t side = 0; side < 3; ++side) {
-                if (triangle.sides[side] != TriangleBendAtRest::noSide) {
-                    cloth.stiffnessOfSideAlone[triangle.sides[side]] += triangle.stiffness[ofItself[side]];
-                    cloth.dampingOfSideAlone[triangle.sides[side]] +=
-                        triangle.stiffness[ofItself[side]] * cloth.panels[cloth.panelOfTriangle[t]].dampingTime;
-                }
-            }
         }
         for (uint32_t t = 0; t < cloth.triangles.size(); ++t) {
             if (cloth.trianglesAtRest[t].area <= 0.0) {

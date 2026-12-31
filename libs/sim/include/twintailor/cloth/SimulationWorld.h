@@ -189,6 +189,14 @@ struct Symmetric3 {
     double xx = 0.0, xy = 0.0, xz = 0.0, yy = 0.0, yz = 0.0, zz = 0.0;
 };
 
+// How the nodes of a grid pull at one particle and its higher neighbours (PullTable): worked out for one particle after the
+// other.
+struct PullsOnNodes {
+    std::vector<std::array<double, 9>> ofNode;  // nothing but at `met`
+    std::vector<uint32_t> met;                  // nodes
+    std::vector<std::uint8_t> isMet;            // of each node
+};
+
 // Square grids laid over the patterns of the panels, one over each, for the multigrid preconditioner. A point of a panel
 // moves with the four nodes of the cell it lies in, by its shares of them (bilinear). The grids are each twice as coarse
 // as the last.
@@ -200,6 +208,7 @@ struct PatternGrid {
     std::vector<std::array<float, 4>> sharesOfFinerNode;
     std::vector<Symmetric3> easeOfNode;  // how easily the cloth that moves with a node is moved, each way
     std::vector<Vec3> ofNode;            // what the solve gathers at the nodes
+    PullsOnNodes pulls;
 };
 
 // What a particle may not go through, where the particle is: it stays where dot(normal, its position) is `level` or
@@ -268,7 +277,8 @@ struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as JoinedPanels::triangles
     std::vector<BentSide> bent;              // indexed as BendsAtRest::sides
     std::vector<Vec3> moves;                 // of each particle; kept from step to step, to start the next one from
-    std::vector<Symmetric3> alone;           // how easily each particle is moved, each way, as if its neighbours stood still
+    std::vector<Symmetric3> holding;         // of each particle, in g: what holds it each way as if its neighbours stood still
+    std::vector<Symmetric3> alone;           // how easily it is moved then: one over that
     std::vector<Vec3> left, preconditioned, direction, changed;
     std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one with few nodes
     NodesTogether coarsest;          // the last of them
@@ -360,8 +370,6 @@ struct JoinedPanels {
     std::vector<TriangleAtRest> trianglesAtRest;
     BendsAtRest bendsAtRest;    // its sides by their particles
     std::vector<double> turns;  // of each side
-    // erg for each rad²: what a side's triangles hold when it alone is turned; and that times their damping times.
-    std::vector<double> stiffnessOfSideAlone, dampingOfSideAlone;
 
     std::vector<SeamSide> seamSides;
     std::vector<uint32_t> seamSideOf;  // of each side: its place in `seamSides`, or notOfASeam
