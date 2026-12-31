@@ -109,12 +109,13 @@ struct SolverSettings {
     int mostSmallSteps = 32;
     // The lengths of cloth are worked out until what is left would move no particle by more than this in a part of a
     // step, or for this many iterations.
-    double lengthTolerance = 1e-4_cm;
+    double lengthTolerance = 3e-6_cm;
     int mostLengthIterations = 50;
     Preconditioner lengthPreconditioner = Preconditioner::Multigrid;
     // A plane lets go of a particle that the cloth lifts off it, and holds one that the solve of the lengths put through
     // it. The lengths are then solved again, up to this many times in a part of a step.
     int mostPlaneRounds = 4;
+    double planeTolerance = 1e-4_cm;  // what a plane or friction changes by less than this is let be
     // How far friction lets a particle be pulled from where it grips before it slides. Smaller holds cloth at rest
     // more exactly, and takes more rounds.
     double gripGives = 0.005_cm;
@@ -228,6 +229,15 @@ struct HeldOnPlane {
     double grip = 0.0;      // g: as a weight in the equations
 };
 
+// The nodes of the coarsest grid as they move each other, three numbers for each: a triangular matrix, row by row, with one
+// over what is on its diagonal. Empty where a garment has more pieces than that is worth: then each node moves alone.
+struct NodesTogether {
+    static constexpr std::size_t most = 200;  // nodes, as of 50 pieces: 15 ms in a step
+    std::vector<double> rows;
+    std::vector<double> moves;
+    std::vector<Vec3> normals;  // of each particle: of the plane it is held on, or nothing
+};
+
 // What the solve of the lengths works in (keepLengths).
 struct StretchSolve {
     std::vector<StrainedTriangle> strained;  // indexed as JoinedPanels::triangles
@@ -235,7 +245,8 @@ struct StretchSolve {
     std::vector<Vec3> moves;                 // of each particle; kept from step to step, to start the next one from
     std::vector<Symmetric3> alone;           // how easily each particle is moved, each way, as if its neighbours stood still
     std::vector<Vec3> left, preconditioned, direction, changed;
-    std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one cell over each whole pattern
+    std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one with few nodes
+    NodesTogether coarsest;          // the last of them
     // Kept from part to part and from step to step: cloth that lies on the floor or on the avatar is held by it from
     // the start of a solve, and the solve does not have to find that out again.
     std::vector<HeldOnPlane> onPlanes;

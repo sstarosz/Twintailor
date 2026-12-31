@@ -687,9 +687,9 @@ ValueField* AttributeEditor::field(OpId layer,
 
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return m_space[static_cast<std::size_t>(field)]; }
 
-const std::array<AttributeEditor::SimulationNumber, 17>& AttributeEditor::simulationNumbers() {
+const std::array<AttributeEditor::SimulationNumber, 18>& AttributeEditor::simulationNumbers() {
     using Stepped = session::SimulationSettings;
-    static const std::array<SimulationNumber, 17> numbers{{
+    static const std::array<SimulationNumber, 18> numbers{{
         {"Steps a second", "How many steps the cloth takes for a second of its time. A step is that part of a second long.", Unit::None,
          Limits::between(10.0, 1000.0), [](const Stepped& s) { return 1.0 / s.solver.deltaTime; },
          [](Stepped& s, double value) { s.solver.deltaTime = 1.0 / value; }},
@@ -714,6 +714,9 @@ const std::array<AttributeEditor::SimulationNumber, 17>& AttributeEditor::simula
          "the lengths are solved again, up to this many times.",
          Unit::None, Limits::wholeBetween(1.0, 100.0), [](const Stepped& s) { return static_cast<double>(s.solver.mostPlaneRounds); },
          [](Stepped& s, double value) { s.solver.mostPlaneRounds = static_cast<int>(value); }},
+        {"Plane tolerance", "What the floor, the avatar or friction would change of a particle's place by less than this is let be.",
+         Unit::Length, Limits::moreThanUpTo(0.0, 1.0), [](const Stepped& s) { return s.solver.planeTolerance; },
+         [](Stepped& s, double value) { s.solver.planeTolerance = value; }},
         {"Friction gives",
          "How far friction lets cloth be pulled from where it grips the floor before the cloth slides. Smaller holds cloth at rest "
          "more exactly and takes more floor rounds.",

@@ -328,6 +328,7 @@ void changeOfPulls(std::vector<Vec3>& changedOut,
 // another, never in a step.
 std::vector<PatternGrid> gridsOver(std::span<const PanelMesh* const> meshes) {
     constexpr std::size_t mostGrids = 16;
+    constexpr std::size_t fewNodes = 64;
     constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
     struct Pattern {
         const PanelMesh* mesh = nullptr;
@@ -349,7 +350,11 @@ std::vector<PatternGrid> gridsOver(std::span<const PanelMesh* const> meshes) {
     std::vector<PatternGrid> grids;
     std::vector<uint32_t> nodeOf;  // of a place in the whole grid over a pattern: its number among the nodes that carry cloth
     bool oneCellOverEach = patterns.empty();
-    for (double times = 2.0; grids.size() < mostGrids && !oneCellOverEach; times *= 2.0) {
+    // The last grid is solved with its nodes all together (joinNodes), which grids that are coarser yet add nothing to.
+    const auto isTheLast = [&] {
+        return oneCellOverEach || grids.size() == mostGrids || (!grids.empty() && grids.back().ofNode.size() <= fewNodes);
+    };
+    for (double times = 2.0; !isTheLast(); times *= 2.0) {
         PatternGrid grid;
         uint32_t nodes = 0;
         oneCellOverEach = true;
@@ -430,14 +435,19 @@ Vec3 operator*(const Symmetric3& m,
     return {m.xx * v.x + m.xy * v.y + m.xz * v.z, m.xy * v.x + m.yy * v.y + m.yz * v.z, m.xz * v.x + m.yz * v.y + m.zz * v.z};
 }
 
-// The simple preconditioner: every particle by itself, as if its neighbours stood still, each way it can move: cloth
-// that is not flat is stiff along its threads, which lie along no axis. O(particles + triangles).
-void particlesAlone(std::vector<Symmetric3>& aloneOut,
-                    const JoinedPanels& cloth,
-                    double seconds) {
-    for (std::size_t k = 0; k < aloneOut.size(); ++k) {
-        aloneOut[k] = {};
-        addEachWay(aloneOut[k], cloth.masses[k]);
+// What holds the cloth in keepLengths, as squares to be added up: `along(particles, ways, stiffness)` holds against the sum
+// of each particle's move along its way, and `eachWay(particles, shares, stiffness)` against the sum of their moves times
+// their shares, whichever way it goes. `meet(particles)` comes before all that is of the same particles. The
+// preconditioners are made of this. O(particles + triangles).
+template <class Meet, class Along, class EachWay>
+void whatHolds(const JoinedPanels& cloth,
+               double seconds,
+               const Meet& meet,
+               const Along& along,
+               const EachWay& eachWay) {
+    for (uint32_t k = 0; k < cloth.masses.size(); ++k) {
+        meet(std::array{k});
+        eachWay(std::array{k}, std::array{1.0}, cloth.masses[k]);
     }
     for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
         const TriangleAtRest& rest = cloth.trianglesAtRest[t];
@@ -445,35 +455,60 @@ void particlesAlone(std::vector<Symmetric3>& aloneOut,
         if (now.warpLength <= 0.0) {
             continue;
         }
+        const std::array<uint32_t, 3>& corners = cloth.triangles[t];
         const StiffnessInAStep stiffness = stiffnessInAStep(cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness, rest.area, seconds);
         const double acrossWarp = std::max(now.strain.warp, 0.0) / now.warpLength;
         const double acrossWeft = std::max(now.strain.weft, 0.0) / now.weftLength;
-        const std::array<std::array<double, 2>, 3> shares{
-            {{-rest.warpB - rest.warpC, -rest.weftB - rest.weftC}, {rest.warpB, rest.weftB}, {rest.warpC, rest.weftC}}};
-        for (std::size_t corner = 0; corner < 3; ++corner) {
-            const auto [ofWarp, ofWeft] = shares[corner];
-            Symmetric3& sum = aloneOut[cloth.triangles[t][corner]];
-            add(sum, now.alongWarp, stiffness.warp * ofWarp * ofWarp * (1.0 - acrossWarp));
-            add(sum, now.alongWeft, stiffness.weft * ofWeft * ofWeft * (1.0 - acrossWeft));
-            addEachWay(sum, stiffness.warp * ofWarp * ofWarp * acrossWarp + stiffness.weft * ofWeft * ofWeft * acrossWeft);
-            add(sum, now.shearByWarp * ofWarp + now.shearByWeft * ofWeft, stiffness.shear);
+        const std::array<double, 3> warp{-rest.warpB - rest.warpC, rest.warpB, rest.warpC};
+        const std::array<double, 3> weft{-rest.weftB - rest.weftC, rest.weftB, rest.weftC};
+        const auto ways = [&](Vec3 byWarp, Vec3 byWeft) {
+            return std::array{byWarp * warp[0] + byWeft * weft[0], byWarp * warp[1] + byWeft * weft[1],
+                              byWarp * warp[2] + byWeft * weft[2]};
+        };
+        meet(corners);
+        along(corners, ways(now.alongWarp, {}), stiffness.warp * (1.0 - acrossWarp));
+        along(corners, ways({}, now.alongWeft), stiffness.weft * (1.0 - acrossWeft));
+        along(corners, ways(now.shearByWarp, now.shearByWeft), stiffness.shear);
+        if (acrossWarp > 0.0) {
+            eachWay(corners, warp, stiffness.warp * acrossWarp);
+        }
+        if (acrossWeft > 0.0) {
+            eachWay(corners, weft, stiffness.weft * acrossWeft);
         }
     }
     for (std::size_t s = 0; s < cloth.stretch.bent.size(); ++s) {
         const SideAtRest& side = cloth.bendsAtRest.sides[s];
-        const auto& by = cloth.stretch.bent[s].turnsBy;
-        const double stiffness = cloth.stiffnessOfSideAlone[s] * seconds * seconds + cloth.dampingOfSideAlone[s] * seconds;
-        add(aloneOut[side.a], by[0], stiffness);
-        add(aloneOut[side.b], by[1], stiffness);
-        add(aloneOut[side.left], by[2], stiffness);
-        add(aloneOut[side.right], by[3], stiffness);
+        const std::array corners{side.a, side.b, side.left, side.right};
+        meet(corners);
+        along(corners, cloth.stretch.bent[s].turnsBy,
+              cloth.stiffnessOfSideAlone[s] * seconds * seconds + cloth.dampingOfSideAlone[s] * seconds);
     }
     for (const OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
-        for (const uint32_t end : {stitch.a, stitch.b}) {
-            add(aloneOut[end], stitch.fromAToB, (stitch.holdsAlong - stitch.holdsAcross) * seconds * seconds);
-            addEachWay(aloneOut[end], stitch.holdsAcross * seconds * seconds);
-        }
+        const std::array ends{stitch.a, stitch.b};
+        meet(ends);
+        along(ends, std::array{stitch.fromAToB * -1.0, stitch.fromAToB}, (stitch.holdsAlong - stitch.holdsAcross) * seconds * seconds);
+        eachWay(ends, std::array{-1.0, 1.0}, stitch.holdsAcross * seconds * seconds);
     }
+}
+
+// The simple preconditioner: every particle by itself, as if its neighbours stood still, each way it can move: cloth
+// that is not flat is stiff along its threads, which lie along no axis. O(particles + triangles).
+void particlesAlone(std::vector<Symmetric3>& aloneOut,
+                    const JoinedPanels& cloth,
+                    double seconds) {
+    std::ranges::fill(aloneOut, Symmetric3{});
+    whatHolds(
+        cloth, seconds, [](const auto&) {},
+        [&](const auto& particles, const auto& ways, double stiffness) {
+            for (std::size_t i = 0; i < particles.size(); ++i) {
+                add(aloneOut[particles[i]], ways[i], stiffness);
+            }
+        },
+        [&](const auto& particles, const auto& shares, double stiffness) {
+            for (std::size_t i = 0; i < particles.size(); ++i) {
+                addEachWay(aloneOut[particles[i]], shares[i] * shares[i] * stiffness);
+            }
+        });
     for (Symmetric3& each : aloneOut) {
         each = inverseOf(each);
     }
@@ -489,6 +524,17 @@ struct NodesOfParticles {
     std::array<NodeAndShares, 64> nodes;
     std::size_t count = 0;
 };
+
+// How what moves along `ways` moves as the node does by 1.
+template <std::size_t Count>
+Vec3 wayOfNode(const NodeAndShares& node,
+               const std::array<Vec3, Count>& ways) {
+    Vec3 way;
+    for (std::size_t i = 0; i < Count; ++i) {
+        way = way + ways[i] * node.shares[i];
+    }
+    return way;
+}
 
 // The nodes that move any of the particles. A particle that is a point of several panels moves with the nodes of all of
 // them, by as much less of each; one that nothing moves, with none. O(particles).
@@ -530,60 +576,139 @@ void nodesOfParticles(NodesOfParticles& nodesOut,
 }
 
 // How easily the cloth that moves with each node of a grid is moved: the equations of keepLengths for a node alone,
-// as if the other nodes stood still. O(particles + triangles) for a grid, once in a solve.
+// as if the other nodes stood still. O(particles + triangles) for a grid, once in a step.
 void easeOfNodes(PatternGrid& grid,
                  const JoinedPanels& cloth,
                  double seconds) {
     std::ranges::fill(grid.easeOfNode, Symmetric3{});
     NodesOfParticles found;
-    const auto nodesOf = [&](const auto& particles) {
-        nodesOfParticles(found, grid, cloth, particles);
-        return std::span<const NodeAndShares>(found.nodes.data(), found.count);
-    };
-    for (uint32_t k = 0; k < cloth.positions.size(); ++k) {
-        for (const auto& [node, shares] : nodesOf(std::array{k})) {
-            addEachWay(grid.easeOfNode[node], shares[0] * shares[0] * cloth.masses[k]);
-        }
-    }
-    for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
-        const TriangleAtRest& rest = cloth.trianglesAtRest[t];
-        const StrainedTriangle& now = cloth.stretch.strained[t];
-        if (now.warpLength <= 0.0) {
-            continue;
-        }
-        const StiffnessInAStep stiffness = stiffnessInAStep(cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness, rest.area, seconds);
-        const double acrossWarp = std::max(now.strain.warp, 0.0) / now.warpLength;
-        const double acrossWeft = std::max(now.strain.weft, 0.0) / now.weftLength;
-        for (const auto& [node, shares] : nodesOf(cloth.triangles[t])) {
-            // How much the triangle's threads change as the node moves by 1.
-            const double ofB = shares[1] - shares[0];
-            const double ofC = shares[2] - shares[0];
-            const double warp = ofB * rest.warpB + ofC * rest.warpC;
-            const double weft = ofB * rest.weftB + ofC * rest.weftC;
-            Symmetric3& ease = grid.easeOfNode[node];
-            add(ease, now.alongWarp, stiffness.warp * warp * warp * (1.0 - acrossWarp));
-            add(ease, now.alongWeft, stiffness.weft * weft * weft * (1.0 - acrossWeft));
-            addEachWay(ease, stiffness.warp * warp * warp * acrossWarp + stiffness.weft * weft * weft * acrossWeft);
-            add(ease, now.shearByWarp * warp + now.shearByWeft * weft, stiffness.shear);
-        }
-    }
-    for (std::size_t s = 0; s < cloth.stretch.bent.size(); ++s) {
-        const SideAtRest& side = cloth.bendsAtRest.sides[s];
-        const auto& by = cloth.stretch.bent[s].turnsBy;
-        const double stiffness = cloth.stiffnessOfSideAlone[s] * seconds * seconds + cloth.dampingOfSideAlone[s] * seconds;
-        for (const auto& [node, shares] : nodesOf(std::array{side.a, side.b, side.left, side.right})) {
-            // How much the side turns as the node moves by 1, each way.
-            add(grid.easeOfNode[node], by[0] * shares[0] + by[1] * shares[1] + by[2] * shares[2] + by[3] * shares[3], stiffness);
-        }
-    }
-    for (const OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
-        for (const auto& [node, shares] : nodesOf(std::array{stitch.a, stitch.b})) {
-            const double apart = shares[1] - shares[0];
-            addEachWay(grid.easeOfNode[node], apart * apart * stitch.stiffness * seconds * seconds);
-        }
-    }
+    whatHolds(
+        cloth, seconds, [&](const auto& particles) { nodesOfParticles(found, grid, cloth, particles); },
+        [&](const auto& /*particles*/, const auto& ways, double stiffness) {
+            for (std::size_t n = 0; n < found.count; ++n) {
+                add(grid.easeOfNode[found.nodes[n].node], wayOfNode(found.nodes[n], ways), stiffness);
+            }
+        },
+        [&](const auto& /*particles*/, const auto& shares, double stiffness) {
+            for (std::size_t n = 0; n < found.count; ++n) {
+                double share = 0.0;
+                for (std::size_t i = 0; i < shares.size(); ++i) {
+                    share += found.nodes[n].shares[i] * shares[i];
+                }
+                addEachWay(grid.easeOfNode[found.nodes[n].node], share * share * stiffness);
+            }
+        });
     for (Symmetric3& each : grid.easeOfNode) {
         each = inverseOf(each);
+    }
+}
+
+// The equations of keepLengths for the nodes of the coarsest grid all together, as they move each other through the cloth
+// and through its seams: each grid lies over one pattern piece, and this alone tells the solve that a pull goes on into
+// the next piece. A particle that is held moves along its plane only. Made ready to be solved (Cholesky).
+// O(particles + triangles + nodes³), once in a step.
+void joinNodes(NodesTogether& together,
+               const PatternGrid& grid,
+               const JoinedPanels& cloth,
+               double seconds) {
+    const std::size_t size = 3 * grid.ofNode.size();
+    std::vector<double>& rows = together.rows;
+    std::ranges::fill(rows, 0.0);
+    std::ranges::fill(together.normals, Vec3{});
+    for (const HeldOnPlane& held : cloth.stretch.onPlanes) {
+        together.normals[held.particle] = held.normal;
+    }
+    NodesOfParticles found;
+    // Adds `block(n, m)`, what the found node n holds as the found node m moves, for each pair of them once: only what is
+    // under the diagonal is read.
+    const auto addBlocks = [&](const auto& block) {
+        for (std::size_t n = 0; n < found.count; ++n) {
+            for (std::size_t m = 0; m < found.count; ++m) {
+                if (found.nodes[m].node <= found.nodes[n].node) {
+                    block(n, m,
+                          rows.data() + (3 * static_cast<std::size_t>(found.nodes[n].node) * size) +
+                              (3 * static_cast<std::size_t>(found.nodes[m].node)));
+                }
+            }
+        }
+    };
+    std::array<Vec3, std::tuple_size_v<decltype(found.nodes)>> wayOf{};
+    const auto along = [&](const auto& particles, const auto& ways, double stiffness) {
+        auto freeWays = ways;
+        for (std::size_t i = 0; i < particles.size(); ++i) {
+            const Vec3 normal = together.normals[particles[i]];
+            freeWays[i] = ways[i] - normal * dot(normal, ways[i]);
+        }
+        for (std::size_t n = 0; n < found.count; ++n) {
+            wayOf[n] = wayOfNode(found.nodes[n], freeWays);
+        }
+        addBlocks([&](std::size_t n, std::size_t m, double* to) {
+            const Vec3 by = wayOf[n] * stiffness;
+            const Vec3 of = wayOf[m];
+            to[0] += by.x * of.x, to[1] += by.x * of.y, to[2] += by.x * of.z;
+            to += size;
+            to[0] += by.y * of.x, to[1] += by.y * of.y, to[2] += by.y * of.z;
+            to += size;
+            to[0] += by.z * of.x, to[1] += by.z * of.y, to[2] += by.z * of.z;
+        });
+    };
+    whatHolds(
+        cloth, seconds, [&](const auto& particles) { nodesOfParticles(found, grid, cloth, particles); }, along,
+        [&](const auto& particles, const auto& shares, double stiffness) {
+            std::array<Vec3, std::tuple_size_v<std::remove_cvref_t<decltype(shares)>>> ways;
+            const auto isHeld = [&](uint32_t particle) { return dot(together.normals[particle], together.normals[particle]) > 0.0; };
+            if (std::ranges::any_of(particles, isHeld)) {
+                for (const Vec3 axis : {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}}) {
+                    std::ranges::transform(shares, ways.begin(), [&](double share) { return axis * share; });
+                    along(particles, ways, stiffness);
+                }
+                return;
+            }
+            std::ranges::transform(shares, ways.begin(), [](double share) { return Vec3{share, 0, 0}; });
+            for (std::size_t n = 0; n < found.count; ++n) {
+                wayOf[n] = wayOfNode(found.nodes[n], ways);
+            }
+            addBlocks([&](std::size_t n, std::size_t m, double* to) {
+                const double amount = wayOf[n].x * wayOf[m].x * stiffness;
+                to[0] += amount, to[size + 1] += amount, to[2 * size + 2] += amount;
+            });
+        });
+    for (std::size_t down = 0; down < size; ++down) {
+        double* const its = rows.data() + down * size;
+        const double own = its[down];
+        double left = own;
+        for (std::size_t across = 0; across < down; ++across) {
+            const double* const above = rows.data() + across * size;
+            its[across] = (its[across] - std::inner_product(above, above + across, its, 0.0)) * above[across];
+            left -= its[across] * its[across];
+        }
+        // One over the root. A node whose cloth cannot move that way is left where it is.
+        constexpr double rounding = 1e-10;
+        its[down] = left > own * rounding ? 1.0 / std::sqrt(left) : 0.0;
+    }
+}
+
+// What is gathered at the nodes becomes their moves, all together. O(nodes²).
+void moveTogether(std::vector<Vec3>& ofNodeInOut,
+                  NodesTogether& together) {
+    std::vector<double>& moves = together.moves;
+    const std::size_t size = moves.size();
+    for (std::size_t n = 0; n < ofNodeInOut.size(); ++n) {
+        moves[3 * n] = ofNodeInOut[n].x, moves[3 * n + 1] = ofNodeInOut[n].y, moves[3 * n + 2] = ofNodeInOut[n].z;
+    }
+    for (std::size_t down = 0; down < size; ++down) {
+        const double* const row = together.rows.data() + down * size;
+        moves[down] = (moves[down] - std::inner_product(row, row + down, moves.begin(), 0.0)) * row[down];
+    }
+    for (std::size_t down = size; down-- > 0;) {
+        const double* const row = together.rows.data() + down * size;
+        moves[down] *= row[down];
+        for (std::size_t across = 0; across < down; ++across) {
+            moves[across] -= row[across] * moves[down];
+        }
+    }
+    for (std::size_t n = 0; n < ofNodeInOut.size(); ++n) {
+        ofNodeInOut[n] = {moves[3 * n], moves[3 * n + 1], moves[3 * n + 2]};
     }
 }
 
@@ -888,7 +1013,8 @@ void addChangeOfGrips(std::span<Vec3> changedInOut,
 }
 
 // What is left of the equations, made into moves that are near the ones that would clear it: each particle by itself,
-// and with the multigrid preconditioner also each node of each grid by itself, all added. O(particles) for each grid.
+// and with the multigrid preconditioner also each node of each grid by itself and those of the coarsest together, all added.
+// O(particles) for each grid.
 void precondition(JoinedPanels& cloth,
                   Preconditioner preconditioner) {
     StretchSolve& solve = cloth.stretch;
@@ -928,6 +1054,10 @@ void precondition(JoinedPanels& cloth,
     // From the coarsest grid back: each node's own move, and what the coarser grids move it by.
     for (std::size_t g = solve.grids.size(); g-- > 0;) {
         PatternGrid& grid = solve.grids[g];
+        if (g + 1 == solve.grids.size() && !solve.coarsest.rows.empty()) {
+            moveTogether(grid.ofNode, solve.coarsest);
+            continue;
+        }
         for (std::size_t n = 0; n < grid.ofNode.size(); ++n) {
             Vec3 moved = grid.easeOfNode[n] * grid.ofNode[n];
             if (g + 1 < solve.grids.size()) {
@@ -1010,7 +1140,9 @@ int keepLengths(JoinedPanels& cloth,
         solve.left[stitch.a] = solve.left[stitch.a] + pull;
         solve.left[stitch.b] = solve.left[stitch.b] - pull;
     }
-    double offMost = 0.0;  // cm: how far what is left would take a particle
+    // cm²: how far what is left would still take a particle, as near as the preconditioner can tell. As if nothing but its
+    // weight held it, it would be 20 to 60 times as far, and the solve would go on long after the cloth is where it goes.
+    double offMost = 0.0;
     double before = 0.0;
     for (std::size_t k = 0; k < count; ++k) {
         if (cloth.inverseMasses[k] <= 0.0) {
@@ -1023,7 +1155,7 @@ int keepLengths(JoinedPanels& cloth,
     for (std::size_t k = 0; k < count; ++k) {
         solve.direction[k] = solve.preconditioned[k];
         before += dot(solve.left[k], solve.direction[k]);
-        offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * cloth.inverseMasses[k] * cloth.inverseMasses[k]);
+        offMost = std::max(offMost, dot(solve.preconditioned[k], solve.preconditioned[k]));
     }
     const double tolerance = settings.lengthTolerance * settings.lengthTolerance;
     int iterations = 0;
@@ -1049,7 +1181,7 @@ int keepLengths(JoinedPanels& cloth,
         keepOnPlanes(solve.preconditioned, solve.onPlanes);
         for (std::size_t k = 0; k < count; ++k) {
             now += dot(solve.left[k], solve.preconditioned[k]);
-            offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * cloth.inverseMasses[k] * cloth.inverseMasses[k]);
+            offMost = std::max(offMost, dot(solve.preconditioned[k], solve.preconditioned[k]));
         }
         const double turn = now / before;
         for (std::size_t k = 0; k < count; ++k) {
@@ -1166,13 +1298,6 @@ Moved moveParticles(JoinedPanels& cloth,
     double sum = 0.0;  // not finite if a position is not
     Moved moved{.smallSteps = parts};
     auto clock = std::chrono::steady_clock::now();
-    if (settings.lengthPreconditioner == Preconditioner::Multigrid) {
-        // The grids are made ready once for all parts of the step: the threads turn little in a step.
-        strainTriangles(cloth.stretch.strained, cloth.trianglesAtRest, cloth.positionsBefore, cloth.triangles);
-        for (PatternGrid& grid : cloth.stretch.grids) {
-            easeOfNodes(grid, cloth, part);
-        }
-    }
     for (int p = 0; p < parts; ++p) {
         if (p > 0) {
             std::swap(cloth.positions, cloth.positionsAsPartBegan);  // no copy
@@ -1200,7 +1325,7 @@ Moved moveParticles(JoinedPanels& cloth,
         moved.milliseconds[static_cast<std::size_t>(StepPart::WeightAndAir)] += millisecondsSince(clock);
         if (planesInReach) {
             const bool someAreUnder =
-                findNearestPlanes(cloth.stretch.nearestPlanes, from, environment, floorInReach, mostFall, settings.lengthTolerance);
+                findNearestPlanes(cloth.stretch.nearestPlanes, from, environment, floorInReach, mostFall, settings.planeTolerance);
             cloth.someAreUnder = p == 0 ? someAreUnder : cloth.someAreUnder;
             heldFollowPlanes(cloth.stretch.onPlanes, cloth.stretch.nearestPlanes);
             if (led) {
@@ -1221,6 +1346,16 @@ Moved moveParticles(JoinedPanels& cloth,
         strainTriangles(cloth.stretch.strained, cloth.trianglesAtRest, from, cloth.triangles);
         bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
         particlesAlone(cloth.stretch.alone, cloth, part);
+        if (p == 0 && settings.lengthPreconditioner == Preconditioner::Multigrid) {
+            // The grids are made ready once for all parts of the step: the threads turn little in a step.
+            for (PatternGrid& grid : cloth.stretch.grids) {
+                if (&grid == &cloth.stretch.grids.back() && !cloth.stretch.coarsest.rows.empty()) {
+                    joinNodes(cloth.stretch.coarsest, grid, cloth, part);
+                } else {
+                    easeOfNodes(grid, cloth, part);
+                }
+            }
+        }
         for (int round = 0; round < settings.mostPlaneRounds; ++round) {
             const int iterations = keepLengths(cloth, from, settings, part);
             ++moved.lengthSolves;
@@ -1228,11 +1363,11 @@ Moved moveParticles(JoinedPanels& cloth,
             moved.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
             moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
             std::vector<HeldOnPlane>& held = cloth.stretch.onPlanes;
-            const bool letGo = planesLetGo(held, cloth.stretch.alone, settings.lengthTolerance);
+            const bool letGo = planesLetGo(held, cloth.stretch.alone, settings.planeTolerance);
             const bool gripped = gripsChange(held, cloth.positions, cloth.stretch.moves, cloth.inverseMasses, cloth.frictions, cloth.drawn,
-                                             settings.gripGives, settings.lengthTolerance);
+                                             settings.gripGives, settings.planeTolerance);
             const bool more = planesInReach && planesHoldMore(held, cloth.stretch.nearestPlanes, cloth.positions, cloth.stretch.moves,
-                                                              cloth.inverseMasses, settings.lengthTolerance);
+                                                              cloth.inverseMasses, settings.planeTolerance);
             const bool others = letGo || gripped || more;
             moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
             if (!others) {
@@ -2085,6 +2220,12 @@ void SimulationWorld::prepare(ClothMotion motion) {
             meshes.push_back(panels[panel.panel].mesh.get());
         }
         cloth.stretch.grids = gridsOver(meshes);
+        cloth.stretch.coarsest = {};
+        if (!cloth.stretch.grids.empty() && cloth.stretch.grids.back().ofNode.size() <= NodesTogether::most) {
+            const std::size_t size = 3 * cloth.stretch.grids.back().ofNode.size();
+            cloth.stretch.coarsest = {
+                .rows = std::vector<double>(size * size), .moves = std::vector<double>(size), .normals = std::vector<Vec3>(count)};
+        }
         double fastestSquared = 0.0;
         for (uint32_t k = 0; k < count; ++k) {
             cloth.inverseMasses[k] = cloth.pinned[k] == 0 && cloth.masses[k] > 0.0 ? 1.0 / cloth.masses[k] : 0.0;
@@ -2210,7 +2351,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         if (cloth.someAreUnder) {
             auto clock = std::chrono::steady_clock::now();
             diagnostics.broughtOut += bringOut(cloth.positions, cloth.inverseMasses, cloth.triangles, m_scene.environment,
-                                               settings.comesOutAt * settings.deltaTime, settings.lengthTolerance);
+                                               settings.comesOutAt * settings.deltaTime, settings.planeTolerance);
             diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Repair)] += millisecondsSince(clock);
         }
         std::swap(cloth.positions, cloth.positionsBefore);  // no copy: where the particles are becomes where they were
