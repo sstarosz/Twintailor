@@ -20,6 +20,7 @@ namespace {
 struct Sheet {
     std::vector<Vec3> positions;
     std::vector<std::array<uint32_t, 3>> triangles;
+    std::vector<Vec2> middlesInPattern;
     double thickness = 0.1;
 };
 
@@ -39,7 +40,9 @@ Sheet sheet(int across,
     for (int j = 0; j < along; ++j) {
         for (int i = 0; i < across; ++i) {
             made.triangles.push_back({at(i, j), at(i + 1, j), at(i + 1, j + 1)});
+            made.middlesInPattern.push_back(Vec2{i + 2.0 / 3.0, j + 1.0 / 3.0} * size);
             made.triangles.push_back({at(i, j), at(i + 1, j + 1), at(i, j + 1)});
+            made.middlesInPattern.push_back(Vec2{i + 1.0 / 3.0, j + 2.0 / 3.0} * size);
         }
     }
     return made;
@@ -58,7 +61,7 @@ void shake(Sheet& sheetInOut,
 std::vector<ClothSurface> surfacesOf(const std::vector<Sheet>& sheets) {
     std::vector<ClothSurface> made;
     for (const Sheet& each : sheets) {
-        made.push_back({each.positions, each.triangles, {}, {&each.thickness, 1}});
+        made.push_back({each.positions, each.triangles, {}, {&each.thickness, 1}, each.middlesInPattern});
     }
     return made;
 }

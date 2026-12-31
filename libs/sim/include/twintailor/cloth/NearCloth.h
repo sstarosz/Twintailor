@@ -16,6 +16,7 @@ struct ClothSurface {
     std::span<const std::array<uint32_t, 3>> triangles;  // by their particles
     std::span<const uint32_t> pieceOfTriangle;           // none: all are of piece 0
     std::span<const double> thicknessOfPiece;            // cm, of each piece's fabric
+    std::span<const Vec2> middleOfTriangleInPattern;     // in its piece's flat pattern
 };
 
 // The two ways cloth meets cloth: a particle comes near a triangle, or a side of a triangle near a side of another.
@@ -43,7 +44,7 @@ public:
     // What a search is made of, for finding what is slow.
     enum class Stage : std::uint8_t {
         Boxes,      // a box round each triangle
-        Tree,       // the boxes in a tree
+        Tree,       // the boxes of the tree, round the triangles as they are now
         Meeting,    // the triangles whose boxes meet
         Measuring,  // their particles, triangles and sides: how near
     };
@@ -51,7 +52,8 @@ public:
 
     // Every pair that is nearer than its thickness and `beyondThickness` more, of all the surfaces together. A particle
     // with a triangle it is a corner of, and two sides that share a particle, are no pair.
-    // O(triangles x log triangles) for the boxes, and what the pairs take. Asks for memory only while the cloth grows.
+    // O(triangles) for the boxes, and what the pairs take; O(triangles x log triangles) once for cloth it has not seen
+    // or whose triangles are others, as after a seam shut. Asks for memory only then, and while the pairs get more.
     void find(std::span<const ClothSurface> surfaces,
               double beyondThickness);
 
@@ -71,7 +73,7 @@ private:
     struct Node {
         Box box;
         uint32_t first = 0, count = 0;  // its triangles in m_order, for a leaf
-        uint32_t left = 0, right = 0;   // nodes; 0 for a leaf
+        uint32_t left = 0, right = 0;   // nodes, both after it; 0 for a leaf
     };
     // A triangle with what measuring it needs, side by side in memory.
     struct Item {
@@ -96,14 +98,17 @@ private:
     std::vector<Known> m_known;
     std::vector<Item> m_items;
     std::vector<Box> m_boxes;      // of each item, wider by half of what it sees
-    std::vector<Vec3> m_middles;   // of each item's box
+    // A tree over the triangles of each piece of each surface, halved by where they lie in the piece's pattern: it is
+    // the same whatever the cloth has done, and so is the order of the pairs. Only its boxes are fitted in a search.
     std::vector<uint32_t> m_order;
     std::vector<Node> m_nodes;
+    std::vector<uint32_t> m_roots;
+    std::vector<Vec2> m_inPattern;  // of each item, while the trees are made
     std::vector<std::array<uint32_t, 2>> m_toDo;  // pairs of nodes
     std::vector<std::array<uint32_t, 2>> m_met;   // pairs of items, the lower first
     std::array<double, stages> m_milliseconds{};
 
-    void know(std::span<const ClothSurface> surfaces);
+    bool know(std::span<const ClothSurface> surfaces);
     uint32_t build(uint32_t first,
                    uint32_t count);
     void measure(const Item& one,

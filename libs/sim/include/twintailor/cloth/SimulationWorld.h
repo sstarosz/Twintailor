@@ -354,6 +354,7 @@ struct JoinedPanel {
 struct JoinedPanels {
     std::vector<JoinedPanel> panels;
     std::vector<double> thicknessOfPanel;  // cm
+    std::vector<Vec2> middlesInPattern;    // of each triangle, in its panel's flat pattern
     // The few points of panels that do not move which its own are sewn to.
     struct UnmovedPoint {
         uint32_t panel = 0;  // of the rest shape
@@ -458,6 +459,7 @@ private:
     NearCloth m_nearCloth;
     std::vector<ClothSurface> m_surfaces;
     std::vector<uint32_t> m_unmovedSurfaces;  // panels of the rest shape
+    std::vector<std::vector<Vec2>> m_unmovedMiddlesInPattern;  // of each of those, of its triangles
     bool m_bendsKnowThePins = true;  // false after a pin was added: the cloth beside held cloth bends otherwise
 
     ClothMotion motion() const;

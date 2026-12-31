@@ -109,7 +109,8 @@ bool meet(const Vec3& lowA,
 // Which triangle each particle and each side is measured for: the lowest it is of. Only when a surface's triangles are
 // not those of the last time, as after a seam shut. O(triangles x log triangles) then, O(triangles) to see that
 // nothing changed.
-void NearCloth::know(std::span<const ClothSurface> surfaces) {
+bool NearCloth::know(std::span<const ClothSurface> surfaces) {
+    bool others = m_known.size() != surfaces.size();
     m_known.resize(surfaces.size());
     m_rooms.resize(surfaces.size());
     std::vector<std::tuple<uint32_t, uint32_t, uint32_t, std::uint8_t>> sides;  // its two particles, its triangle, which side
@@ -119,6 +120,7 @@ void NearCloth::know(std::span<const ClothSurface> surfaces) {
         if (known.firstTriangleOfParticle.size() == surface.positions.size() && std::ranges::equal(known.triangles, surface.triangles)) {
             continue;
         }
+        others = true;
         known.triangles.assign(surface.triangles.begin(), surface.triangles.end());
         known.firstTriangleOfParticle.assign(surface.positions.size(), ofNone);
         known.sidesItIsFirstOf.assign(surface.triangles.size(), 0);
@@ -147,35 +149,31 @@ void NearCloth::know(std::span<const ClothSurface> surfaces) {
             }
         }
     }
+    return others;
 }
 
-// A tree of boxes over the triangles m_order[first] and the `count` after it: halved across the longest way of their
-// box until four or fewer are left.
+// A tree over the triangles m_order[first] and the `count` after it: halved across the longer way of where they lie in
+// their pattern until four or fewer are left. Its boxes are fitted later.
 uint32_t NearCloth::build(uint32_t first,
                           uint32_t count) {
     const auto made = static_cast<uint32_t>(m_nodes.size());
-    Box box = m_boxes[m_order[first]];
-    Vec3 low = m_middles[m_order[first]];
-    Vec3 high = low;
-    for (uint32_t i = first + 1; i < first + count; ++i) {
-        const Box& each = m_boxes[m_order[i]];
-        box.low = {std::min(box.low.x, each.low.x), std::min(box.low.y, each.low.y), std::min(box.low.z, each.low.z)};
-        box.high = {std::max(box.high.x, each.high.x), std::max(box.high.y, each.high.y), std::max(box.high.z, each.high.z)};
-        const Vec3& middle = m_middles[m_order[i]];
-        low = {std::min(low.x, middle.x), std::min(low.y, middle.y), std::min(low.z, middle.z)};
-        high = {std::max(high.x, middle.x), std::max(high.y, middle.y), std::max(high.z, middle.z)};
-    }
-    m_nodes.push_back({.box = box, .first = first, .count = count});
+    m_nodes.push_back({.box = {}, .first = first, .count = count});
     if (count <= 4) {
         return made;
     }
-    const Vec3 size = high - low;
-    const auto along = size.x >= size.y && size.x >= size.z ? &Vec3::x : size.y >= size.z ? &Vec3::y : &Vec3::z;
+    Vec2 low = m_inPattern[m_order[first]];
+    Vec2 high = low;
+    for (uint32_t i = first + 1; i < first + count; ++i) {
+        const Vec2& middle = m_inPattern[m_order[i]];
+        low = {std::min(low.x, middle.x), std::min(low.y, middle.y)};
+        high = {std::max(high.x, middle.x), std::max(high.y, middle.y)};
+    }
+    const auto along = high.x - low.x >= high.y - low.y ? &Vec2::x : &Vec2::y;
     const uint32_t half = count / 2;
-    // The triangle's own number decides between two at the same place, so the tree is the same on every computer.
+    // The triangle's own number decides between two at the same place.
     std::nth_element(m_order.begin() + first, m_order.begin() + first + half, m_order.begin() + first + count,
                      [&](uint32_t one, uint32_t other) {
-                         return std::pair{m_middles[one].*along, one} < std::pair{m_middles[other].*along, other};
+                         return std::pair{m_inPattern[one].*along, one} < std::pair{m_inPattern[other].*along, other};
                      });
     m_nodes[made].count = 0;
     const uint32_t left = build(first, half);
@@ -296,13 +294,12 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
     m_milliseconds = {};
     Clock::time_point clock = Clock::now();
     const auto done = [&](Stage stage) { addTime(m_milliseconds[static_cast<std::size_t>(stage)], clock); };
-    know(surfaces);
+    const bool others = know(surfaces);
     m_pairs.clear();
     m_met.clear();
     m_measured = 0;
     m_items.clear();
     m_boxes.clear();
-    m_middles.clear();
     // A box round each triangle, wider by half of what it sees: two that are near enough have boxes that meet.
     // O(triangles).
     for (uint32_t s = 0; s < surfaces.size(); ++s) {
@@ -327,20 +324,61 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
                                .particlesItIsFirstOf = m_known[s].particlesItIsFirstOf[t],
                                .sidesItIsFirstOf = m_known[s].sidesItIsFirstOf[t]});
             m_boxes.push_back({low - wider, high + wider});
-            m_middles.push_back((low + high) * 0.5);
         }
     }
     done(Stage::Boxes);
-    if (m_items.size() < 2) {
-        return;
+    if (others) {
+        // The trees anew: of each surface its triangles piece after piece, each piece with a tree of its own.
+        m_order.resize(m_items.size());
+        std::ranges::iota(m_order, 0U);
+        m_inPattern.clear();
+        m_nodes.clear();
+        m_roots.clear();
+        uint32_t first = 0;
+        for (const ClothSurface& surface : surfaces) {
+            m_inPattern.insert(m_inPattern.end(), surface.middleOfTriangleInPattern.begin(), surface.middleOfTriangleInPattern.end());
+            const auto end = first + static_cast<uint32_t>(surface.triangles.size());
+            const auto pieceOf = [&](uint32_t item) { return surface.pieceOfTriangle.empty() ? 0U : surface.pieceOfTriangle[item - first]; };
+            std::stable_sort(m_order.begin() + first, m_order.begin() + end,
+                             [&](uint32_t one, uint32_t other) { return pieceOf(one) < pieceOf(other); });
+            for (uint32_t from = first; from < end;) {
+                uint32_t to = from + 1;
+                while (to < end && pieceOf(m_order[to]) == pieceOf(m_order[from])) {
+                    ++to;
+                }
+                m_roots.push_back(build(from, to - from));
+                from = to;
+            }
+            first = end;
+        }
     }
-    m_order.resize(m_items.size());
-    std::ranges::iota(m_order, 0U);
-    m_nodes.clear();
-    build(0, static_cast<uint32_t>(m_items.size()));
+    // The boxes of the trees, from the leaves up: a branch comes before what it branches into. O(triangles).
+    for (std::size_t n = m_nodes.size(); n-- > 0;) {
+        Node& node = m_nodes[n];
+        if (node.count > 0) {
+            node.box = m_boxes[m_order[node.first]];
+            for (uint32_t i = node.first + 1; i < node.first + node.count; ++i) {
+                const Box& each = m_boxes[m_order[i]];
+                node.box.low = {std::min(node.box.low.x, each.low.x), std::min(node.box.low.y, each.low.y), std::min(node.box.low.z, each.low.z)};
+                node.box.high = {std::max(node.box.high.x, each.high.x), std::max(node.box.high.y, each.high.y),
+                                 std::max(node.box.high.z, each.high.z)};
+            }
+        } else {
+            const Box& left = m_nodes[node.left].box;
+            const Box& right = m_nodes[node.right].box;
+            node.box.low = {std::min(left.low.x, right.low.x), std::min(left.low.y, right.low.y), std::min(left.low.z, right.low.z)};
+            node.box.high = {std::max(left.high.x, right.high.x), std::max(left.high.y, right.high.y), std::max(left.high.z, right.high.z)};
+        }
+    }
     done(Stage::Tree);
-    // The tree against itself: two branches whose boxes do not meet hold no pair. Each two triangles are met once.
-    m_toDo.assign(1, {0U, 0U});
+    // Each tree against itself and against each other one: two branches whose boxes do not meet hold no pair. Each two
+    // triangles are met once.
+    m_toDo.clear();
+    for (std::size_t i = m_roots.size(); i-- > 0;) {
+        for (std::size_t j = m_roots.size(); j-- > i;) {
+            m_toDo.push_back({m_roots[i], m_roots[j]});
+        }
+    }
     while (!m_toDo.empty()) {
         const auto [a, b] = m_toDo.back();
         m_toDo.pop_back();
@@ -363,7 +401,9 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
             m_toDo.push_back({one.right, one.right});
             m_toDo.push_back({one.left, one.right});
             m_toDo.push_back({one.left, one.left});
-        } else if (one.count == 0) {
+        } else if (const Vec3 ofOne = one.box.high - one.box.low, ofOther = other.box.high - other.box.low;
+                   other.count > 0 || (one.count == 0 && std::max({ofOne.x, ofOne.y, ofOne.z}) >= std::max({ofOther.x, ofOther.y, ofOther.z}))) {
+            // The larger of the two is halved: boxes of a like size part soonest.
             m_toDo.push_back({one.right, b});
             m_toDo.push_back({one.left, b});
         } else {

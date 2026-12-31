@@ -2232,6 +2232,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
             const auto& [a, b, c] = mesh.triangles[t];
             cloth.triangles.push_back({a + firstPoint, b + firstPoint, c + firstPoint});
+            cloth.middlesInPattern.push_back((mesh.points[a] + mesh.points[b] + mesh.points[c]) * (1.0 / 3.0));
             // A third of every triangle hangs on each of its corners.
             const double third = std::abs(cross(mesh.points[b] - mesh.points[a], mesh.points[c] - mesh.points[a])) / 6.0;
             for (const uint32_t corner : cloth.triangles.back()) {
@@ -2385,10 +2386,15 @@ void SimulationWorld::prepare(ClothMotion motion) {
     }
     m_unmoved = std::move(motion);
     m_unmovedSurfaces.clear();
+    m_unmovedMiddlesInPattern.clear();
     m_surfaces.clear();
     for (uint32_t i = 0; i < panels.size(); ++i) {
         if (there(i) && !moves(i) && !panels[i].mesh->triangles.empty()) {
             m_unmovedSurfaces.push_back(i);
+            std::vector<Vec2>& middles = m_unmovedMiddlesInPattern.emplace_back();
+            for (const auto& [a, b, c] : panels[i].mesh->triangles) {
+                middles.push_back((panels[i].mesh->points[a] + panels[i].mesh->points[b] + panels[i].mesh->points[c]) * (1.0 / 3.0));
+            }
         }
     }
     takeInHand();
@@ -2513,11 +2519,12 @@ void SimulationWorld::findNearCloth(const SolverSettings& settings,
     auto clock = std::chrono::steady_clock::now();
     m_surfaces.clear();
     for (const JoinedPanels& cloth : m_cloths) {
-        m_surfaces.push_back({cloth.positions, cloth.triangles, cloth.panelOfTriangle, cloth.thicknessOfPanel});
+        m_surfaces.push_back({cloth.positions, cloth.triangles, cloth.panelOfTriangle, cloth.thicknessOfPanel, cloth.middlesInPattern});
     }
-    for (const uint32_t panel : m_unmovedSurfaces) {
+    for (std::size_t i = 0; i < m_unmovedSurfaces.size(); ++i) {
+        const uint32_t panel = m_unmovedSurfaces[i];
         const PanelMesh& mesh = *m_scene.restShape->panels[panel].mesh;
-        m_surfaces.push_back({m_unmoved.panels[panel].positions, mesh.triangles, {}, {&mesh.thickness, 1}});
+        m_surfaces.push_back({m_unmoved.panels[panel].positions, mesh.triangles, {}, {&mesh.thickness, 1}, m_unmovedMiddlesInPattern[i]});
     }
     m_nearCloth.find(m_surfaces, settings.clothSeenBeyondThickness);
     stepInOut.pairsMeasured = m_nearCloth.measured();
