@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <memory>
 #include <new>
+#include <numeric>
 #include <optional>
 #include <vector>
 
@@ -237,6 +238,28 @@ TEST_CASE("a seam that starts through an arm comes round it") {
     cloth.pinAll(cloth.upper);
     REQUIRE(cloth.stepUntilShut(120).stitchesClosing == 0);
     REQUIRE(cloth.widestStitch() == 0.0);
+}
+
+TEST_CASE("a point sewn to others of its own piece, as in a pleat and a dart, is shut with them soon and for good") {
+    // To the two beside it, where the cloth between them would stand as a strut, and to one a little farther off, where the
+    // cloth has to fold and the ends could swing past each other.
+    for (const std::vector<std::size_t>& others : {std::vector<std::size_t>{1, 2}, std::vector<std::size_t>{5}}) {
+        for (uint32_t point = 0; point < 40; point += 3) {
+            CAPTURE(point, others);
+            TwoPieces cloth(5_cm);
+            const PanelMesh& mesh = *cloth.restShape.panels[1].mesh;
+            std::vector<uint32_t> nearest(mesh.points.size());
+            std::ranges::iota(nearest, 0U);
+            std::ranges::sort(nearest, {}, [&](uint32_t other) { return length(mesh.points[other] - mesh.points[point]); });
+            for (const std::size_t other : others) {
+                cloth.restShape.stitches.push_back(Stitch{1, point, 1, nearest[other], {}});
+            }
+            cloth.restore(cloth.start);
+            cloth.pinTheTop();
+            REQUIRE(cloth.stepUntilShut(30).stitchesClosing == 0);
+            REQUIRE(cloth.widestStitch() == 0.0);
+        }
+    }
 }
 
 TEST_CASE("sewing pushes the cloth nowhere: its middle by weight stays") {

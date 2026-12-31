@@ -1077,11 +1077,14 @@ void moveBySolve(JoinedPanels& cloth,
 // holds its ends back across it, as any thread does that is under pull.
 // Drawn in whole it still gives a little, and cloth that is under pull would keep its ends that far apart. So it goes on
 // pulling as it did and as much more as they are still apart, part after part: that brings them together to any nearness.
+// The thread holds against a change of what is between its ends then as well, as long as `partsOfDamping` parts of a step:
+// a pull that grows and is not damped throws two ends past each other, to and fro, and they never meet.
 // O(open stitches that close).
 void drawThreads(JoinedPanels& cloth,
                  std::span<const Vec3> positions,
                  const SolverSettings& settings,
                  double seconds) {
+    constexpr double partsOfDamping = 3.0;
     for (OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
         const Vec3 between = positions[stitch.b] - positions[stitch.a];
         const double apart = length(between);
@@ -1105,7 +1108,7 @@ void drawThreads(JoinedPanels& cloth,
         const double pull = length(asked);
         stitch.pull = pull > mostPull ? asked * (mostPull / pull) : asked;
         stitch.pulledOn = stitch.pull;
-        stitch.holdsAlong = stitch.holdsAcross = stitch.stiffness;
+        stitch.holdsAlong = stitch.holdsAcross = stitch.stiffness * (1.0 + partsOfDamping);
     }
 }
 
@@ -1418,14 +1421,8 @@ void leaveOutParticles(JoinedPanels& cloth) {
     for (double& share : cloth.shareOfPoint) {
         share = 1.0 / share;
     }
-    for (uint32_t t = 0; t < cloth.triangles.size(); ++t) {
-        auto& [a, b, c] = cloth.triangles[t];
+    for (auto& [a, b, c] : cloth.triangles) {
         a = newNumber[a], b = newNumber[b], c = newNumber[c];
-        if ((a == b || b == c || c == a) && cloth.trianglesAtRest[t].area > 0.0) {
-            // Two of its corners are sewn to each other, as beside the tip of a dart: it has no cloth to show.
-            cloth.trianglesAtRest[t] = {};
-            bendAnew(cloth, t);
-        }
     }
     for (SideAtRest& side : cloth.bendsAtRest.sides) {
         side.a = newNumber[side.a], side.b = newNumber[side.b];
@@ -1447,6 +1444,36 @@ void leaveOutParticles(JoinedPanels& cloth) {
     newNumber.resize(kept);
 }
 
+// The particle that this one became, after the others it was sewn to. O(particles it became, one after the other).
+uint32_t oneOf(const JoinedPanels& cloth,
+               uint32_t particle) {
+    while (cloth.newNumber[particle] != particle) {
+        particle = cloth.newNumber[particle];
+    }
+    return particle;
+}
+
+// A triangle whose corners the pattern sews to each other, as beside the tip of a dart, has no cloth once they are shut.
+// It holds nothing from the start: as a strut between them it would keep them open. O(particles + triangles).
+void giveUpTrianglesSewnAway(JoinedPanels& cloth) {
+    std::ranges::iota(cloth.newNumber, 0U);
+    for (const OpenStitch& stitch : cloth.openStitches) {
+        const uint32_t a = oneOf(cloth, stitch.a);
+        const uint32_t b = oneOf(cloth, stitch.b);
+        cloth.newNumber[std::max(a, b)] = std::min(a, b);
+    }
+    for (uint32_t t = 0; t < cloth.triangles.size(); ++t) {
+        const auto& [a, b, c] = cloth.triangles[t];
+        const uint32_t oneOfA = oneOf(cloth, a);
+        const uint32_t oneOfB = oneOf(cloth, b);
+        const uint32_t oneOfC = oneOf(cloth, c);
+        if ((oneOfA == oneOfB || oneOfB == oneOfC || oneOfC == oneOfA) && cloth.trianglesAtRest[t].area > 0.0) {
+            cloth.trianglesAtRest[t] = {};
+            bendAnew(cloth, t);
+        }
+    }
+}
+
 // Sewing ends here, stitch by stitch: the two particles of each open stitch that met become one, for good, and the
 // stitch is gone. Of two that nothing moves none is moved: they stay two. O(open stitches), and O(particles +
 // triangles) in a step in which any met; nothing once all are shut.
@@ -1461,17 +1488,9 @@ void shutStitchesThatMet(JoinedPanels& cloth,
     if (std::ranges::none_of(cloth.openStitches, met)) {
         return;
     }
-    for (uint32_t k = 0; k < cloth.newNumber.size(); ++k) {
-        cloth.newNumber[k] = k;
-    }
-    const auto oneOf = [&](uint32_t particle) {
-        while (cloth.newNumber[particle] != particle) {
-            particle = cloth.newNumber[particle];
-        }
-        return particle;
-    };
+    std::ranges::iota(cloth.newNumber, 0U);
     for (OpenStitch& stitch : cloth.openStitches) {
-        stitch.a = oneOf(stitch.a), stitch.b = oneOf(stitch.b);
+        stitch.a = oneOf(cloth, stitch.a), stitch.b = oneOf(cloth, stitch.b);
         if (stitch.a != stitch.b && met(stitch)) {
             const auto [one, other] = std::minmax(stitch.a, stitch.b);
             becomeOne(cloth, one, other);
@@ -1479,7 +1498,7 @@ void shutStitchesThatMet(JoinedPanels& cloth,
         }
     }
     for (uint32_t& number : cloth.newNumber) {
-        number = oneOf(number);
+        number = oneOf(cloth, number);
     }
     leaveOutParticles(cloth);
     std::erase_if(cloth.openStitches, [](const OpenStitch& stitch) { return stitch.a == stitch.b; });
@@ -2080,6 +2099,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
     prepareBends();
     // The turns of the drape, and of cloth that has none yet as it is seen now.
     for (JoinedPanels& cloth : m_cloths) {
+        giveUpTrianglesSewnAway(cloth);
         shutStitchesThatMet(cloth, SolverSettings{}.seamMeets);
         for (const JoinedPanel& panel : cloth.panels) {
             const std::vector<double>& kept = motion.panels[panel.panel].turns;
