@@ -780,6 +780,49 @@ TEST_CASE("In the step, cloth whose pressure is far too weak still does not go t
     // these three, 99.8 %, 100 % and all of both ways is gone after 30 steps.
 }
 
+TEST_CASE("Cloth that was held back before it reached other cloth does not press on it",
+          "[protection]") {
+    // A pinned sheet, a smaller frozen one 3 mm over its middle, and a third that is thrown down at both. The pressure is as
+    // good as nothing, so the solve takes the third through both, and has it press on the pinned one. It is kept over the
+    // smaller one: there it never comes near the pinned one, and what the solve found there is no longer so.
+    SolverSettings settings;
+    settings.clothPushesBack = 1e-6;
+    Sheets three({{.height = 50.0_cm},
+                  {.height = 50.3_cm, .mobility = Mobility::Frozen, .side = 14.0_cm, .moved = {3.0_cm, 3.0_cm}},
+                  {.height = 51.0_cm, .velocity = {0, -300.0, 0}}});
+    three.environment.ground.enabled = false;
+    three.environment.gravity = {};
+    three.environment.air.density = 0.0;
+    three.begin();
+    for (uint32_t k = 0; k < three.at(0).size(); ++k) {
+        three.world.pin({three.restShape.panels[0].id, k});
+    }
+    bool pressedElsewhere = false;
+    std::size_t letGo = 0, heldFarFrom = 0;
+    for (int step = 0; step < 4; ++step) {
+        CAPTURE(step);
+        letGo += three.step(1, settings).pressuresLetGo;
+        const Shared<ClothSnapshot> now = three.world.snapshot();
+        const PanelMotion &pinned = now->motion.panels[0], &thrown = now->motion.panels[2];
+        for (std::size_t k = 0; k < pinned.positions.size(); ++k) {
+            const Vec3 at = pinned.positions[k];
+            // Of the third sheet, as far around as a triangle of each sheet reaches from this particle.
+            double lowest = 1e9;
+            for (const Vec3 each : thrown.positions) {
+                lowest = std::hypot(each.x - at.x, each.z - at.z) < 5.7_cm ? std::min(lowest, each.y) : lowest;
+            }
+            if (lowest > at.y + 0.2_cm) {
+                CAPTURE(k, lowest - at.y);
+                CHECK(pinned.pressedOn[k] == 0.0F);
+                ++heldFarFrom;
+            }
+            pressedElsewhere = pressedElsewhere || pinned.pressedOn[k] > 0.0F;
+        }
+    }
+    EXPECT((heldFarFrom > 0 && letGo > 0), "and there is such cloth, which the solver counts");
+    EXPECT((pressedElsewhere), "beside the smaller sheet it does press on it");
+}
+
 TEST_CASE("In the step, cloth that stops where it was not foreseen to is not gone through",
           "[protection]") {
     // Three sheets fall at one speed, 10 or 20 cm a step: one near the floor, two together 5 cm above it. Nothing is

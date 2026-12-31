@@ -229,6 +229,7 @@ struct Diagnostics {
     // Cloth on cloth, of the pairs the step began with (ClothContact).
     std::size_t contactsPressing = 0;   // that press as the step ends
     double clothPressesOnCloth = 0.0;   // dyn: all of them together, as the step ends
+    std::size_t pressuresLetGo = 0;     // in parts of the step: of places that a shortened way kept from each other
     int solvesForPressure = 0;          // solves of the lengths after which a pressure was still another
     std::size_t pairsThatSayTheSame = 0;  // near pairs that were no contact, because another pair stands for the same touch
     std::size_t contactsKnownAgain = 0;  // that began with the pressure they ended the step before with

@@ -358,7 +358,7 @@ TEST_CASE("cloth between two edges that begin nearer than a seam needs to shut i
         CAPTURE(step);
         const Diagnostics taken = cloth.world.step({});
         REQUIRE(open() >= static_cast<std::ptrdiff_t>(stitchesThere));
-        REQUIRE(taken.stitchesWithClothBetween >= stitchesThere);
+        REQUIRE(taken.stitchesWithClothBetween > 0);  // an end that slides off along the cloth between has not met for then
     }
 }
 

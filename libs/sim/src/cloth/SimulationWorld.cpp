@@ -1736,6 +1736,34 @@ void proposePart(std::span<JoinedPanels> cloths,
     }
 }
 
+// The pressure of a contact is what the solve found where it took the cloth. Where a way was shortened the cloth did not
+// come there, and a solve that ended before its pressures were settled may have them press on cloth that it had moved
+// apart. So two places that are farther apart than they need to be, where the cloth is now, do not press. How hard those
+// press that are as near as they need to be, or nearer, the next solve finds from what they press with now.
+// Returns how many press no more. O(contacts).
+std::size_t letGoOfPressure(std::span<ClothContact> contactsInOut,
+                            std::span<const JoinedPanels> cloths,
+                            double tolerance) {
+    std::size_t letGo = 0;
+    for (ClothContact& contact : contactsInOut) {
+        if (!(contact.pressure > 0.0)) {
+            continue;
+        }
+        double apart = -contact.thicknessLessUnmoved;
+        for (std::size_t i = 0; i < contact.shares.size(); ++i) {
+            if (contact.cloths[i] != ClothContact::doesNotMove) {
+                apart += contact.shares[i] * dot(contact.fromBToA, cloths[contact.cloths[i]].positions[contact.particles[i]]);
+            }
+        }
+        if (apart > tolerance) {
+            contact.pressure = 0.0;
+            contact.presses = false;
+            ++letGo;
+        }
+    }
+    return letGo;
+}
+
 // What the contacts of a step leave to be read, and to the next step. O(contacts).
 void endContacts(std::span<JoinedPanels> cloths,
                  std::span<ClothContact> contacts,
@@ -2762,6 +2790,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         }
         clock = std::chrono::steady_clock::now();
         keepClothFromCloth(p, parts, settings, diagnostics);
+        diagnostics.pressuresLetGo += letGoOfPressure(m_contacts, m_cloths, settings.thicknessTolerance);
         addTime(diagnostics, StepPart::Protection, clock);
         if (m_watcher) {
             m_watcher(Moved::ByAPart);
