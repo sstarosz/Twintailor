@@ -9,9 +9,13 @@
 #include <utility>
 #include <vector>
 
+#include "Expect.h"
+#include "twintailor/cloth/NearCloth.h"
+#include "twintailor/cloth/Protection.h"
 #include "twintailor/core/Math.h"
 
 using namespace twintailor;
+using namespace twintailor::cloth;
 
 namespace {
 
@@ -362,7 +366,189 @@ Moved particleAndFold(double height,
             .triangles = {{0, 1, 2}, {1, 0, 3}}};
 }
 
+// Cloth that flies with nothing but protection between it: no weight, no lengths, no pressure. Each piece goes on at its
+// speed whatever stopped it the part before, so what holds it apart is protection alone.
+struct Piece {
+    std::vector<Vec3> positions;
+    std::vector<std::array<uint32_t, 3>> triangles;
+    Vec3 velocity;  // cm/s
+    double thickness = 0.1;
+};
+
+// A square sheet of `squares` by `squares` of 2 cm, flat at a height, its first corner at `corner`.
+Piece sheetAt(Vec3 corner,
+              Vec3 velocity,
+              int squares = 3) {
+    Piece made{.velocity = velocity};
+    for (int j = 0; j <= squares; ++j) {
+        for (int i = 0; i <= squares; ++i) {
+            made.positions.push_back(corner + Vec3{2.0 * i, 0, 2.0 * j});
+        }
+    }
+    const auto at = [&](int i, int j) { return static_cast<uint32_t>(j * (squares + 1) + i); };
+    for (int j = 0; j < squares; ++j) {
+        for (int i = 0; i < squares; ++i) {
+            made.triangles.push_back({at(i, j), at(i + 1, j), at(i + 1, j + 1)});
+            made.triangles.push_back({at(i, j), at(i + 1, j + 1), at(i, j + 1)});
+        }
+    }
+    return made;
+}
+
+enum class Guard : std::uint8_t { Protected, Unprotected };
+
+struct Flown {
+    Met met;                       // by the check of the tests, over every part
+    double nearest = 1e9;          // cm, the least that any two places to protect were apart, at the end of any part
+    MovesShortened shortened;      // added up over the parts; largestCut the largest of any
+    std::vector<Piece> pieces;     // where they are at the end
+};
+
+// The pieces fly for so many parts of 1/240 s. Before each part the search runs anew, from where they are.
+Flown fly(std::vector<Piece> pieces,
+          int parts,
+          Guard guard = Guard::Protected,
+          double seenBeyondThickness = 0.5) {
+    constexpr double part = 1.0 / 240.0;
+    Flown flown;
+    NearCloth search;
+    Protection protection;
+    std::vector<std::vector<Vec3>> moves(pieces.size());
+    std::vector<std::vector<std::array<Vec2, 3>>> inPattern(pieces.size());
+    for (std::size_t s = 0; s < pieces.size(); ++s) {
+        for (const auto& [a, b, c] : pieces[s].triangles) {
+            const auto flat = [&](uint32_t k) { return Vec2{pieces[s].positions[k].x, pieces[s].positions[k].z}; };
+            inPattern[s].push_back({flat(a), flat(b), flat(c)});
+        }
+    }
+    const auto find = [&] {
+        std::vector<ClothSurface> surfaces;
+        for (std::size_t s = 0; s < pieces.size(); ++s) {
+            surfaces.push_back({pieces[s].positions, pieces[s].triangles, {}, {&pieces[s].thickness, 1}, inPattern[s], moves[s]});
+        }
+        search.find(surfaces, seenBeyondThickness);
+    };
+    for (int p = 0; p < parts; ++p) {
+        std::vector<SurfaceThatMoves> surfaces;
+        for (std::size_t s = 0; s < pieces.size(); ++s) {
+            moves[s].assign(pieces[s].positions.size(), pieces[s].velocity * part);
+            surfaces.push_back({pieces[s].positions, moves[s]});
+        }
+        find();
+        if (guard == Guard::Protected) {
+            const MovesShortened here = protection.shorten(search.pairsToProtect(), surfaces, 0.01, 0.9);
+            flown.shortened.pairsThatHold += here.pairsThatHold;
+            flown.shortened.particlesShortened += here.particlesShortened;
+            flown.shortened.cutOfAll += here.cutOfAll;
+            flown.shortened.largestCut = std::max(flown.shortened.largestCut, here.largestCut);
+            flown.shortened.pairsThatTouch += here.pairsThatTouch;
+        }
+        Moved moved;
+        for (std::size_t s = 0; s < pieces.size(); ++s) {
+            const auto first = static_cast<uint32_t>(moved.from.size());
+            for (std::size_t k = 0; k < pieces[s].positions.size(); ++k) {
+                moved.from.push_back(pieces[s].positions[k]);
+                pieces[s].positions[k] = pieces[s].positions[k] + moves[s][k];
+                moved.to.push_back(pieces[s].positions[k]);
+            }
+            for (const auto& [a, b, c] : pieces[s].triangles) {
+                moved.triangles.push_back({first + a, first + b, first + c});
+            }
+        }
+        const Met here = whatMet(moved);
+        flown.met.crossings += here.crossings;
+        flown.met.touches += here.touches;
+        flown.met.separations += here.separations;
+        flown.met.inOnePlane += here.inOnePlane;
+        for (std::vector<Vec3>& each : moves) {
+            std::ranges::fill(each, Vec3{});
+        }
+        find();
+        for (const PairToProtect& pair : search.pairsToProtect()) {
+            flown.nearest = std::min(flown.nearest, pair.distance);
+        }
+    }
+    flown.pieces = std::move(pieces);
+    return flown;
+}
+
+constexpr Met nothingMet{};
+
 }  // namespace
+
+TEST_CASE("Cloth that flies at cloth with nothing else to stop it does not go through it",
+          "[protection]") {
+    // 300 cm/s is 1.25 cm in a part: more than ten times what the fabrics need between them.
+    const Piece large{.positions = {{0, 0, 0}, {6, 0, 0}, {0, 0, 6}}, .triangles = {{0, 1, 2}}};
+    SECTION("a corner at a triangle") {
+        const Piece corner{.positions = {{1.5, 1, 1.5}, {2.5, 2, 1.5}, {1.5, 2, 2.5}}, .triangles = {{0, 1, 2}}, .velocity = {0, -300, 0}};
+        EXPECT((fly({large, corner}, 8, Guard::Unprotected).met.crossings > 0), "with no protection it goes through");
+        const Flown flown = fly({large, corner}, 40);
+        EXPECT((flown.met == nothingMet), "with protection nothing goes through, touches or lies in one plane");
+        EXPECT((flown.nearest > 0.009 && flown.nearest < 0.02), "it comes as near as is safe, and stays there");
+        EXPECT((std::ranges::all_of(flown.pieces[1].positions, [](Vec3 at) { return at.y > 0.009; })), "all of it is still above");
+    }
+    SECTION("a side at a side") {
+        const Piece below{.positions = {{-3, 0, 0}, {3, 0, 0}, {0, -4, 0}}, .triangles = {{0, 1, 2}}};
+        const Piece above{.positions = {{0.4, 1, -3}, {0.4, 1, 3}, {0.4, 5, 0}}, .triangles = {{0, 1, 2}}, .velocity = {0, -300, 0}};
+        EXPECT((fly({below, above}, 8, Guard::Unprotected).met.crossings > 0), "with no protection it goes through");
+        const Flown flown = fly({below, above}, 40);
+        EXPECT((flown.met == nothingMet), "with protection nothing goes through");
+        EXPECT((flown.nearest > 0.009 && flown.nearest < 0.02), "it comes as near as is safe, and stays there");
+    }
+    SECTION("two sheets at each other, both flying") {
+        const std::vector<Piece> sheets{sheetAt({0, 0, 0}, {0, 150, 0}), sheetAt({0.7, 1, 0.3}, {0, -150, 0})};
+        EXPECT((fly(sheets, 8, Guard::Unprotected).met.crossings > 0), "with no protection they go through");
+        const Flown flown = fly(sheets, 40);
+        EXPECT((flown.met == nothingMet), "with protection nothing goes through");
+        EXPECT((flown.nearest > 0.009 && flown.nearest < 0.02), "they come as near as is safe");
+        const double meet = (flown.pieces[0].positions[0].y + flown.pieces[1].positions[0].y) / 2.0;
+        EXPECT((std::abs(meet - 0.5) < 0.01), "and meet in the middle: each was held as much as the other");
+        EXPECT((flown.shortened.particlesShortened > 0 && flown.shortened.pairsThatHold > 0), "which is counted");
+    }
+    SECTION("the thinnest fabric: a tenth of a millimetre") {
+        std::vector<Piece> sheets{sheetAt({0, 0, 0}, {0, 150, 0}), sheetAt({0.7, 1, 0.3}, {0, -150, 0})};
+        sheets[0].thickness = sheets[1].thickness = 0.01;
+        const Flown flown = fly(sheets, 40);
+        EXPECT((flown.met == nothingMet), "nothing goes through");
+        EXPECT((flown.nearest > 0.0009 && flown.nearest < 0.002), "they come as near as a tenth of their thickness");
+    }
+}
+
+TEST_CASE("Protection takes nothing from cloth that does not come nearer",
+          "[protection]") {
+    SECTION("a sheet that slides over another, as near as their fabrics need") {
+        const Flown flown = fly({sheetAt({0, 0, 0}, {}), sheetAt({-3, 0.1, 0.5}, {200, 0, 0})}, 40);
+        EXPECT((flown.shortened.particlesShortened == 0), "no way is shortened");
+        EXPECT((std::abs(flown.pieces[1].positions[0].x - (-3 + 200.0 * 40 / 240)) < 1e-12), "it is where its speed takes it");
+    }
+    SECTION("two sheets that fly together, faster than the room between them a part") {
+        const Flown flown = fly({sheetAt({0, 0, 0}, {0, 300, 0}), sheetAt({0.7, 0.1, 0.3}, {0, 300, 0})}, 40);
+        // TODO(refactor/solver): the planes stand still, so the one behind is held to the room between them each part.
+        // The step takes the ways in the frame that goes with the cloth; this is what it is for.
+        EXPECT((flown.met == nothingMet), "nothing goes through");
+        EXPECT((flown.shortened.particlesShortened > 0), "the one behind is held back, with planes that stand still");
+    }
+    SECTION("two sheets that part") {
+        const Flown flown = fly({sheetAt({0, 0, 0}, {0, -300, 0}), sheetAt({0.7, 0.02, 0.3}, {0, 300, 0})}, 10);
+        EXPECT((flown.shortened.particlesShortened == 0), "no way is shortened");
+    }
+}
+
+TEST_CASE("Cloth that begins nearer than is safe is not pushed, and comes no nearer",
+          "[protection]") {
+    // Half of what is safe apart, and not through each other.
+    SECTION("at each other") {
+        const Flown flown = fly({sheetAt({0, 0, 0}, {}), sheetAt({0.7, 0.005, 0.3}, {0, -100, 0})}, 20);
+        EXPECT((flown.met == nothingMet), "nothing goes through");
+        EXPECT((std::abs(flown.pieces[1].positions[0].y - 0.005) < 1e-12), "the one that comes stays where it was");
+        EXPECT((flown.pieces[0].positions[0].y == 0.0), "and the other is not moved");
+    }
+    SECTION("apart") {
+        const Flown flown = fly({sheetAt({0, 0, 0}, {}), sheetAt({0.7, 0.005, 0.3}, {30, 100, 0})}, 20);
+        EXPECT((flown.shortened.particlesShortened == 0), "it leaves freely, sideways too");
+    }
+}
 
 TEST_CASE("The check of the tests tells what goes through from what touches and what leaves",
           "[protection]") {

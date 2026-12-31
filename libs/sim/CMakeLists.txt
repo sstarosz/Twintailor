@@ -18,6 +18,7 @@ twintailor_library(sim
         src/cloth/BuildScene.cpp
         src/cloth/Material.cpp
         src/cloth/NearCloth.cpp
+        src/cloth/Protection.cpp
         src/cloth/SimulationWorld.cpp
     DEPENDS twintailor::core
     PRIVATE_DEPENDS CDT::CDT Threads::Threads

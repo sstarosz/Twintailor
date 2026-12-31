@@ -25,50 +25,6 @@ double thicknessOf(const ClothSurface& surface,
     return surface.thicknessOfPiece[surface.pieceOfTriangle.empty() ? 0 : surface.pieceOfTriangle[triangle]];
 }
 
-// Where a triangle is nearest to a place: how much of each corner that point is. (Ericson, Real-Time Collision
-// Detection, 5.1.5.)
-std::array<double, 3> nearestOnTriangle(Vec3 place,
-                                        Vec3 a,
-                                        Vec3 b,
-                                        Vec3 c) {
-    const Vec3 ab = b - a;
-    const Vec3 ac = c - a;
-    const Vec3 ap = place - a;
-    const double d1 = dot(ab, ap);
-    const double d2 = dot(ac, ap);
-    if (d1 <= 0.0 && d2 <= 0.0) {
-        return {1.0, 0.0, 0.0};
-    }
-    const Vec3 bp = place - b;
-    const double d3 = dot(ab, bp);
-    const double d4 = dot(ac, bp);
-    if (d3 >= 0.0 && d4 <= d3) {
-        return {0.0, 1.0, 0.0};
-    }
-    const double vc = d1 * d4 - d3 * d2;
-    if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0) {
-        const double v = d1 / (d1 - d3);
-        return {1.0 - v, v, 0.0};
-    }
-    const Vec3 cp = place - c;
-    const double d5 = dot(ab, cp);
-    const double d6 = dot(ac, cp);
-    if (d6 >= 0.0 && d5 <= d6) {
-        return {0.0, 0.0, 1.0};
-    }
-    const double vb = d5 * d2 - d1 * d6;
-    if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0) {
-        const double w = d2 / (d2 - d6);
-        return {1.0 - w, 0.0, w};
-    }
-    const double va = d3 * d6 - d5 * d4;
-    if (va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0) {
-        const double w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-        return {0.0, 1.0 - w, w};
-    }
-    const double whole = va + vb + vc;
-    return {va / whole, vb / whole, vc / whole};
-}
 
 // Where two sides are nearest to each other, if that is between the ends of both: how far along each, from 0 to 1.
 // Sides that run the same way, and those nearest at an end, give nothing: there a particle and a triangle are the pair.
@@ -123,6 +79,50 @@ bool meet(const Vec3& lowA,
 }
 
 }  // namespace
+
+// Ericson, Real-Time Collision Detection, 5.1.5.
+std::array<double, 3> nearestOnTriangle(Vec3 place,
+                                        Vec3 a,
+                                        Vec3 b,
+                                        Vec3 c) {
+    const Vec3 ab = b - a;
+    const Vec3 ac = c - a;
+    const Vec3 ap = place - a;
+    const double d1 = dot(ab, ap);
+    const double d2 = dot(ac, ap);
+    if (d1 <= 0.0 && d2 <= 0.0) {
+        return {1.0, 0.0, 0.0};
+    }
+    const Vec3 bp = place - b;
+    const double d3 = dot(ab, bp);
+    const double d4 = dot(ac, bp);
+    if (d3 >= 0.0 && d4 <= d3) {
+        return {0.0, 1.0, 0.0};
+    }
+    const double vc = d1 * d4 - d3 * d2;
+    if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0) {
+        const double v = d1 / (d1 - d3);
+        return {1.0 - v, v, 0.0};
+    }
+    const Vec3 cp = place - c;
+    const double d5 = dot(ab, cp);
+    const double d6 = dot(ac, cp);
+    if (d6 >= 0.0 && d5 <= d6) {
+        return {0.0, 0.0, 1.0};
+    }
+    const double vb = d5 * d2 - d1 * d6;
+    if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0) {
+        const double w = d2 / (d2 - d6);
+        return {1.0 - w, 0.0, w};
+    }
+    const double va = d3 * d6 - d5 * d4;
+    if (va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0) {
+        const double w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        return {0.0, 1.0 - w, w};
+    }
+    const double whole = va + vb + vc;
+    return {va / whole, vb / whole, vc / whole};
+}
 
 // Which triangle each particle and each side is measured for: the lowest it is of. Which sides are at the border of
 // their piece: those that no other triangle of the piece has, or not at the same place of the pattern, as the two legs
@@ -487,6 +487,7 @@ void NearCloth::measureToProtect(const Item& one,
                                  double beyondThickness) {
     const bool ofOneSurface = one.surface == other.surface;
     const double seen = seenBy(one, other, beyondThickness);
+    const double thickness = (one.thickness + other.thickness) / 2.0;
     for (const auto& [a, b] : {std::pair{&one, &other}, std::pair{&other, &one}}) {
         for (std::size_t k = 0; k < 3; ++k) {
             const uint32_t particle = a->corners[k];
@@ -504,7 +505,8 @@ void NearCloth::measureToProtect(const Item& one,
                                             .surfaceA = a->surface,
                                             .surfaceB = b->surface,
                                             .particles = {particle, b->corners[0], b->corners[1], b->corners[2]},
-                                            .distance = distance});
+                                            .distance = distance,
+                                            .thickness = thickness});
             }
         }
     }
@@ -529,7 +531,8 @@ void NearCloth::measureToProtect(const Item& one,
                                             .surfaceA = one.surface,
                                             .surfaceB = other.surface,
                                             .particles = {a0, a1, b0, b1},
-                                            .distance = distance});
+                                            .distance = distance,
+                                            .thickness = thickness});
             }
         }
     }

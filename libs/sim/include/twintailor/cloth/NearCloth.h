@@ -65,7 +65,14 @@ struct PairToProtect {
     uint32_t surfaceA = 0, surfaceB = 0;
     std::array<uint32_t, 4> particles{};  // A's particle and B's three, or A's two and B's two
     double distance = 0.0;                // cm, between the nearest places of the two as the search found them
+    double thickness = 0.0;               // cm, that the two fabrics need between them: half of each
 };
+
+// Where a triangle is nearest to a place: how much of each corner that point is. O(1).
+std::array<double, 3> nearestOnTriangle(Vec3 place,
+                                        Vec3 a,
+                                        Vec3 b,
+                                        Vec3 c);
 
 class NearCloth {
 public:
