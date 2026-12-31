@@ -12,6 +12,8 @@
 #include <ranges>
 #include <utility>
 
+#include <emmintrin.h>
+
 #include "../Arranging.h"
 #include "../Locator.h"
 #include "../SpotsBefore.h"
@@ -529,20 +531,38 @@ void changeOfPulls(std::vector<Vec3>& changedOut,
                    const JoinedPanels& cloth) {
     const PullTable& pulls = cloth.stretch.pulls;
     std::ranges::fill(changedOut, Vec3{});
+    // Two numbers at once: x and y together, z beside them. What the higher particle pulls at the lower one is added up for each
+    // row of the blocks, and across the row only when all pairs of the particle are done.
+    struct Three {
+        __m128d xy = _mm_setzero_pd(), z = _mm_setzero_pd();
+        double sum() const { return _mm_cvtsd_f64(_mm_add_sd(_mm_add_sd(xy, _mm_unpackhi_pd(xy, xy)), z)); }
+    };
     for (std::size_t k = 0; k < of.size(); ++k) {
-        const Vec3 own = of[k];
-        Vec3 changed = changedOut[k] + own * cloth.masses[k];
+        const __m128d ownXy = _mm_loadu_pd(&of[k].x);
+        const __m128d ownZ = _mm_load_sd(&of[k].z);
+        std::array<Three, 3> rows;
         for (uint32_t pair = pulls.firstPair[k]; pair < pulls.firstPair[k + 1]; ++pair) {
             const PullTable::Block& block = pulls.blocks[pair];
-            const Vec3 away = of[pulls.higher[pair]] - own;
-            changed.x += block[0] * away.x + block[1] * away.y + block[2] * away.z;
-            changed.y += block[3] * away.x + block[4] * away.y + block[5] * away.z;
-            changed.z += block[6] * away.x + block[7] * away.y + block[8] * away.z;
+            const Vec3& higher = of[pulls.higher[pair]];
+            const __m128d awayXy = _mm_sub_pd(_mm_loadu_pd(&higher.x), ownXy);
+            const __m128d awayZ = _mm_sub_sd(_mm_load_sd(&higher.z), ownZ);
+            const std::array<Three, 3> away{Three{.xy = _mm_unpacklo_pd(awayXy, awayXy)}, Three{.xy = _mm_unpackhi_pd(awayXy, awayXy)},
+                                            Three{.xy = _mm_unpacklo_pd(awayZ, awayZ)}};
             Vec3& other = changedOut[pulls.higher[pair]];
-            other.x -= block[0] * away.x + block[3] * away.y + block[6] * away.z;
-            other.y -= block[1] * away.x + block[4] * away.y + block[7] * away.z;
-            other.z -= block[2] * away.x + block[5] * away.y + block[8] * away.z;
+            __m128d otherXy = _mm_loadu_pd(&other.x);
+            __m128d otherZ = _mm_load_sd(&other.z);
+            for (std::size_t row = 0; row < 3; ++row) {
+                const __m128d xy = _mm_loadu_pd(&block[3 * row]);
+                const __m128d z = _mm_load_sd(&block[3 * row + 2]);
+                rows[row].xy = _mm_add_pd(rows[row].xy, _mm_mul_pd(xy, awayXy));
+                rows[row].z = _mm_add_sd(rows[row].z, _mm_mul_sd(z, awayZ));
+                otherXy = _mm_sub_pd(otherXy, _mm_mul_pd(xy, away[row].xy));
+                otherZ = _mm_sub_sd(otherZ, _mm_mul_sd(z, away[row].xy));
+            }
+            _mm_storeu_pd(&other.x, otherXy);
+            _mm_store_sd(&other.z, otherZ);
         }
+        const Vec3 changed = changedOut[k] + of[k] * cloth.masses[k] + Vec3{rows[0].sum(), rows[1].sum(), rows[2].sum()};
         changedOut[k] = cloth.inverseMasses[k] > 0.0 ? changed : Vec3{};  // nothing moves a pinned particle
     }
 }
