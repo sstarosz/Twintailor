@@ -6,7 +6,9 @@
 //   const cloth::Diagnostics diagnostics = world.step({});
 //   const cloth::Shared<cloth::ClothSnapshot> snapshot = world.snapshot();
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <numeric>
@@ -214,19 +216,20 @@ struct Plane {
     bool squeezed = false;
 };
 
-// A particle that a plane holds: it stays where dot(normal, its position) is `level`. A plane pushes and never pulls,
+// A particle that a plane holds: it stays on the plane. A plane pushes and never pulls,
 // so it holds a particle only while the cloth presses the particle on it.
 // Friction holds the particle where it grips the plane, as a spring that gives a little: it pulls the particle back by
 // `grip` for each cm, and never with more than the fabric's friction times what presses the particle on (Coulomb).
 // Pulled harder the particle slides, and where it grips follows it.
 struct HeldOnPlane {
     uint32_t particle = 0;
-    Vec3 normal;  // 1 long, to the side the particle stays on
-    double level = 0.0_cm;
-    bool squeezed = false;  // Plane::squeezed: it is not let go
-    double left = 0.0;      // of the equations along the normal, in g cm: under 0 while the cloth presses the particle on
-    Vec3 gripsAt;           // on the plane
-    double grip = 0.0;      // g: as a weight in the equations
+    Plane plane;        // a squeezed one does not let go
+    double left = 0.0;  // of the equations along the normal, in g cm: under 0 while the cloth presses the particle on
+    Vec3 gripsAt;       // on the plane
+    double grip = 0.0;  // g: as a weight in the equations
+
+    // How hard the particle is pressed on the plane, in g cm. Between two parts of the skin it is pressed both ways.
+    double pressing() const { return plane.squeezed ? std::abs(left) : std::max(0.0, -left); }
 };
 
 // The nodes of the coarsest grid as they move each other, three numbers for each: a triangular matrix, row by row, with one

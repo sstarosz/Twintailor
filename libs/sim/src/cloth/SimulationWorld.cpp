@@ -614,7 +614,7 @@ void joinNodes(NodesTogether& together,
     std::ranges::fill(rows, 0.0);
     std::ranges::fill(together.normals, Vec3{});
     for (const HeldOnPlane& held : cloth.stretch.onPlanes) {
-        together.normals[held.particle] = held.normal;
+        together.normals[held.particle] = held.plane.normal;
     }
     NodesOfParticles found;
     // Adds `block(n, m)`, what the found node n holds as the found node m moves, for each pair of them once: only what is
@@ -719,7 +719,7 @@ bool planesLetGo(std::vector<HeldOnPlane>& heldInOut,
                  std::span<const Symmetric3> alone,
                  double tolerance) {
     return std::erase_if(heldInOut, [&](const HeldOnPlane& held) {
-               return !held.squeezed && held.left * dot(held.normal, alone[held.particle] * held.normal) > tolerance;
+               return !held.plane.squeezed && held.left * dot(held.plane.normal, alone[held.particle] * held.plane.normal) > tolerance;
            }) > 0;
 }
 
@@ -743,10 +743,9 @@ bool gripsChange(std::span<HeldOnPlane> heldInOut,
                  double tolerance) {
     bool changed = false;
     for (HeldOnPlane& held : heldInOut) {
-        const double far = length(alongPlane(positions[held.particle] + moves[held.particle] - held.gripsAt, held.normal));
-        const double pressedOn = held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left);
+        const double far = length(alongPlane(positions[held.particle] + moves[held.particle] - held.gripsAt, held.plane.normal));
         const double friction = drawn[held.particle] != 0 ? 0.0 : frictions[held.particle];
-        const double grip = friction * pressedOn / std::max(far, gives);
+        const double grip = friction * held.pressing() / std::max(far, gives);
         changed = changed || std::abs(grip - held.grip) * far * inverseMasses[held.particle] > tolerance;
         held.grip = grip;
     }
@@ -766,11 +765,7 @@ bool planesHoldMore(std::vector<HeldOnPlane>& heldInOut,
         const Vec3 lands = positions[k] + moves[k];
         if (const double over = dot(plane.normal, lands) - plane.level;
             (over < -tolerance || (plane.squeezed && over > tolerance)) && inverseMasses[k] > 0.0) {
-            heldInOut.push_back({.particle = static_cast<uint32_t>(k),
-                                 .normal = plane.normal,
-                                 .level = plane.level,
-                                 .squeezed = plane.squeezed,
-                                 .gripsAt = lands - plane.normal * over});
+            heldInOut.push_back({.particle = static_cast<uint32_t>(k), .plane = plane, .gripsAt = lands - plane.normal * over});
         }
     }
     return heldInOut.size() != before;
@@ -975,9 +970,7 @@ void heldFollowPlanes(std::vector<HeldOnPlane>& heldInOut,
                       std::span<const Plane> nearest) {
     std::erase_if(heldInOut, [&](const HeldOnPlane& held) { return !std::isfinite(nearest[held.particle].level); });
     for (HeldOnPlane& held : heldInOut) {
-        held.normal = nearest[held.particle].normal;
-        held.level = nearest[held.particle].level;
-        held.squeezed = nearest[held.particle].squeezed;
+        held.plane = nearest[held.particle];
     }
 }
 
@@ -986,7 +979,7 @@ void gripsFollow(std::span<HeldOnPlane> heldInOut,
                  std::span<const Vec3> positions,
                  double gives) {
     for (HeldOnPlane& held : heldInOut) {
-        const Vec3 pulled = alongPlane(positions[held.particle] - held.gripsAt, held.normal);
+        const Vec3 pulled = alongPlane(positions[held.particle] - held.gripsAt, held.plane.normal);
         if (const double far = length(pulled); far > gives) {
             held.gripsAt = held.gripsAt + pulled * (1.0 - gives / far);
         }
@@ -997,7 +990,7 @@ void gripsFollow(std::span<HeldOnPlane> heldInOut,
 void keepOnPlanes(std::span<Vec3> vectorsInOut,
                   std::span<const HeldOnPlane> held) {
     for (const HeldOnPlane& each : held) {
-        vectorsInOut[each.particle] = alongPlane(vectorsInOut[each.particle], each.normal);
+        vectorsInOut[each.particle] = alongPlane(vectorsInOut[each.particle], each.plane.normal);
     }
 }
 
@@ -1006,9 +999,9 @@ void leaveToPlanes(std::span<Vec3> leftInOut,
                    std::span<HeldOnPlane> heldInOut) {
     for (HeldOnPlane& each : heldInOut) {
         Vec3& left = leftInOut[each.particle];
-        const double along = dot(left, each.normal);
+        const double along = dot(left, each.plane.normal);
         each.left += along;
-        left = left - each.normal * along;
+        left = left - each.plane.normal * along;
     }
 }
 
@@ -1017,7 +1010,7 @@ void addChangeOfGrips(std::span<Vec3> changedInOut,
                       std::span<const Vec3> moves,
                       std::span<const HeldOnPlane> held) {
     for (const HeldOnPlane& each : held) {
-        changedInOut[each.particle] = changedInOut[each.particle] + alongPlane(moves[each.particle], each.normal) * each.grip;
+        changedInOut[each.particle] = changedInOut[each.particle] + alongPlane(moves[each.particle], each.plane.normal) * each.grip;
     }
 }
 
@@ -1107,7 +1100,7 @@ int keepLengths(JoinedPanels& cloth,
     // A particle on a plane is moved to it, and from there on only along it.
     for (HeldOnPlane& held : solve.onPlanes) {
         Vec3& move = solve.moves[held.particle];
-        move = move + held.normal * (held.level - dot(held.normal, cloth.positions[held.particle] + move));
+        move = move + held.plane.normal * (held.plane.level - dot(held.plane.normal, cloth.positions[held.particle] + move));
         held.left = 0.0;
     }
     // What is left: the pulls of the cloth as the part begins, and what a particle's weight times its fall asks for,
@@ -1122,7 +1115,7 @@ int keepLengths(JoinedPanels& cloth,
     }
     for (const HeldOnPlane& held : solve.onPlanes) {
         solve.left[held.particle] =
-            solve.left[held.particle] - alongPlane(asPartBegan[held.particle] - held.gripsAt, held.normal) * held.grip;
+            solve.left[held.particle] - alongPlane(asPartBegan[held.particle] - held.gripsAt, held.plane.normal) * held.grip;
     }
     for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
         const StrainedTriangle& now = solve.strained[t];
@@ -1390,10 +1383,10 @@ Moved moveParticles(JoinedPanels& cloth,
     std::ranges::fill(cloth.squeezed, std::uint8_t{0});
     for (const HeldOnPlane& held : cloth.stretch.onPlanes) {
         // What is left along the normal is the push times part²; 1 Pa is 10 dyn/cm².
-        const double push = (held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left)) / (part * part);
+        const double push = held.pressing() / (part * part);
         cloth.pressedOn[held.particle] = static_cast<float>(push / cloth.areas[held.particle] * 0.1);
-        cloth.squeezed[held.particle] = held.squeezed ? 1 : 0;
-        moved.squeezed += held.squeezed ? 1 : 0;
+        cloth.squeezed[held.particle] = held.plane.squeezed ? 1 : 0;
+        moved.squeezed += held.plane.squeezed ? 1 : 0;
     }
     cloth.lowestHeight = lowestHeight;
     cloth.fastestSpeed = std::sqrt(fastestSquared);
