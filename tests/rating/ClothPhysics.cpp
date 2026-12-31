@@ -56,12 +56,13 @@ namespace {
 constexpr double gravity = 981.0;          // cm/s²
 constexpr cloth::Air air{};                // the still air cloth moves in
 constexpr const char* usualSizes = "2,1";  // cm between particles
-constexpr double seamGathers = 1000.0;     // cm/s²: how fast a closing seam gathers speed (seamPull in the solver)
-constexpr double drawnIn = 25.0;           // cm/s: how fast a seam closes at least, a rule of ours, to be a setting of the solver
-constexpr int framesShown = 30;            // of cloth that moves slowly; more are kept while it moves fast
-constexpr double movesAFrame = 1.0;        // cm: the way of any particle after which the next frame is kept
-constexpr double hardlyMoves = 0.05;       // cm: cloth that has moved less than this shows nothing new
-constexpr double kept = 100.0;             // places are kept for the page in tenths of a mm: layers lie half a mm apart
+// How fast a closing seam gathers speed, and how fast it closes at least: no physics but the solver's settings.
+constexpr double seamGathers = cloth::SolverSettings{}.seamGathers;
+constexpr double drawnIn = cloth::SolverSettings{}.seamClosesAt;
+constexpr int framesShown = 30;       // of cloth that moves slowly; more are kept while it moves fast
+constexpr double movesAFrame = 1.0;   // cm: the way of any particle after which the next frame is kept
+constexpr double hardlyMoves = 0.05;  // cm: cloth that has moved less than this shows nothing new
+constexpr double kept = 100.0;        // places are kept for the page in tenths of a mm: layers lie half a mm apart
 
 // One question: the right answer, what the solver gave, and how far off still earns half of the points.
 // The time of what never came about: it is worth no points, and the page says "never".
@@ -74,10 +75,10 @@ struct Asked {
     std::string what;
     double right = 0.0, got = 0.0, halfAt = 1.0;
     std::string unit;
-    bool atMost = false;           // less than the right answer is as good
-    bool onTheWay = false;         // of the time before the cloth is sewn and at rest: shown, but not in the set-up's points
-    double within = 0.0;           // so far off is as good as right
-    std::string shownOnlyBecause;  // not empty: shown, but not in the set-up's points, and this is why
+    bool atMost = false;             // less than the right answer is as good
+    bool onTheWay = false;           // of the time before the cloth is sewn and at rest: shown, but not in the set-up's points
+    double within = 0.0;             // so far off is as good as right
+    std::string shownOnlyBecause{};  // not empty: shown, but not in the set-up's points, and this is why
     double off() const { return std::max(0.0, (atMost ? got - right : std::abs(got - right)) - within); }
     double points() const { return std::isfinite(got) ? 100.0 * std::pow(0.5, off() / halfAt) : 0.0; }
 };
@@ -114,10 +115,10 @@ struct Moment {
 };
 
 struct Case {
-    std::string test;   // the kind of scene, which the page takes its camera from
-    std::string group;  // the group it is in on the page
-    std::string title;  // of the test on the page, which the set-ups that ask one question share
-    std::string label;  // what tells it from the others of its test
+    std::string test;     // the kind of scene, which the page takes its camera from
+    std::string group;    // the group it is in on the page
+    std::string title;    // of the test on the page, which the set-ups that ask one question share
+    std::string label{};  // what tells it from the others of its test
     std::string name;
     bool endsByChance = false;   // a hair more between particles and the cloth goes another way: one size of it says little
     bool nextMilestone = false;  // asks for what the program does not do yet: in a score of its own, and in no other
@@ -152,9 +153,6 @@ struct Case {
 std::vector<std::string> waitsFor(const Case& made) {
     const auto asks = [&](Property property) { return std::ranges::contains(made.properties, property); };
     std::vector<std::string> parts;
-    if (!made.stitches.empty() || asks(Property::Seam)) {
-        parts.emplace_back("seams");
-    }
     if (asks(Property::OnItself) || asks(Property::OnCloth)) {
         parts.emplace_back("cloth against cloth");
     }
@@ -374,10 +372,18 @@ public:
         m_world.moveGrab(to);
     }
     void letGo() { m_world.endGrab(); }
+    // A panel that was held whole is let go.
+    void release(uint32_t panel) {
+        std::erase(m_pinnedPanels, panel);
+        place(m_now->motion, {});
+    }
     double seconds() const { return m_now->motion.seconds; }
     double fastest() const { return m_last.largestMove / solverSettings.deltaTime; }  // cm per second, over the last step
     bool sound() const { return m_last.finite; }
-    // TODO(refactor/solver): the world does not say yet whether its seams are still closing.
+    // Stitches that are not shut yet: those a step still works on, and those between cloth that nothing moves.
+    std::size_t stitchesClosing() const { return m_last.stitchesClosing; }
+    std::size_t stitchesWaiting() const { return m_last.stitchesWaiting; }
+    std::size_t particles() const { return m_last.particles; }
     void hold(int point) { m_held = point; }  // of all points: a hand holds it; -1: none
     // The drape as a file keeps it, given to the world anew.
     void saveAndLoad() { place(m_now->motion, {}); }
@@ -396,10 +402,11 @@ private:
     // The cloth as given, with these panels waiting where they are.
     void place(cloth::ClothMotion state,
                const std::vector<uint32_t>& waiting) {
-        cloth::ClothRestShape model{.stitches = m_mesh.stitches};
+        cloth::ClothRestShape model{.panels = {}, .stitches = m_mesh.stitches};
         for (uint32_t p = 0; p < m_meshes.size(); ++p) {
             model.panels.push_back({.id = m_mesh.panels[p].panel,
                                     .mesh = m_meshes[p],
+                                    .arrangement = {},
                                     .wearOrder = m_wearOrders[p],
                                     .mobility = std::ranges::contains(waiting, p) ? cloth::Mobility::Excluded : cloth::Mobility::Dynamic});
         }
@@ -553,33 +560,60 @@ std::vector<Vec3> outline(const Laid& laid,
     return {laid.middle - a - b, laid.middle + a - b, laid.middle + a + b, laid.middle - a + b, laid.middle - a - b};
 }
 
+// A piece of a strip: how long it is, and its stiffness and its weight, each in any unit that all the pieces share so
+// that stiffness / weight is in cm³.
+struct StripPiece {
+    double length, stiffness, weight;
+};
+
 // A strip that bends under its own weight, however far: held at one end, where it runs `from` degrees up from level, to
-// the right. `bend` is its stiffness beside its weight, in cm³. How sharply its free end would still be bent is tried
-// out until it is not bent at all. A strip that can stand upright does.
-std::vector<Vec3> bentLine(double bend,
-                           double length,
+// the right. Where two pieces are joined the moment is the same in both, so the softer one is bent more sharply there.
+// How hard its held end is turned is tried out until its free end is not bent at all. A strip that can stand upright does.
+std::vector<Vec3> bentLine(const std::vector<StripPiece>& pieces,
                            double from) {
-    constexpr int parts = 2000;
-    const double step = length / parts;
+    constexpr int parts = 2000;  // of each piece
+    double weight = 0.0;
+    double softest = 1e30;
+    double length = 0.0;
+    for (const StripPiece& piece : pieces) {
+        weight += piece.weight * piece.length, length += piece.length, softest = std::min(softest, piece.stiffness);
+    }
     std::vector<Vec3> line;
-    const auto draw = [&](double bent) {
+    const auto draw = [&](double moment) {
         line.assign(1, {});
         double angle = -from * pi / 180.0;  // downwards from level
-        for (int i = 0; i < parts; ++i) {
-            const double middle = angle + bent * step / 2.0;
-            const double pull = (length - (i + 0.5) * step) * std::cos(middle) / bend * step;
-            line.push_back(line.back() + Vec3{std::cos(middle), -std::sin(middle), 0} * step);
-            angle += (bent - pull / 2.0) * step, bent -= pull;
+        double carried = weight;            // of what is further out
+        double found = 0.0;                 // on the way already: over 0 if it is turned too hard, under 0 if too little
+        for (const StripPiece& piece : pieces) {
+            const double step = piece.length / parts;
+            for (int i = 0; i < parts; ++i) {
+                const double middle = angle + moment / piece.stiffness * step / 2.0;
+                const double less = (carried - piece.weight * step / 2.0) * std::cos(middle) * step;
+                line.push_back(line.back() + Vec3{std::cos(middle), -std::sin(middle), 0} * step);
+                angle += (moment - less / 2.0) / piece.stiffness * step, moment -= less, carried -= piece.weight * step;
+                // It never hangs further than straight down, and is bent one way all along: past either, more or less of
+                // a turn at its held end brings it round again and again.
+                if (found == 0.0 && (angle > pi / 2.0 || moment < 0.0)) {
+                    found = angle > pi / 2.0 ? 1.0 : -1.0;
+                }
+            }
         }
-        return bent;
+        return found == 0.0 ? moment : found;
     };
-    double few = 1e-6;
-    double many = length * length / bend;
+    double few = 1e-6 * softest;
+    double many = length * weight;
     for (int i = 0; i < 60; ++i) {
         const double middle = (few + many) / 2.0;
         (draw(middle) < 0.0 ? few : many) = middle;
     }
     return line;
+}
+
+// The same for a strip of one piece: `bend` is its stiffness beside its weight, in cm³.
+std::vector<Vec3> bentLine(double bend,
+                           double length,
+                           double from) {
+    return bentLine({{.length = length, .stiffness = bend, .weight = 1.0}}, from);
 }
 
 // The same for a strip much longer than it bends round in, held `from` degrees up from level. Drawn from its free end,
@@ -3837,6 +3871,303 @@ Case carrying(double heavy,
     return made;
 }
 
+constexpr const char* sewnAdded = "2026-12-31 02:20";
+
+// A fabric of the set-ups that sew one to another.
+struct Sewn {
+    std::string name;
+    Fabric fabric;
+};
+
+// Two pieces, each 20 cm of the strip's length, are sewn into one strip and hang: each gets longer as its own fabric
+// does under what hangs below it. The seam hands the whole pull on, and gives nothing itself.
+Case sewnHung(const Sewn& above,
+              const Sewn& below,
+              double particles) {
+    constexpr double tall = hungTall / 2.0;
+    // For the weight of each cm² below, times the length it pulls at (see longerByItsWeight).
+    const auto longer = [](const Fabric& fabric, double carries) {
+        return tall * fabric.stretchWarp / 100.0 / 100.0 * (carries + fabric.weight * 1e-4 * tall / 2.0);
+    };
+    const double ofUpper = longer(above.fabric, below.fabric.weight * 1e-4 * tall);
+    const double ofLower = longer(below.fabric, 0.0);
+    Case made{.test = "sewn",
+              .group = "seams",
+              .title = "Two fabrics sewn, hung",
+              .label = above.name + " above " + below.name,
+              .name = above.name + " cloth with " + below.name + " cloth sewn below it, hung",
+              .particles = particles,
+              .properties = {Property::Seam, Property::Stretch},
+              .added = sewnAdded,
+              .says = "Two heavy pieces are sewn into one strip, which hangs. Each should get longer as its own fabric does for what hangs "
+                      "below: the upper one by " +
+                      words("%.2f", ofUpper) + " cm, the lower one by " + words("%.2f", ofLower) +
+                      " cm, to the dashed lines. The seam should give nothing."};
+    Setup setup;
+    OpRef<Rect> upper;
+    OpRef<Rect> lower;
+    constexpr double apart = 1.0;
+    const PanelId a = setup.sheet(hungWide, tall, setup.document.add(above.fabric), particles,
+                                  {{0, hungTop - tall / 2.0, 0}, {1, 0, 0}, {0, 1, 0}}, &upper);
+    const PanelId b = setup.sheet(hungWide, tall, setup.document.add(below.fabric), particles,
+                                  {{0, hungTop - tall * 1.5 - apart, 0}, {1, 0, 0}, {0, 1, 0}}, &lower);
+    setup.document.add(Seam::between({a, upper.bottom()}, {b, lower.top()}));
+    Bench bench(setup, made, 300);
+    pinUpperEdge(bench);
+    bench.step(300);
+    const auto edge = [&](uint32_t panel, double end) {
+        double sum = 0.0;
+        int on = 0;
+        for (uint32_t i = 0; i < bench.at(panel).size(); ++i) {
+            if (std::abs(bench.flat()[panel][i].y - end * tall / 2.0) < 0.01) {
+                sum += bench.at(panel)[i].y, ++on;
+            }
+        }
+        return sum / on;
+    };
+    const double seam = edge(0, -1.0);
+    made.asked.push_back({"upper piece longer by", ofUpper, hungTop - seam - tall, std::max(0.05, ofUpper * 0.1), "cm"});
+    made.asked.push_back({"lower piece longer by", ofLower, seam - edge(1, -1.0) - tall, std::max(0.05, ofLower * 0.1), "cm"});
+    made.asked.push_back({"widest stitch at the end", 0, bench.widestStitch() * 10.0, openStitch, "mm"});
+    made.asked.push_back({"stitches the solver still works on at the end", 0, static_cast<double>(bench.stitchesClosing()), 1, ""});
+    askAtRest(made, bench);
+    const double seamAt = hungTop - tall - ofUpper;
+    for (const double height : {seamAt, seamAt - tall - ofLower}) {
+        made.right.push_back({{-hungWide / 2.0 - 1.0, height, 0}, {hungWide / 2.0 + 1.0, height, 0}});
+    }
+    return made;
+}
+
+// Two pieces are sewn into one strip that sticks out over an edge, the seam on the way: each bends as its own fabric
+// does, and the seam hands on what turns it.
+Case sewnDroops(const Sewn& inner,
+                const Sewn& outer,
+                double length,
+                double particles) {
+    Case made{
+        .test = "sewn",
+        .group = "seams",
+        .title = "Two fabrics sewn, over an edge",
+        .label = inner.name + ", then " + outer.name,
+        .name = inner.name + " sewn to " + outer.name + ", over an edge",
+        .particles = particles,
+        .properties = {Property::Seam, Property::Stiffness},
+        .added = sewnAdded,
+        .says =
+            "Two fabrics are sewn into one strip, which is held flat up to an edge and sticks out over it, with the seam half way out. Each half should bend as its own fabric does, along the dashed line: the seam should be no hinge and no stiff bar, and neither fabric should become like the other."};
+    constexpr double held = 6.0;
+    constexpr double wide = 8.0;
+    const double half = length / 2.0;
+    Setup setup;
+    OpRef<Rect> first;
+    OpRef<Rect> second;
+    const PanelId a = setup.sheet(held + half, wide, setup.document.add(inner.fabric), particles,
+                                  {{(half - held) / 2.0, 100, 0}, {1, 0, 0}, {0, 0, -1}}, &first);
+    const PanelId b =
+        setup.sheet(half, wide, setup.document.add(outer.fabric), particles, {{half * 1.5 + 0.05, 100, 0}, {1, 0, 0}, {0, 0, -1}}, &second);
+    setup.document.add(Seam::between({a, first.right()}, {b, second.left()}));
+    rowOnTheLine(setup, a, {first.bottom(), held / (held + half)}, {first.top(), half / (held + half)});
+    Bench bench(setup, made, 480);
+    for (uint32_t i = 0; i < bench.at(0).size(); ++i) {
+        if (bench.at(0)[i].x < 0.01) {
+            bench.pin(0, i);
+        }
+    }
+    bench.step(480);
+    const auto piece = [&](const Fabric& fabric) {
+        return StripPiece{.length = half, .stiffness = bendOf(fabric.stiffnessWarp, 1.0), .weight = fabric.weight};
+    };
+    const std::vector<Vec3> line = bentLine({piece(inner.fabric), piece(outer.fabric)}, 0);
+    std::vector<std::pair<double, Vec3>> strip;
+    for (uint32_t p = 0; p < 2; ++p) {
+        for (uint32_t i = 0; i < bench.at(p).size(); ++i) {
+            strip.emplace_back(bench.flat()[p][i].x + (p ? half * 1.5 : (half - held) / 2.0), bench.at(p)[i] - Vec3{0, 100, 0});
+        }
+    }
+    std::erase_if(strip, [](const auto& each) { return each.first < 0.0; });
+    askOnLine(made, "furthest it is from the dashed line", line, length, strip);
+    // The outer end alone: of a stiff piece it says how far the soft one before it lets it turn.
+    double end = 0.0;
+    int ends = 0;
+    for (const auto& [along, at] : strip) {
+        if (along > length - 0.01) {
+            end -= at.y, ++ends;
+        }
+    }
+    made.asked.push_back({"way its end droops", -line.back().y, end / ends, std::max(0.1, -line.back().y * 0.1), "cm"});
+    askAtRest(made, bench);
+    showLine(made, line, [&](Vec3 at) { return at + Vec3{0, 100, wide / 2.0}; });
+    return made;
+}
+
+// A sheet in one piece, and beside it one that is sewn from two, both hung by their upper corners: they hang alike.
+Case sewnAsUncut(double particles) {
+    Case made{
+        .test = "sewn",
+        .group = "seams",
+        .title = "Sewn hangs as uncut",
+        .name = "a sheet sewn from two pieces beside one in one piece, both hung by two corners",
+        .particles = particles,
+        .properties = {Property::Seam, Property::Stretch, Property::Stiffness},
+        .added = sewnAdded,
+        .says =
+            "Two sheets hang by their upper corners. The left one is in one piece, the right one is sewn from two pieces, one below the other. Once it is sewn it is one cloth, so both should hang alike."};
+    constexpr double side = 30.0;
+    constexpr double aside = 20.0;
+    constexpr double sags = 0.9;  // of its width: how far apart its corners are held
+    // Bent forward in a shallow bow, as the corners are nearer to each other than the sheet is wide.
+    const auto bowed = [](double middle, double height) {
+        return [=](Vec2 at) {
+            const double share = at.x / side;  // -0.5 to 0.5
+            const double deep = side * std::sqrt(1.0 - sags * sags) / 2.0;
+            return Vec3{middle + at.x * sags, height + at.y, deep * (1.0 - 2.0 * std::abs(share)) * 0.9};
+        };
+    };
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    OpRef<Rect> upper;
+    OpRef<Rect> lower;
+    setup.sheet(side, side, fabric, particles, {});
+    const PanelId a = setup.sheet(side, side / 2.0, fabric, particles, {}, &upper);
+    const PanelId b = setup.sheet(side, side / 2.0, fabric, particles, {}, &lower);
+    setup.document.add(Seam::between({a, upper.bottom()}, {b, lower.top()}));
+    setup.bent = {bowed(-aside, 100), bowed(aside, 100 + side / 4.0), bowed(aside, 100 - side / 4.0 - 0.5)};
+    Bench bench(setup, made, 360);
+    const double top = 100.0 + side / 2.0;
+    for (const uint32_t p : {0U, 1U}) {
+        const double middle = p ? aside : -aside;
+        for (const double end : {-0.5, 0.5}) {
+            bench.pin(p, bench.nearest(p, {middle + end * side * sags, top, 0}));
+        }
+    }
+    bench.step(360);
+    // Where a place of the sheet is, from the middle between its corners.
+    const auto placeOf = [&](bool sewn, Vec2 of) {
+        const uint32_t panel = !sewn ? 0 : of.y > 0.0 ? 1 : 2;
+        const Vec2 in = !sewn ? of : of - Vec2{0, of.y > 0.0 ? side / 4.0 : -side / 4.0};
+        const std::vector<Vec2>& flat = bench.flat()[panel];
+        const auto nearest = std::ranges::min_element(flat, {}, [&](Vec2 each) { return length(each - in); });
+        return bench.at(panel)[static_cast<std::size_t>(nearest - flat.begin())] - Vec3{sewn ? aside : -aside, 100, 0};
+    };
+    const auto apart = [&](const std::string& what, Vec2 of) {
+        made.asked.push_back({what, 0, length(placeOf(true, of) - placeOf(false, of)), 1, "cm"});
+    };
+    // Edges only: there both have a particle at the same place of the cloth.
+    apart("its lower left corner, from that of the other", {-side / 2.0, -side / 2.0});
+    apart("its lower right corner, from that of the other", {side / 2.0, -side / 2.0});
+    apart("the middle of its upper edge, from that of the other", {0, side / 2.0});
+    apart("the middle of its lower edge, from that of the other", {0, -side / 2.0});
+    made.asked.push_back({"stitches the solver still works on at the end", 0, static_cast<double>(bench.stitchesClosing()), 1, ""});
+    askAtRest(made, bench);
+    return made;
+}
+
+// Two loose pieces fall edge to edge and are drawn together: what draws the one draws the other as hard, so the light
+// one goes further and they meet where they would balance.
+Case meetByWeight(double particles) {
+    constexpr double light = 100.0;
+    constexpr double heavy = 400.0;
+    constexpr double side = 12.0;
+    constexpr double gap = 10.0;
+    const double right = gap / 2.0 - gap * light / (light + heavy);  // from the middle of the gap, to the heavy one's side
+    Case made{.test = "sewn",
+              .group = "seams",
+              .title = "Light cloth goes to heavy cloth",
+              .name = "a piece of 100 g/m² and one of 400 g/m² sewn together as they fall",
+              .particles = particles,
+              .properties = {Property::Seam, Property::Weight},
+              .added = sewnAdded,
+              .says =
+                  "A light piece and one four times as heavy fall side by side, 10 cm apart, and a seam draws them together. Nothing holds "
+                  "them, so the light one should come four times as far, and the seam should shut at the dashed line."};
+    Setup setup;
+    OpRef<Rect> one;
+    OpRef<Rect> other;
+    const double off = (gap + side) / 2.0;
+    const PanelId a = setup.sheet(side, side, setup.document.add(Fabric{.name = "light", .weight = light}), particles,
+                                  {{-off, 150, 0}, {1, 0, 0}, {0, 1, 0}}, &one);
+    const PanelId b = setup.sheet(side, side, setup.document.add(Fabric{.name = "heavy", .weight = heavy}), particles,
+                                  {{off, 150, 0}, {1, 0, 0}, {0, 1, 0}}, &other);
+    setup.document.add(Seam::between({a, one.right()}, {b, other.left()}));
+    Bench bench(setup, made, 30);
+    double shutAt = never;
+    double met = never;
+    for (int i = 0; i < 30; ++i) {
+        bench.step();
+        if (shutAt == never && bench.stitchesClosing() == 0) {
+            shutAt = bench.seconds();
+            double sum = 0.0;
+            for (const Stitch& stitch : bench.mesh().stitches) {
+                sum += bench.at(static_cast<uint32_t>(stitch.panelA))[stitch.pointA].x;
+            }
+            met = sum / static_cast<double>(bench.mesh().stitches.size());
+        }
+    }
+    const double middle = (bench.centreOf(0).x * light + bench.centreOf(1).x * heavy) / (light + heavy);
+    const double began = off * (heavy - light) / (light + heavy);
+    made.asked.push_back({"seconds until it is shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
+    made.asked.push_back({"where its seam shuts, from the middle to the heavy one", right, met, 0.5, "cm"});
+    made.asked.push_back({"way both together were moved to a side", 0, std::abs(middle - began), 0.2, "cm"});
+    const double fell = wayOf(gravity, 0.5);
+    made.right.push_back({{right, 150 + side / 2.0 - fell, 0}, {right, 150 - side / 2.0 - fell, 0}});
+    return made;
+}
+
+// Two pieces that are held apart: their seam waits and moves neither. When one is let go it closes, and only that one
+// comes.
+Case seamWaits(double particles) {
+    Case made{.test = "sewn",
+              .group = "seams",
+              .title = "Seam waits for held cloth",
+              .name = "a seam between two held pieces, one of them let go after 1 s",
+              .particles = particles,
+              .properties = {Property::Seam},
+              .added = sewnAdded,
+              .says =
+                  "Two pieces are held 6 cm apart, and a seam joins them. For 1 s it should stay open and move neither. Then the lower one "
+                  "is let go: the seam should lift it to the upper one, which stays, and hold it in the dashed outline."};
+    constexpr double wide = 12.0;
+    constexpr double tall = 10.0;
+    constexpr double gap = 6.0;
+    const Laid upper{{0, 100 + tall / 2.0, 0}, {1, 0, 0}, {0, 1, 0}};
+    const Laid lower{{0, 100 - tall / 2.0, 0}, {1, 0, 0}, {0, 1, 0}};
+    Setup setup;
+    const FabricId fabric = setup.document.add(Fabric{});
+    OpRef<Rect> one;
+    OpRef<Rect> other;
+    const PanelId a = setup.sheet(wide, tall, fabric, particles, upper, &one);
+    const PanelId b = setup.sheet(wide, tall, fabric, particles, {lower.middle - Vec3{0, gap, 0}, lower.across, lower.up}, &other);
+    setup.document.add(Seam::between({a, one.bottom()}, {b, other.top()}));
+    setup.pinned = {0, 1};
+    Bench bench(setup, made, 240);
+    const std::array<std::vector<Vec3>, 2> began{bench.at(0), bench.at(1)};
+    const auto moved = [&](uint32_t panel) {
+        double most = 0.0;
+        for (std::size_t i = 0; i < began[panel].size(); ++i) {
+            most = std::max(most, length(bench.at(panel)[i] - began[panel][i]));
+        }
+        return most * 10.0;
+    };
+    bench.step(60);
+    made.asked.push_back({"way the held pieces moved while the seam waits", 0, std::max(moved(0), moved(1)), openStitch, "mm"});
+    made.asked.push_back({"stitches the solver works on while the seam waits", 0, static_cast<double>(bench.stitchesClosing()), 1, ""});
+    bench.release(1);
+    const double from = bench.seconds();
+    double shutAt = never;
+    for (int i = 0; i < 180; ++i) {
+        bench.step();
+        if (shutAt == never && bench.stitchesClosing() + bench.stitchesWaiting() == 0) {
+            shutAt = bench.seconds() - from;
+        }
+    }
+    made.asked.push_back({"seconds from then until it is shut, at most", gap / drawnIn, shutAt, 0.3, "s", true});
+    made.asked.push_back({"way the piece moved that is still held", 0, moved(0), openStitch, "mm"});
+    made.asked.push_back({"farthest from its right place", 0, farthestFrom(bench, {flatAt(upper), flatAt(lower)}), 1, "cm"});
+    askAtRest(made, bench);
+    made.right.push_back(outline(lower, wide, tall));
+    return made;
+}
+
 // How many times a second a hanging strip swings that is held at its upper end: the first swing of a beam held at one
 // end, which its stiffness and its own weight hanging from it bring back. The fabric's damping holds against the bending
 // only, a time `damping / 2 pi` long, and that makes the swing slower. Length in cm.
@@ -6933,7 +7264,7 @@ int main(int argc,
                                                                     : nullptr;
             if (!value || i + 1 == argc) {
                 throw std::invalid_argument(
-                    "Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, --sizes 2,1 for the cm between particles, --small-steps 4 for the parts the solver takes a step in, --preconditioner particles or multigrid for its solve of the lengths, --most-iterations 100 for where a solve stops, --tolerance 0.001 for how near in cm it comes, --chance for the scored set-ups alone that end by chance, and --only fold, turned, layers, over, slope, seam, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled, rest, or strips for the hung strips of stretch alone.");
+                    "Say --out folder, and if you like --name name, --beside folder, --at-once 4 to run four set-ups at a time, --twice to do each two times and see that both are the same, --sizes 2,1 for the cm between particles, --small-steps 4 for the parts the solver takes a step in, --preconditioner particles or multigrid for its solve of the lengths, --most-iterations 100 for where a solve stops, --tolerance 0.001 for how near in cm it comes, --chance for the scored set-ups alone that end by chance, and --only fold, turned, layers, over, slope, seam, sewn, stretch, stiffness, body, several, meeting, band, joined, wrinkles, fast, tangled, rest, or strips for the hung strips of stretch alone.");
             }
             *value = argv[++i];
         }
@@ -7137,6 +7468,32 @@ int main(int argc,
                     ask([=] { return lifting(20, weight, 0, particles); });
                 }
                 ask([=] { return lifting(20, 200, 90, particles); });
+            }
+            if (wanted("sewn")) {
+                const Sewn gives{"stretchy",
+                                 {.name = "stretchy",
+                                  .weight = hungWeight,
+                                  .stretchWarp = stretchy.warp,
+                                  .stretchWeft = stretchy.weft,
+                                  .stretchBias = stretchy.bias}};
+                const Sewn stays{"stiff", {.name = "stiff", .weight = hungWeight}};
+                for (const auto& [above, below] : {std::pair{gives, stays}, std::pair{stays, gives}, std::pair{gives, gives}}) {
+                    ask([=] { return sewnHung(above, below, particles); });
+                }
+                const Sewn card{"card", asStiffAs(1000.0)};
+                const Sewn soft{"soft cloth", asStiffAs(100.0)};
+                for (const auto& [inner, outer] : {std::pair{card, soft}, std::pair{soft, card}}) {
+                    ask([=] { return sewnDroops(inner, outer, 8.0, particles); });
+                }
+                // Denim of 14 oz: more than twice as heavy as cotton poplin, and eight times as stiff.
+                const Sewn cottonPoplin{"cotton", Fabric{}};
+                const Sewn denim{"denim", {.name = "denim", .weight = 475.0, .stiffnessWarp = 40.0, .stiffnessWeft = 40.0}};
+                for (const auto& [inner, outer] : {std::pair{denim, cottonPoplin}, std::pair{cottonPoplin, denim}}) {
+                    ask([=] { return sewnDroops(inner, outer, 5.0, particles); });
+                }
+                ask([=] { return sewnAsUncut(particles); });
+                ask([=] { return meetByWeight(particles); });
+                ask([=] { return seamWaits(particles); });
             }
             if (wanted("stretch") || only == "strips") {
                 for (const HungCut cut : {HungCut::Warp, HungCut::Weft, HungCut::Bias}) {

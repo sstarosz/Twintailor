@@ -103,8 +103,12 @@ struct TriangleBendAtRest {
     std::array<double, 6> stiffness{};
 };
 
+// A side's turn for a curve of the warp of 1 / cm, of the weft, and for a twist of 1 / cm, while all are small.
+using BendResponse = std::array<double, 3>;
+
 struct BendsAtRest {
     std::vector<SideAtRest> sides;
+    std::vector<BendResponse> responses;        // of each side
     std::vector<TriangleBendAtRest> triangles;  // one for each of the mesh's
     // Triangles so thin that their three turns do not tell their curvature apart: they are worked out from two sides,
     // or one, as a triangle on the outline is.
@@ -121,6 +125,35 @@ struct BendsAtRest {
 // TODO: how firmly a crease is held (CreaseLine::hold) changes nothing yet: a crease is as stiff as its cloth.
 BendsAtRest bendsAtRest(const PanelMesh& mesh,
                         const std::vector<bool>& held);
+
+// What a triangle of this area holds for its turns, from how each of them answers its curvature: null for a side that
+// tells nothing, as one on the outline. It asks for no memory. O(1).
+struct TriangleBend {
+    std::array<double, 6> stiffness{};  // as TriangleBendAtRest::stiffness
+    int sidesUsed = 0;                  // less than it was given: it is too thin to tell its curvature by all of them
+};
+TriangleBend bendOfTriangle(const BendStiffness& fabric,
+                            double area,
+                            const std::array<const BendResponse*, 3>& responses);
+
+// A triangle on the outline of a panel, by its side there: 0 is from its first corner to its second.
+struct OutlineTriangle {
+    const PanelMesh* mesh = nullptr;
+    uint32_t triangle = 0;
+    uint32_t side = 0;
+};
+
+// A side where two panels are sewn is a side between two triangles as any other, but each of them has the curvature of
+// its own fabric. Bent across the seam both carry the same moment, so the softer one curves more, by how much softer it
+// is: the turn at the seam answers the curve of `one` by its own share and by that of `other`, taken as so many times
+// its own. A wall beside the seam (`other` with all its corners held) turns nothing, as in bendsAtRest.
+// Round their outlines the two sides run against each other (end to start), or along each other where the seam joins the
+// two panels with their fronts facing opposite ways (Stitch::reversed).
+enum class SidesRun : std::uint8_t { AgainstEachOther, AlongEachOther };
+BendResponse responseAtSeam(const OutlineTriangle& one,
+                            const OutlineTriangle& other,
+                            SidesRun run);
+BendResponse responseAtSeamBesideAWall(const OutlineTriangle& one);
 
 // How far the two triangles are turned against each other about their side, in rad: 0 when they lie flat, positive
 // when their fronts come together. Flat too where a triangle has no area.

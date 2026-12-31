@@ -23,12 +23,12 @@ struct PulledParticle {
 
 // All that acts on the cloth in a step, and is not the pattern or the cloth itself.
 struct StepInput {
-    Environment environment;
-    std::optional<PulledParticle> pulledParticle;
+    Environment environment{};
+    std::optional<PulledParticle> pulledParticle{};
     // These stay exactly where they are: nothing touches them and their seams hold nothing. Taken back, a panel carries
     // on from there, and its seams are drawn closed again where they are open.
-    std::vector<PanelId> deactivated;
-    std::vector<PanelId> frozen;  // these stand still too, but other cloth rests on them and hangs from their seams
+    std::vector<PanelId> deactivated{};
+    std::vector<PanelId> frozen{};  // these stand still too, but other cloth rests on them and hangs from their seams
     friend bool operator==(const StepInput&,
                            const StepInput&) = default;
 };

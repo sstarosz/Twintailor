@@ -1,0 +1,273 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <new>
+#include <optional>
+#include <vector>
+
+#include "Memory.h"
+#include "twintailor/cloth/SimulationWorld.h"
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/sim/Mesh.h"
+
+using namespace twintailor;
+using namespace twintailor::cloth;
+
+namespace {
+
+std::atomic<long> asked = 0;  // times this program asked for memory
+
+}  // namespace
+
+void* operator new(std::size_t size) {
+    ++asked;
+    if (void* made = std::malloc(size ? size : 1)) {
+        return made;
+    }
+    throw std::bad_alloc();
+}
+// NOLINTBEGIN(readability-inconsistent-declaration-parameter-name): what is freed is named _Block by Windows
+void operator delete(void* made) noexcept { giveBack(made); }
+void operator delete(void* made,
+                     std::size_t) noexcept {
+    giveBack(made);
+}
+// NOLINTEND(readability-inconsistent-declaration-parameter-name)
+
+namespace {
+
+// Two upright pieces, 12 cm wide and 10 cm high, the lower edge of the first sewn to the upper edge of the second, which
+// begins `gap` cm below.
+struct TwoPieces {
+    Document document;
+    PanelId upper, lower;
+    ClothRestShape restShape;
+    Environment environment;
+    ClothMotion start{.panels = {}, .seconds = 1.0_s};  // as cloth that is on its way: no arrangement puts it elsewhere
+    SimulationWorld world;
+
+    explicit TwoPieces(double gap,
+                       const Fabric& ofUpper = {},
+                       const Fabric& ofLower = {}) {
+        environment.ground.enabled = false;
+        upper = document.add(Panel{.name = "upper", .particleDistance = 1_cm, .fabric = document.add(ofUpper)});
+        lower = document.add(Panel{.name = "lower", .particleDistance = 1_cm, .fabric = document.add(ofLower)});
+        const OpRef<Rect> above = document.add(upper, Rect{.width = 12_cm, .height = 10_cm});
+        const OpRef<Rect> below = document.add(lower, Rect{.width = 12_cm, .height = 10_cm});
+        document.add(Seam::between({upper, above.bottom()}, {lower, below.top()}));
+        ClothMesh mesh = sim::meshOf(document, evaluate(document));
+        for (PanelMesh& panel : mesh.panels) {
+            PanelMotion& motion = start.panels.emplace_back(PanelMotion{.id = panel.panel, .positions = {}, .velocities = {}});
+            const double top = std::ranges::max(panel.points, {}, &Vec2::y).y;
+            const double middle = std::ranges::max(panel.points, {}, &Vec2::x).x - 6_cm;
+            for (const Vec2 point : panel.points) {
+                motion.positions.push_back({point.x - middle, point.y - top + (panel.panel == upper ? 10_cm : -gap), 0});
+            }
+            motion.velocities.assign(motion.positions.size(), Vec3{});
+            restShape.panels.push_back({.id = panel.panel, .mesh = std::make_shared<const PanelMesh>(std::move(panel)), .arrangement = {}});
+        }
+        restShape.stitches = mesh.stitches;
+        restore(start);
+    }
+
+    Scene scene() const { return {std::make_shared<const ClothRestShape>(restShape), environment}; }
+    void restore(const ClothMotion& motion) {
+        Scene next = scene();
+        const auto from = std::make_shared<const ClothSnapshot>(next.restShape, motion);
+        world.restore(std::move(next), from);
+    }
+    std::vector<Vec3> at(std::size_t panel) const { return world.snapshot()->motion.panels[panel].positions; }
+    double widestStitch() const {
+        const ClothMotion now = world.snapshot()->motion;
+        double widest = 0.0;
+        for (const Stitch& stitch : restShape.stitches) {
+            widest = std::max(
+                widest, length(now.panels[stitch.panelA].positions[stitch.pointA] - now.panels[stitch.panelB].positions[stitch.pointB]));
+        }
+        return widest;
+    }
+    // The upper edge of the first piece stays where it is.
+    void pinTheTop() {
+        for (uint32_t i = 0; i < start.panels[0].positions.size(); ++i) {
+            if (start.panels[0].positions[i].y > 9.99_cm) {
+                world.pin({upper, i});
+            }
+        }
+    }
+    void pinAll(PanelId panel) {
+        for (uint32_t i = 0; i < restShape.find(panel)->mesh->points.size(); ++i) {
+            world.pin({panel, i});
+        }
+    }
+    Diagnostics stepUntilShut(int most = 240) {
+        Diagnostics last;
+        for (int i = 0; i < most; ++i) {
+            last = world.step({});
+            if (last.stitchesClosing == 0) {
+                break;
+            }
+        }
+        return last;
+    }
+};
+
+// What each piece weighs times where its cloth is, over what all weighs.
+Vec3 middleByWeight(const TwoPieces& cloth) {
+    const ClothMotion now = cloth.world.snapshot()->motion;
+    Vec3 sum;
+    double all = 0.0;
+    for (std::size_t p = 0; p < now.panels.size(); ++p) {
+        const PanelMesh& mesh = *cloth.restShape.panels[p].mesh;
+        for (const auto& [a, b, c] : mesh.triangles) {
+            const double weighs = std::abs(cross(mesh.points[b] - mesh.points[a], mesh.points[c] - mesh.points[a])) * mesh.weight;
+            const std::vector<Vec3>& at = now.panels[p].positions;
+            sum = sum + (at[a] + at[b] + at[c]) * (weighs / 3.0);
+            all += weighs;
+        }
+    }
+    return sum * (1.0 / all);
+}
+
+}  // namespace
+
+TEST_CASE("a seam closes by itself, and then its two particles are one") {
+    TwoPieces cloth(5_cm);
+    cloth.pinTheTop();
+    const Diagnostics first = cloth.world.step({});
+    REQUIRE(first.stitchesClosing == cloth.restShape.stitches.size());
+    REQUIRE(first.stitchesShut == 0);
+    const Diagnostics last = cloth.stepUntilShut();
+    REQUIRE(last.stitchesClosing == 0);
+    REQUIRE(last.stitchesWaiting == 0);
+    REQUIRE(last.stitchesShut == cloth.restShape.stitches.size());
+    // Each stitch leaves one particle less to simulate, and its two points are at one place to the last digit.
+    REQUIRE(cloth.world.step({}).particles == first.particles - cloth.restShape.stitches.size());
+    REQUIRE(cloth.widestStitch() == 0.0);
+}
+
+TEST_CASE("no pull opens a seam that is shut: the cloth gets longer") {
+    TwoPieces cloth(0_cm);
+    cloth.pinTheTop();
+    cloth.world.step({});
+    const std::vector<Vec3> lower = cloth.at(1);
+    const auto lowest = static_cast<std::size_t>(std::ranges::min_element(lower, {}, &Vec3::y) - lower.begin());
+    cloth.world.beginGrab({.panel = cloth.lower,
+                           .materialPoint = cloth.restShape.panels[1].mesh->points[lowest],
+                           .target = lower[lowest] - Vec3{0, 60_cm, 0}});
+    for (int i = 0; i < 60; ++i) {
+        cloth.world.step({});
+        REQUIRE(cloth.widestStitch() == 0.0);
+    }
+    REQUIRE(cloth.at(1)[lowest].y < lower[lowest].y - 59_cm);
+}
+
+TEST_CASE("the hand can hold a particle of the seam itself, while it closes and when it is shut") {
+    TwoPieces cloth(5_cm);
+    cloth.pinTheTop();
+    const Stitch stitch = cloth.restShape.stitches[cloth.restShape.stitches.size() / 2];
+    const Vec3 there = cloth.at(0)[stitch.pointA] + Vec3{0, 0, 3_cm};
+    cloth.world.beginGrab({.panel = cloth.lower, .materialPoint = cloth.restShape.panels[1].mesh->points[stitch.pointB], .target = there});
+    REQUIRE(cloth.stepUntilShut().stitchesClosing == 0);
+    REQUIRE(length(cloth.at(0)[stitch.pointA] - there) == 0.0);
+    cloth.world.endGrab();
+    for (int i = 0; i < 120; ++i) {
+        cloth.world.step({});
+    }
+    REQUIRE(cloth.at(0)[stitch.pointA].z < 1_cm);
+    REQUIRE(cloth.widestStitch() == 0.0);
+}
+
+TEST_CASE("a seam between pieces that nothing moves waits, and closes when one of them is let go") {
+    TwoPieces cloth(5_cm);
+    const auto hold = [&](Mobility ofUpper, Mobility ofLower) {
+        cloth.restShape.panels[0].mobility = ofUpper;
+        cloth.restShape.panels[1].mobility = ofLower;
+        cloth.world.apply(cloth.scene());
+    };
+    SECTION("pinned") {
+        cloth.pinAll(cloth.upper);
+        cloth.pinAll(cloth.lower);
+        const Diagnostics held = cloth.world.step({});
+        REQUIRE(held.stitchesClosing == 0);
+        REQUIRE(held.stitchesWaiting == cloth.restShape.stitches.size());
+        REQUIRE(cloth.at(0) == cloth.start.panels[0].positions);
+        REQUIRE(cloth.at(1) == cloth.start.panels[1].positions);
+        REQUIRE(cloth.world.snapshot()->motion.panels[1].sewing[cloth.restShape.stitches[0].pointB] == Sewing::Waiting);
+    }
+    SECTION("frozen") {
+        hold(Mobility::Frozen, Mobility::Frozen);
+        REQUIRE(cloth.world.step({}).particles == 0);
+        REQUIRE(cloth.at(1) == cloth.start.panels[1].positions);
+        hold(Mobility::Frozen, Mobility::Dynamic);
+        REQUIRE(cloth.stepUntilShut().stitchesShut == cloth.restShape.stitches.size());
+        REQUIRE(cloth.at(0) == cloth.start.panels[0].positions);
+        REQUIRE(cloth.widestStitch() == 0.0);
+    }
+}
+
+TEST_CASE("sewing pushes the cloth nowhere: its middle by weight stays") {
+    TwoPieces cloth(5_cm, Fabric{.weight = 100.0}, Fabric{.weight = 400.0});
+    cloth.environment.gravity = {};
+    cloth.environment.air = {.density = 0.0, .dragOnFace = 0.0, .dragAlongCloth = 0.0};
+    cloth.restore(cloth.start);
+    const Vec3 before = middleByWeight(cloth);
+    REQUIRE(cloth.stepUntilShut().stitchesClosing == 0);
+    for (int i = 0; i < 30; ++i) {
+        cloth.world.step({});
+    }
+    // Of 5 cm. A solve that stops at its limit of iterations leaves a little of the seam's pull unanswered.
+    REQUIRE(length(middleByWeight(cloth) - before) < 2_mm);
+}
+
+TEST_CASE("a drape that was sewn is sewn when it is taken up again, and goes on as it would have") {
+    TwoPieces cloth(5_cm);
+    cloth.pinTheTop();
+    cloth.stepUntilShut();
+    const Shared<ClothSnapshot> kept = cloth.world.snapshot();
+    TwoPieces again(5_cm);
+    again.restore(kept->motion);
+    again.pinTheTop();
+    REQUIRE(again.world.step({}).stitchesShut == cloth.restShape.stitches.size());
+    cloth.world.step({});
+    double apart = 0.0;
+    for (std::size_t p = 0; p < 2; ++p) {
+        const std::vector<Vec3> one = cloth.at(p);
+        const std::vector<Vec3> other = again.at(p);
+        for (std::size_t i = 0; i < one.size(); ++i) {
+            apart = std::max(apart, length(one[i] - other[i]));
+        }
+    }
+    REQUIRE(apart < 0.01_cm);
+}
+
+TEST_CASE("a panel that is laid anew is open again, and its seam closes again") {
+    TwoPieces cloth(0_cm);
+    cloth.pinTheTop();
+    REQUIRE(cloth.world.step({}).stitchesShut == cloth.restShape.stitches.size());
+    cloth.restShape.panels[1].arrangement = {.placed = true, .at = {0, -20_cm, 0}};
+    cloth.world.apply(cloth.scene());
+    const PanelId lower = cloth.lower;
+    cloth.world.resetPanels(std::span(&lower, 1));
+    REQUIRE(cloth.widestStitch() > 1_cm);
+    REQUIRE(cloth.world.step({}).stitchesShut < cloth.restShape.stitches.size());
+}
+
+TEST_CASE("a step asks for no memory, while seams close and when they are shut") {
+    TwoPieces cloth(5_cm);
+    cloth.pinTheTop();
+    cloth.world.step({});  // the first one after a pin was added may
+    const long before = asked;
+    const Diagnostics last = cloth.stepUntilShut();
+    for (int i = 0; i < 10; ++i) {
+        cloth.world.step({});
+    }
+    const long after = asked;
+    REQUIRE(last.stitchesShut == cloth.restShape.stitches.size());
+    REQUIRE(after == before);
+}

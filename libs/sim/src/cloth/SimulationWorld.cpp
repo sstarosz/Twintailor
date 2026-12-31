@@ -5,8 +5,11 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <numbers>
+#include <numeric>
 #include <optional>
+#include <ranges>
 #include <utility>
 
 #include "../Arranging.h"
@@ -118,35 +121,30 @@ void strainTriangles(std::vector<StrainedTriangle>& strainedOut,
     }
 }
 
-// How far every side inside the panel is turned from how it was cut, for cloth that is looked at for the first time.
-// Cloth does not go through itself, so a side is turned no further than shut, either way. Shut, the two ways look
-// alike but for rounding: then it is shut the way it was cut to fold. O(sides).
-std::vector<double> turnsSeenFirst(std::span<const SideAtRest> atRest,
-                                   std::span<const Vec3> positions) {
+// How far a side is turned from how it was cut, for cloth that is looked at for the first time. Cloth does not go through
+// itself, so a side is turned no further than shut, either way. Shut, the two ways look alike but for rounding: then it
+// is shut the way it was cut to fold. O(1).
+double turnSeenFirst(const SideAtRest& rest,
+                     std::span<const Vec3> positions) {
     constexpr double rounding = 1e-6;
-    std::vector<double> turns(atRest.size(), 0.0);
-    for (std::size_t s = 0; s < atRest.size(); ++s) {
-        const SideAtRest& rest = atRest[s];
-        const Vec3 side = positions[rest.b] - positions[rest.a];
-        const Vec3 ofLeft = cross(side, positions[rest.left] - positions[rest.a]);
-        const Vec3 ofRight = cross(positions[rest.right] - positions[rest.a], side);
-        const double along = length(side);
-        if (along <= 0.0 || dot(ofLeft, ofLeft) <= 0.0 || dot(ofRight, ofRight) <= 0.0) {
-            continue;
-        }
-        double seen = std::atan2(dot(cross(ofRight, ofLeft), side) / along, dot(ofRight, ofLeft));
-        if (seen > std::numbers::pi - rounding && rest.turn < 0.0) {
-            seen -= 2.0 * std::numbers::pi;
-        }
-        if (seen < -std::numbers::pi + rounding && rest.turn > 0.0) {
-            seen += 2.0 * std::numbers::pi;
-        }
-        turns[s] = seen - rest.turn;
+    const Vec3 side = positions[rest.b] - positions[rest.a];
+    const Vec3 ofLeft = cross(side, positions[rest.left] - positions[rest.a]);
+    const Vec3 ofRight = cross(positions[rest.right] - positions[rest.a], side);
+    const double along = length(side);
+    if (along <= 0.0 || dot(ofLeft, ofLeft) <= 0.0 || dot(ofRight, ofRight) <= 0.0) {
+        return 0.0;
     }
-    return turns;
+    double seen = std::atan2(dot(cross(ofRight, ofLeft), side) / along, dot(ofRight, ofLeft));
+    if (seen > std::numbers::pi - rounding && rest.turn < 0.0) {
+        seen -= 2.0 * std::numbers::pi;
+    }
+    if (seen < -std::numbers::pi + rounding && rest.turn > 0.0) {
+        seen += 2.0 * std::numbers::pi;
+    }
+    return seen - rest.turn;
 }
 
-// How far every side inside the panel is turned from how it was cut, where the particles are now, and how its turn
+// How far every side is turned from how it was cut, where the particles are now, and how its turn
 // grows as they move. Where the particles are says a turn only up to a whole one round: a side goes on from the turn it
 // had (`turnsInOut`, the drape's), by the shorter way, and writes the new one there. O(sides).
 void bendSides(std::vector<BentSide>& bentOut,
@@ -165,14 +163,14 @@ void bendSides(std::vector<BentSide>& bentOut,
         const double left2 = dot(ofLeft, ofLeft);
         const double right2 = dot(ofRight, ofRight);
         if (along2 <= 0.0 || left2 <= 0.0 || right2 <= 0.0) {
-            bentOut[s] = {.turn = turnsInOut[s]};  // a triangle with no area turnsInOut nothing, and its side stays as it was turned
+            bentOut[s] = {.turn = turnsInOut[s]};  // a triangle with no area turns nothing, and its side stays as it was turned
             continue;
         }
         const double along = std::sqrt(along2);
         const double seen = std::atan2(dot(cross(ofRight, ofLeft), side) / along, dot(ofRight, ofLeft)) - rest.turn;
         const double turn = turnsInOut[s] + std::remainder(seen - turnsInOut[s], 2.0 * std::numbers::pi);
         turnsInOut[s] = turn;
-        // A far corner moved along its triangle's normal by its height over the side turnsInOut the triangle by 1; the
+        // A far corner moved along its triangle's normal by its height over the side turns the triangle by 1; the
         // side's ends the other way, by how near the corner's foot on the side is to each.
         const Vec3 byLeft = ofLeft * (along / left2);
         const Vec3 byRight = ofRight * (along / right2);
@@ -185,18 +183,21 @@ void bendSides(std::vector<BentSide>& bentOut,
 }
 
 // What the triangles hold against the turns (or changes of turn) of their sides, gathered at each side: its moment,
-// in erg/rad. O(sides + triangles).
+// in erg/rad. `times` says of a triangle how many times its fabric's stiffness answers. O(sides + triangles).
+template <class Times>
 void gatherMoments(std::vector<BentSide>& bent,
                    std::span<const TriangleBendAtRest> triangles,
-                   double BentSide::* turned) {
+                   double BentSide::* turned,
+                   const Times& times) {
     for (BentSide& side : bent) {
         side.moment = 0.0;
     }
-    for (const TriangleBendAtRest& triangle : triangles) {
+    for (std::size_t t = 0; t < triangles.size(); ++t) {
+        const TriangleBendAtRest& triangle = triangles[t];
         const auto& k = triangle.stiffness;
         std::array<double, 3> by{};
         for (std::size_t i = 0; i < 3; ++i) {
-            by[i] = triangle.sides[i] == TriangleBendAtRest::noSide ? 0.0 : bent[triangle.sides[i]].*turned;
+            by[i] = triangle.sides[i] == TriangleBendAtRest::noSide ? 0.0 : bent[triangle.sides[i]].*turned * times(t);
         }
         const std::array<double, 3> moments{k[0] * by[0] + k[1] * by[1] + k[2] * by[2], k[1] * by[0] + k[3] * by[1] + k[4] * by[2],
                                             k[2] * by[0] + k[4] * by[1] + k[5] * by[2]};
@@ -219,6 +220,8 @@ void addToParticles(std::vector<Vec3>& forces,
     forces[side.right] = forces[side.right] + now.turnsBy[3] * by;
 }
 
+constexpr double stiffest = 1e10;  // dyn/cm: what a fabric that does not give at all is taken as (stiffnessInAStep)
+
 // What a step's length times a fabric's stiffness is for one triangle, in g: by its area and the square of the time.
 struct StiffnessInAStep {
     double warp, weft, shear;
@@ -229,7 +232,6 @@ StiffnessInAStep stiffnessInAStep(const StretchStiffness& stiffness,
                                   double seconds) {
     // TODO(refactor/solver): cloth that does not give at all (a stretch of 0 %) is taken as a thousand times as stiff as
     // cotton: the equations of particle moves have no place for infinitely stiff.
-    constexpr double stiffest = 1e10;
     const double by = area * seconds * seconds;
     return {std::min(stiffness.warp, stiffest) * by, std::min(stiffness.weft, stiffest) * by, std::min(stiffness.shear, stiffest) * by};
 }
@@ -255,30 +257,36 @@ void addToCorners(std::vector<Vec3>& forces,
     forces[corners[2]] = forces[corners[2]] + onC;
 }
 
+// What the thread of an open stitch holds against its end b moving away from its end a by `apartBy`, on b: less than
+// nothing towards a. In dyn. O(1).
+Vec3 threadHolds(const OpenStitch& stitch,
+                 Vec3 apartBy) {
+    const Vec3 along = stitch.fromAToB * dot(stitch.fromAToB, apartBy);
+    return along * stitch.holdsAlong + (apartBy - along) * stitch.holdsAcross;
+}
+
 // The left side of the equations of keepLengths, for the moves `of`: what a particle weighs times its move, and how
-// the pulls of the strained cloth and the moments of the bent cloth change by the moves. O(particles + triangles), one
-// pass over each and two over the sides.
+// the pulls of the strained cloth, of the threads of open seams and the moments of the bent cloth change by the moves.
+// O(particles + triangles), one pass over each and two over the sides.
 void changeOfPulls(std::vector<Vec3>& changedOut,
                    std::span<const Vec3> of,
-                   PanelWork& work,
-                   std::span<const std::array<uint32_t, 3>> triangles,
+                   JoinedPanels& cloth,
                    double seconds) {
-    const double held = heldAgainstAChange(work.dampingTime, seconds);
     for (std::size_t k = 0; k < of.size(); ++k) {
-        changedOut[k] = of[k] * work.masses[k];
+        changedOut[k] = of[k] * cloth.masses[k];
     }
-    for (std::size_t t = 0; t < triangles.size(); ++t) {
-        const TriangleAtRest& rest = work.trianglesAtRest[t];
-        const StrainedTriangle& now = work.stretch.strained[t];
+    for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
+        const TriangleAtRest& rest = cloth.trianglesAtRest[t];
+        const StrainedTriangle& now = cloth.stretch.strained[t];
         if (now.warpLength <= 0.0) {
             continue;
         }
-        const auto& [a, b, c] = triangles[t];
+        const auto& [a, b, c] = cloth.triangles[t];
         const Vec3 ab = of[b] - of[a];
         const Vec3 ac = of[c] - of[a];
         const Vec3 warpMoves = ab * rest.warpB + ac * rest.warpC;
         const Vec3 weftMoves = ab * rest.weftB + ac * rest.weftC;
-        const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, rest.area, seconds);
+        const StiffnessInAStep stiffness = stiffnessInAStep(cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness, rest.area, seconds);
         // Along a thread its stiffness answers. Across a thread that is under pull, the pull itself answers: that is
         // what lets a wave run across pulled cloth. A thread that is pushed has no such answer.
         const double longerWarp = dot(now.alongWarp, warpMoves);
@@ -290,91 +298,107 @@ void changeOfPulls(std::vector<Vec3>& changedOut,
         const Vec3 onWeft = now.alongWeft * (stiffness.weft * longerWeft) +
                             (weftMoves - now.alongWeft * longerWeft) * (stiffness.weft * std::max(now.strain.weft, 0.0) / now.weftLength) +
                             now.shearByWeft * sheared;
-        addToCorners(changedOut, triangles[t], rest, onWarp, onWeft);
+        addToCorners(changedOut, cloth.triangles[t], rest, onWarp, onWeft);
     }
     // A side's turn changes by its particles' moves, and its triangles hold against that as against the turn itself.
-    std::vector<BentSide>& bent = work.stretch.bent;
+    std::vector<BentSide>& bent = cloth.stretch.bent;
     for (std::size_t s = 0; s < bent.size(); ++s) {
-        const SideAtRest& side = work.bendsAtRest.sides[s];
+        const SideAtRest& side = cloth.bendsAtRest.sides[s];
         const auto& by = bent[s].turnsBy;
         bent[s].change = dot(by[0], of[side.a]) + dot(by[1], of[side.b]) + dot(by[2], of[side.left]) + dot(by[3], of[side.right]);
     }
-    gatherMoments(bent, work.bendsAtRest.triangles, &BentSide::change);
+    gatherMoments(bent, cloth.bendsAtRest.triangles, &BentSide::change,
+                  [&](std::size_t t) { return heldAgainstAChange(cloth.panels[cloth.panelOfTriangle[t]].dampingTime, seconds); });
     for (std::size_t s = 0; s < bent.size(); ++s) {
-        addToParticles(changedOut, work.bendsAtRest.sides[s], bent[s], bent[s].moment * seconds * seconds * held);
+        addToParticles(changedOut, cloth.bendsAtRest.sides[s], bent[s], bent[s].moment * seconds * seconds);
+    }
+    for (const OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
+        const Vec3 change = threadHolds(stitch, of[stitch.b] - of[stitch.a]) * (seconds * seconds);
+        changedOut[stitch.a] = changedOut[stitch.a] - change;
+        changedOut[stitch.b] = changedOut[stitch.b] + change;
     }
     for (std::size_t k = 0; k < of.size(); ++k) {
-        if (work.inverseMasses[k] <= 0.0) {
+        if (cloth.inverseMasses[k] <= 0.0) {
             changedOut[k] = {};  // nothing moves a pinned particle
         }
     }
 }
 
-// The grids of the multigrid preconditioner over a panel's pattern. O(particles) for each grid, when the cloth is
+// The grids of the multigrid preconditioner over the patterns of the panels. O(points) for each grid, when the cloth is
 // another, never in a step.
-void layGrids(std::vector<PatternGrid>& gridsOut,
-              const PanelMesh& mesh) {
+std::vector<PatternGrid> gridsOver(std::span<const PanelMesh* const> meshes) {
     constexpr std::size_t mostGrids = 16;
-    gridsOut.clear();
-    if (mesh.points.empty()) {
-        return;
+    constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
+    struct Pattern {
+        const PanelMesh* mesh = nullptr;
+        Vec2 low, high;
+        std::vector<std::array<uint32_t, 2>> placed{};  // column and row of each of its nodes in the last grid
+    };
+    std::vector<Pattern> patterns;
+    for (const PanelMesh* const mesh : meshes) {
+        if (mesh->points.empty()) {
+            continue;
+        }
+        Pattern pattern{.mesh = mesh, .low = mesh->points.front(), .high = mesh->points.front()};
+        for (const Vec2 point : mesh->points) {
+            pattern.low = {std::min(pattern.low.x, point.x), std::min(pattern.low.y, point.y)};
+            pattern.high = {std::max(pattern.high.x, point.x), std::max(pattern.high.y, point.y)};
+        }
+        patterns.push_back(std::move(pattern));
     }
-    Vec2 low = mesh.points.front();
-    Vec2 high = low;
-    for (const Vec2 point : mesh.points) {
-        low = {std::min(low.x, point.x), std::min(low.y, point.y)};
-        high = {std::max(high.x, point.x), std::max(high.y, point.y)};
-    }
-    std::vector<uint32_t> nodeOf;  // of a place in the whole grid: its number among the nodes that carry cloth
-    std::vector<std::array<uint32_t, 2>> finerNodes, placedNodes;  // column and row of each node, of the grid before and of this
-    for (double cell = 2.0 * mesh.particleDistance; gridsOut.size() < mostGrids; cell *= 2.0) {
-        const auto cellsAcross = static_cast<uint32_t>((high.x - low.x) / cell) + 1;
-        const auto cellsUp = static_cast<uint32_t>((high.y - low.y) / cell) + 1;
-        constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
-        nodeOf.assign(static_cast<std::size_t>(cellsAcross + 1) * (cellsUp + 1), none);
+    std::vector<PatternGrid> grids;
+    std::vector<uint32_t> nodeOf;  // of a place in the whole grid over a pattern: its number among the nodes that carry cloth
+    bool oneCellOverEach = patterns.empty();
+    for (double times = 2.0; grids.size() < mostGrids && !oneCellOverEach; times *= 2.0) {
         PatternGrid grid;
-        placedNodes.clear();
-        // The cell a place lies in, in cells from the grid's corner, and its shares of the cell's four nodes.
-        const auto lay = [&](double across, double up, std::vector<std::array<uint32_t, 4>>& nodesOf,
-                             std::vector<std::array<float, 4>>& sharesOf) {
-            const uint32_t column = std::min(static_cast<uint32_t>(across), cellsAcross - 1);
-            const uint32_t row = std::min(static_cast<uint32_t>(up), cellsUp - 1);
-            const double u = across - column;
-            const double v = up - row;
-            const std::array<double, 4> shares{(1.0 - u) * (1.0 - v), u * (1.0 - v), (1.0 - u) * v, u * v};
-            std::array<uint32_t, 4> corners{};
-            std::array<float, 4> kept{};
-            for (uint32_t corner = 0; corner < 4; ++corner) {
-                if (shares[corner] <= 0.0) {
-                    continue;  // it does not move with that node, which may carry no cloth at all
+        uint32_t nodes = 0;
+        oneCellOverEach = true;
+        for (Pattern& pattern : patterns) {
+            const double cell = times * pattern.mesh->particleDistance;
+            const auto cellsAcross = static_cast<uint32_t>((pattern.high.x - pattern.low.x) / cell) + 1;
+            const auto cellsUp = static_cast<uint32_t>((pattern.high.y - pattern.low.y) / cell) + 1;
+            oneCellOverEach = oneCellOverEach && cellsAcross == 1 && cellsUp == 1;
+            nodeOf.assign(static_cast<std::size_t>(cellsAcross + 1) * (cellsUp + 1), none);
+            const std::vector<std::array<uint32_t, 2>> finer = std::exchange(pattern.placed, {});
+            // The cell a place lies in, in cells from the grid's corner, and its shares of the cell's four nodes.
+            const auto lay = [&](double across, double up, std::vector<std::array<uint32_t, 4>>& nodesOf,
+                                 std::vector<std::array<float, 4>>& sharesOf) {
+                const uint32_t column = std::min(static_cast<uint32_t>(across), cellsAcross - 1);
+                const uint32_t row = std::min(static_cast<uint32_t>(up), cellsUp - 1);
+                const double u = across - column;
+                const double v = up - row;
+                const std::array<double, 4> shares{(1.0 - u) * (1.0 - v), u * (1.0 - v), (1.0 - u) * v, u * v};
+                std::array<uint32_t, 4> corners{};
+                std::array<float, 4> kept{};
+                for (uint32_t corner = 0; corner < 4; ++corner) {
+                    if (shares[corner] <= 0.0) {
+                        continue;  // it does not move with that node, which may carry no cloth at all
+                    }
+                    uint32_t& node = nodeOf[static_cast<std::size_t>(row + corner / 2) * (cellsAcross + 1) + column + corner % 2];
+                    if (node == none) {
+                        node = nodes++;
+                        pattern.placed.push_back({column + corner % 2, row + corner / 2});
+                    }
+                    corners[corner] = node;
+                    kept[corner] = static_cast<float>(shares[corner]);
                 }
-                uint32_t& node = nodeOf[static_cast<std::size_t>(row + corner / 2) * (cellsAcross + 1) + column + corner % 2];
-                if (node == none) {
-                    node = static_cast<uint32_t>(placedNodes.size());
-                    placedNodes.push_back({column + corner % 2, row + corner / 2});
+                nodesOf.push_back(corners);
+                sharesOf.push_back(kept);
+            };
+            for (const Vec2 point : pattern.mesh->points) {
+                lay((point.x - pattern.low.x) / cell, (point.y - pattern.low.y) / cell, grid.nodesOfPoint, grid.sharesOfPoint);
+            }
+            if (!grids.empty()) {
+                for (const auto& [column, row] : finer) {
+                    lay(column / 2.0, row / 2.0, grid.nodesOfFinerNode, grid.sharesOfFinerNode);
                 }
-                corners[corner] = node;
-                kept[corner] = static_cast<float>(shares[corner]);
-            }
-            nodesOf.push_back(corners);
-            sharesOf.push_back(kept);
-        };
-        for (const Vec2 point : mesh.points) {
-            lay((point.x - low.x) / cell, (point.y - low.y) / cell, grid.nodesOfParticle, grid.sharesOfParticle);
-        }
-        if (!gridsOut.empty()) {
-            for (const auto& [column, row] : finerNodes) {
-                lay(column / 2.0, row / 2.0, grid.nodesOfFinerNode, grid.sharesOfFinerNode);
             }
         }
-        grid.easeOfNode.resize(placedNodes.size());
-        grid.ofNode.resize(placedNodes.size());
-        finerNodes = placedNodes;
-        gridsOut.push_back(std::move(grid));
-        if (cellsAcross == 1 && cellsUp == 1) {
-            break;
-        }
+        grid.easeOfNode.resize(nodes);
+        grid.ofNode.resize(nodes);
+        grids.push_back(std::move(grid));
     }
+    return grids;
 }
 
 void add(Symmetric3& to,
@@ -406,133 +430,156 @@ Vec3 operator*(const Symmetric3& m,
     return {m.xx * v.x + m.xy * v.y + m.xz * v.z, m.xy * v.x + m.yy * v.y + m.yz * v.z, m.xz * v.x + m.yz * v.y + m.zz * v.z};
 }
 
-// For the simple preconditioner, every particle by itself, as if its neighbours stood still, each way it can move: cloth
-// that is not flat is stiff along its threads, which lie along no axis. What holds each particle; how easily it is
-// moved is the inverse, taken when the stitches and the sewn particles are in (moveCloth). O(particles + triangles).
+// The simple preconditioner: every particle by itself, as if its neighbours stood still, each way it can move: cloth
+// that is not flat is stiff along its threads, which lie along no axis. O(particles + triangles).
 void particlesAlone(std::vector<Symmetric3>& aloneOut,
-                    const PanelWork& work,
-                    std::span<const std::array<uint32_t, 3>> triangles,
+                    const JoinedPanels& cloth,
                     double seconds) {
     for (std::size_t k = 0; k < aloneOut.size(); ++k) {
         aloneOut[k] = {};
-        addEachWay(aloneOut[k], work.masses[k]);
+        addEachWay(aloneOut[k], cloth.masses[k]);
     }
-    for (std::size_t t = 0; t < triangles.size(); ++t) {
-        const TriangleAtRest& rest = work.trianglesAtRest[t];
-        const StrainedTriangle& now = work.stretch.strained[t];
+    for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
+        const TriangleAtRest& rest = cloth.trianglesAtRest[t];
+        const StrainedTriangle& now = cloth.stretch.strained[t];
         if (now.warpLength <= 0.0) {
             continue;
         }
-        const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, rest.area, seconds);
+        const StiffnessInAStep stiffness = stiffnessInAStep(cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness, rest.area, seconds);
         const double acrossWarp = std::max(now.strain.warp, 0.0) / now.warpLength;
         const double acrossWeft = std::max(now.strain.weft, 0.0) / now.weftLength;
         const std::array<std::array<double, 2>, 3> shares{
             {{-rest.warpB - rest.warpC, -rest.weftB - rest.weftC}, {rest.warpB, rest.weftB}, {rest.warpC, rest.weftC}}};
         for (std::size_t corner = 0; corner < 3; ++corner) {
             const auto [ofWarp, ofWeft] = shares[corner];
-            Symmetric3& sum = aloneOut[triangles[t][corner]];
+            Symmetric3& sum = aloneOut[cloth.triangles[t][corner]];
             add(sum, now.alongWarp, stiffness.warp * ofWarp * ofWarp * (1.0 - acrossWarp));
             add(sum, now.alongWeft, stiffness.weft * ofWeft * ofWeft * (1.0 - acrossWeft));
             addEachWay(sum, stiffness.warp * ofWarp * ofWarp * acrossWarp + stiffness.weft * ofWeft * ofWeft * acrossWeft);
             add(sum, now.shearByWarp * ofWarp + now.shearByWeft * ofWeft, stiffness.shear);
         }
     }
-    const double held = heldAgainstAChange(work.dampingTime, seconds);
-    for (std::size_t s = 0; s < work.stretch.bent.size(); ++s) {
-        const SideAtRest& side = work.bendsAtRest.sides[s];
-        const auto& by = work.stretch.bent[s].turnsBy;
-        const double stiffness = work.stiffnessOfSideAlone[s] * seconds * seconds * held;
+    for (std::size_t s = 0; s < cloth.stretch.bent.size(); ++s) {
+        const SideAtRest& side = cloth.bendsAtRest.sides[s];
+        const auto& by = cloth.stretch.bent[s].turnsBy;
+        const double stiffness = cloth.stiffnessOfSideAlone[s] * seconds * seconds + cloth.dampingOfSideAlone[s] * seconds;
         add(aloneOut[side.a], by[0], stiffness);
         add(aloneOut[side.b], by[1], stiffness);
         add(aloneOut[side.left], by[2], stiffness);
         add(aloneOut[side.right], by[3], stiffness);
+    }
+    for (const OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
+        for (const uint32_t end : {stitch.a, stitch.b}) {
+            add(aloneOut[end], stitch.fromAToB, (stitch.holdsAlong - stitch.holdsAcross) * seconds * seconds);
+            addEachWay(aloneOut[end], stitch.holdsAcross * seconds * seconds);
+        }
+    }
+    for (Symmetric3& each : aloneOut) {
+        each = inverseOf(each);
+    }
+}
+
+// A node of a grid, and how far each of a few particles moves with it.
+struct NodeAndShares {
+    uint32_t node = 0;
+    std::array<double, 4> shares{};
+};
+// Of four particles whose places in the patterns are up to four each, as where four panels meet.
+struct NodesOfParticles {
+    std::array<NodeAndShares, 64> nodes;
+    std::size_t count = 0;
+};
+
+// The nodes that move any of the particles. A particle that is a point of several panels moves with the nodes of all of
+// them, by as much less of each; one that nothing moves, with none. O(particles).
+template <std::size_t Count>
+void nodesOfParticles(NodesOfParticles& nodesOut,
+                      const PatternGrid& grid,
+                      const JoinedPanels& cloth,
+                      const std::array<uint32_t, Count>& particles) {
+    nodesOut.count = 0;
+    for (std::size_t i = 0; i < Count; ++i) {
+        const uint32_t particle = particles[i];
+        if (cloth.inverseMasses[particle] <= 0.0) {
+            continue;
+        }
+        const uint32_t first = cloth.aPointThere[particle];
+        uint32_t point = first;
+        do {
+            for (std::size_t slot = 0; slot < 4; ++slot) {
+                const double share = grid.sharesOfPoint[point][slot] * cloth.shareOfPoint[particle];
+                if (share <= 0.0) {
+                    continue;
+                }
+                const uint32_t node = grid.nodesOfPoint[point][slot];
+                std::size_t at = 0;
+                while (at < nodesOut.count && nodesOut.nodes[at].node != node) {
+                    ++at;
+                }
+                if (at == nodesOut.nodes.size()) {
+                    continue;  // more panels in one place than there is room for: the solve only takes a little longer
+                }
+                if (at == nodesOut.count) {
+                    nodesOut.nodes[nodesOut.count++] = {.node = node};
+                }
+                nodesOut.nodes[at].shares[i] += share;
+            }
+            point = cloth.nextPointThere[point];
+        } while (point != first);
     }
 }
 
 // How easily the cloth that moves with each node of a grid is moved: the equations of keepLengths for a node alone,
 // as if the other nodes stood still. O(particles + triangles) for a grid, once in a solve.
 void easeOfNodes(PatternGrid& grid,
-                 const PanelWork& work,
-                 std::span<const std::array<uint32_t, 3>> triangles,
+                 const JoinedPanels& cloth,
                  double seconds) {
     std::ranges::fill(grid.easeOfNode, Symmetric3{});
-    const double held = heldAgainstAChange(work.dampingTime, seconds);
-    // A pinned particle moves with no node.
-    const auto shareOf = [&](uint32_t particle, uint32_t node) {
-        double share = 0.0;
-        if (work.inverseMasses[particle] > 0.0) {
-            for (std::size_t slot = 0; slot < 4; ++slot) {
-                if (grid.nodesOfParticle[particle][slot] == node) {
-                    share += grid.sharesOfParticle[particle][slot];
-                }
-            }
-        }
-        return share;
+    NodesOfParticles found;
+    const auto nodesOf = [&](const auto& particles) {
+        nodesOfParticles(found, grid, cloth, particles);
+        return std::span<const NodeAndShares>(found.nodes.data(), found.count);
     };
-    for (uint32_t k = 0; k < grid.nodesOfParticle.size(); ++k) {
-        if (work.inverseMasses[k] > 0.0) {
-            for (std::size_t slot = 0; slot < 4; ++slot) {
-                const double share = grid.sharesOfParticle[k][slot];
-                addEachWay(grid.easeOfNode[grid.nodesOfParticle[k][slot]], share * share * work.masses[k]);
-            }
+    for (uint32_t k = 0; k < cloth.positions.size(); ++k) {
+        for (const auto& [node, shares] : nodesOf(std::array{k})) {
+            addEachWay(grid.easeOfNode[node], shares[0] * shares[0] * cloth.masses[k]);
         }
     }
-    for (std::size_t t = 0; t < triangles.size(); ++t) {
-        const TriangleAtRest& rest = work.trianglesAtRest[t];
-        const StrainedTriangle& now = work.stretch.strained[t];
+    for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
+        const TriangleAtRest& rest = cloth.trianglesAtRest[t];
+        const StrainedTriangle& now = cloth.stretch.strained[t];
         if (now.warpLength <= 0.0) {
             continue;
         }
-        const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, rest.area, seconds);
+        const StiffnessInAStep stiffness = stiffnessInAStep(cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness, rest.area, seconds);
         const double acrossWarp = std::max(now.strain.warp, 0.0) / now.warpLength;
         const double acrossWeft = std::max(now.strain.weft, 0.0) / now.weftLength;
-        const auto& [a, b, c] = triangles[t];
-        std::array<uint32_t, 12> done{};
-        std::size_t count = 0;
-        // On a coarse grid the three corners mostly lie in one cell: then its four nodes are all there is to do.
-        const bool oneCell = grid.nodesOfParticle[a] == grid.nodesOfParticle[b] && grid.nodesOfParticle[a] == grid.nodesOfParticle[c];
-        for (const uint32_t corner : triangles[t]) {
-            if (oneCell && corner != a) {
-                break;
-            }
-            for (const uint32_t node : grid.nodesOfParticle[corner]) {
-                if (std::find(done.begin(), done.begin() + count, node) != done.begin() + count) {
-                    continue;
-                }
-                done[count++] = node;
-                // How much the triangle's threads change as the node moves by 1.
-                const double ofA = shareOf(a, node);
-                const double ofB = shareOf(b, node) - ofA;
-                const double ofC = shareOf(c, node) - ofA;
-                const double warp = ofB * rest.warpB + ofC * rest.warpC;
-                const double weft = ofB * rest.weftB + ofC * rest.weftC;
-                Symmetric3& ease = grid.easeOfNode[node];
-                add(ease, now.alongWarp, stiffness.warp * warp * warp * (1.0 - acrossWarp));
-                add(ease, now.alongWeft, stiffness.weft * weft * weft * (1.0 - acrossWeft));
-                addEachWay(ease, stiffness.warp * warp * warp * acrossWarp + stiffness.weft * weft * weft * acrossWeft);
-                add(ease, now.shearByWarp * warp + now.shearByWeft * weft, stiffness.shear);
-            }
+        for (const auto& [node, shares] : nodesOf(cloth.triangles[t])) {
+            // How much the triangle's threads change as the node moves by 1.
+            const double ofB = shares[1] - shares[0];
+            const double ofC = shares[2] - shares[0];
+            const double warp = ofB * rest.warpB + ofC * rest.warpC;
+            const double weft = ofB * rest.weftB + ofC * rest.weftC;
+            Symmetric3& ease = grid.easeOfNode[node];
+            add(ease, now.alongWarp, stiffness.warp * warp * warp * (1.0 - acrossWarp));
+            add(ease, now.alongWeft, stiffness.weft * weft * weft * (1.0 - acrossWeft));
+            addEachWay(ease, stiffness.warp * warp * warp * acrossWarp + stiffness.weft * weft * weft * acrossWeft);
+            add(ease, now.shearByWarp * warp + now.shearByWeft * weft, stiffness.shear);
         }
     }
-    for (std::size_t s = 0; s < work.stretch.bent.size(); ++s) {
-        const SideAtRest& side = work.bendsAtRest.sides[s];
-        const auto& by = work.stretch.bent[s].turnsBy;
-        const std::array<uint32_t, 4> particles{side.a, side.b, side.left, side.right};
-        std::array<uint32_t, 16> done{};
-        std::size_t count = 0;
-        for (const uint32_t particle : particles) {
-            for (const uint32_t node : grid.nodesOfParticle[particle]) {
-                if (std::find(done.begin(), done.begin() + count, node) != done.begin() + count) {
-                    continue;
-                }
-                done[count++] = node;
-                // How much the side turns as the node moves by 1, each way.
-                Vec3 turns{};
-                for (std::size_t i = 0; i < 4; ++i) {
-                    turns = turns + by[i] * shareOf(particles[i], node);
-                }
-                add(grid.easeOfNode[node], turns, work.stiffnessOfSideAlone[s] * seconds * seconds * held);
-            }
+    for (std::size_t s = 0; s < cloth.stretch.bent.size(); ++s) {
+        const SideAtRest& side = cloth.bendsAtRest.sides[s];
+        const auto& by = cloth.stretch.bent[s].turnsBy;
+        const double stiffness = cloth.stiffnessOfSideAlone[s] * seconds * seconds + cloth.dampingOfSideAlone[s] * seconds;
+        for (const auto& [node, shares] : nodesOf(std::array{side.a, side.b, side.left, side.right})) {
+            // How much the side turns as the node moves by 1, each way.
+            add(grid.easeOfNode[node], by[0] * shares[0] + by[1] * shares[1] + by[2] * shares[2] + by[3] * shares[3], stiffness);
+        }
+    }
+    for (const OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
+        for (const auto& [node, shares] : nodesOf(std::array{stitch.a, stitch.b})) {
+            const double apart = shares[1] - shares[0];
+            addEachWay(grid.easeOfNode[node], apart * apart * stitch.stiffness * seconds * seconds);
         }
     }
     for (Symmetric3& each : grid.easeOfNode) {
@@ -558,23 +605,21 @@ Vec3 alongPlane(Vec3 vector,
     return vector - normal * dot(vector, normal);
 }
 
-// Friction pulls each particle back to where it grips with the fabric's friction times what presses it on now, and
+// Friction pulls each particle back to where it grips with its fabric's friction times what presses it on now, and
 // with less while it is nearer than `gives` to there. `positions` and `moves` are where the solve puts the particles.
 // O(held).
 bool gripsChange(std::span<HeldOnPlane> heldInOut,
                  std::span<const Vec3> positions,
                  std::span<const Vec3> moves,
                  std::span<const double> inverseMasses,
-                 std::span<const double> countsAs,
-                 double friction,
+                 std::span<const double> frictions,
                  double gives,
                  double tolerance) {
     bool changed = false;
     for (HeldOnPlane& held : heldInOut) {
         const double far = length(alongPlane(positions[held.particle] + moves[held.particle] - held.gripsAt, held.normal));
-        // Sewn particles are pressed on as one: each grips with its own fabric's friction for its share.
-        const double pressedOn = (held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left)) * countsAs[held.particle];
-        const double grip = friction * pressedOn / std::max(far, gives);
+        const double pressedOn = held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left);
+        const double grip = frictions[held.particle] * pressedOn / std::max(far, gives);
         changed = changed || std::abs(grip - held.grip) * far * inverseMasses[held.particle] > tolerance;
         held.grip = grip;
     }
@@ -840,9 +885,9 @@ void addChangeOfGrips(std::span<Vec3> changedInOut,
 
 // What is left of the equations, made into moves that are near the ones that would clear it: each particle by itself,
 // and with the multigrid preconditioner also each node of each grid by itself, all added. O(particles) for each grid.
-void precondition(StretchSolve& solve,
-                  const PanelWork& work,
+void precondition(JoinedPanels& cloth,
                   Preconditioner preconditioner) {
+    StretchSolve& solve = cloth.stretch;
     const std::size_t count = solve.left.size();
     for (std::size_t k = 0; k < count; ++k) {
         solve.preconditioned[k] = solve.alone[k] * solve.left[k];
@@ -858,10 +903,12 @@ void precondition(StretchSolve& solve,
         std::ranges::fill(grid.ofNode, Vec3{});
     }
     PatternGrid& finest = solve.grids.front();
-    for (std::size_t k = 0; k < count; ++k) {
+    for (std::size_t p = 0; p < finest.nodesOfPoint.size(); ++p) {
+        const uint32_t k = cloth.particleOfPoint[p];
+        const Vec3 left = solve.left[k] * cloth.shareOfPoint[k];
         for (std::size_t slot = 0; slot < 4; ++slot) {
-            Vec3& node = finest.ofNode[finest.nodesOfParticle[k][slot]];
-            node = node + solve.left[k] * static_cast<double>(finest.sharesOfParticle[k][slot]);
+            Vec3& node = finest.ofNode[finest.nodesOfPoint[p][slot]];
+            node = node + left * static_cast<double>(finest.sharesOfPoint[p][slot]);
         }
     }
     for (std::size_t g = 1; g < solve.grids.size(); ++g) {
@@ -889,133 +936,14 @@ void precondition(StretchSolve& solve,
             grid.ofNode[n] = moved;
         }
     }
-    for (std::size_t k = 0; k < count; ++k) {
-        if (work.inverseMasses[k] > 0.0) {
+    for (std::size_t p = 0; p < finest.nodesOfPoint.size(); ++p) {
+        const uint32_t k = cloth.particleOfPoint[p];
+        if (cloth.inverseMasses[k] > 0.0) {
             for (std::size_t slot = 0; slot < 4; ++slot) {
-                solve.preconditioned[k] = solve.preconditioned[k] + finest.ofNode[finest.nodesOfParticle[k][slot]] *
-                                                                        static_cast<double>(finest.sharesOfParticle[k][slot]);
+                solve.preconditioned[k] =
+                    solve.preconditioned[k] + finest.ofNode[finest.nodesOfPoint[p][slot]] *
+                                                  (static_cast<double>(finest.sharesOfPoint[p][slot]) * cloth.shareOfPoint[k]);
             }
-        }
-    }
-}
-
-constexpr uint32_t byItself = std::numeric_limits<uint32_t>::max();  // PanelWork::sewnIn of a particle that is sewn to none
-
-Symmetric3 operator+(const Symmetric3& a,
-                     const Symmetric3& b) {
-    return {a.xx + b.xx, a.xy + b.xy, a.xz + b.xz, a.yy + b.yy, a.yz + b.yz, a.zz + b.zz};
-}
-
-// Particles that shut stitches made one are one unknown of the equations: what the cloth of each panel asks of its
-// own is added up, and each of them has the sum. O(sewn particles).
-template <class Value>
-void addUpOverSewn(std::span<PanelWork> works,
-                   std::span<const std::vector<ParticleOfCloth>> sewn,
-                   std::vector<Value> StretchSolve::* what) {
-    for (const std::vector<ParticleOfCloth>& one : sewn) {
-        Value sum{};
-        for (const ParticleOfCloth each : one) {
-            sum = sum + (works[each.panel].stretch.*what)[each.particle];
-        }
-        for (const ParticleOfCloth each : one) {
-            (works[each.panel].stretch.*what)[each.particle] = sum;
-        }
-    }
-}
-
-// And they go as one: the weight and the air took each its own way, and they end where and as fast as what they
-// weigh together does. One that nothing moves, a pinned one or one in a hand, has the others with it already.
-// O(sewn particles).
-void sewnGoAsOne(std::span<PanelMotion> motions,
-                 std::span<const PanelWork> works,
-                 std::span<const std::vector<ParticleOfCloth>> sewn) {
-    for (const std::vector<ParticleOfCloth>& one : sewn) {
-        if (one.empty() || works[one.front().panel].inverseMasses[one.front().particle] <= 0.0) {
-            continue;
-        }
-        Vec3 at;
-        Vec3 speed;
-        double mass = 0.0;
-        for (const ParticleOfCloth each : one) {
-            const double its = works[each.panel].masses[each.particle];
-            at = at + motions[each.panel].positions[each.particle] * its;
-            speed = speed + motions[each.panel].velocities[each.particle] * its;
-            mass += its;
-        }
-        for (const ParticleOfCloth each : one) {
-            motions[each.panel].positions[each.particle] = at * (1.0 / mass);
-            motions[each.panel].velocities[each.particle] = speed * (1.0 / mass);
-        }
-    }
-}
-
-// Where the thread of each open stitch runs as the part of the step begins. O(open stitches).
-void lookAtStitches(std::span<OpenStitch> stitchesInOut,
-                    std::span<const PanelWork> works,
-                    std::span<const PanelMotion> motions) {
-    for (OpenStitch& stitch : stitchesInOut) {
-        const Vec3 b =
-            stitch.bMoves ? works[stitch.b.panel].asPartBegan[stitch.b.particle] : motions[stitch.b.panel].positions[stitch.b.particle];
-        const Vec3 between = works[stitch.a.panel].asPartBegan[stitch.a.particle] - b;
-        stitch.apart = length(between);
-        stitch.fromBToA = stitch.apart > 0.0 ? between * (1.0 / stitch.apart) : Vec3{};
-    }
-}
-
-// A thread pulls as hard however long it is, so along itself it holds against no move. Across itself it does, as any
-// thread under pull: by its pull over its length. A thread shorter than this is taken to be this long there, or two
-// particles that are about to meet would be held as by a rod.
-constexpr double shortestThread = 0.05_cm;
-
-// The pull of the threads on what is left of the equations. O(open stitches).
-void addPullOfStitches(std::span<PanelWork> works,
-                       std::span<const OpenStitch> stitches,
-                       double seamPull,
-                       double seconds) {
-    for (const OpenStitch& stitch : stitches) {
-        const Vec3 pull = stitch.fromBToA * (seamPull * stitch.ofSeam * seconds * seconds);
-        works[stitch.a.panel].stretch.left[stitch.a.particle] = works[stitch.a.panel].stretch.left[stitch.a.particle] - pull;
-        if (stitch.bMoves) {
-            works[stitch.b.panel].stretch.left[stitch.b.particle] = works[stitch.b.panel].stretch.left[stitch.b.particle] + pull;
-        }
-    }
-}
-
-// What the threads change of the pulls when the particles move by StretchSolve::direction, added to
-// StretchSolve::changed. O(open stitches).
-void addChangeOfStitches(std::span<PanelWork> works,
-                         std::span<const OpenStitch> stitches,
-                         double seamPull,
-                         double seconds) {
-    for (const OpenStitch& stitch : stitches) {
-        PanelWork& a = works[stitch.a.panel];
-        PanelWork& b = works[stitch.b.panel];
-        const Vec3 apartBy = a.stretch.direction[stitch.a.particle] - (stitch.bMoves ? b.stretch.direction[stitch.b.particle] : Vec3{});
-        const Vec3 across = apartBy - stitch.fromBToA * dot(apartBy, stitch.fromBToA);
-        const Vec3 change = across * (seamPull * stitch.ofSeam * seconds * seconds / std::max(stitch.apart, shortestThread));
-        if (a.inverseMasses[stitch.a.particle] > 0.0) {
-            a.stretch.changed[stitch.a.particle] = a.stretch.changed[stitch.a.particle] + change;
-        }
-        if (stitch.bMoves && b.inverseMasses[stitch.b.particle] > 0.0) {
-            b.stretch.changed[stitch.b.particle] = b.stretch.changed[stitch.b.particle] - change;
-        }
-    }
-}
-
-// And what holds a particle by itself against a move across its thread (particlesAlone). O(open stitches).
-void addStitchesAlone(std::span<PanelWork> works,
-                      std::span<const OpenStitch> stitches,
-                      double seamPull,
-                      double seconds) {
-    for (const OpenStitch& stitch : stitches) {
-        const double holds = seamPull * stitch.ofSeam * seconds * seconds / std::max(stitch.apart, shortestThread);
-        for (const ParticleOfCloth each : {stitch.a, stitch.b}) {
-            if (each == stitch.b && !stitch.bMoves) {
-                continue;
-            }
-            Symmetric3& alone = works[each.panel].stretch.alone[each.particle];
-            addEachWay(alone, holds);
-            add(alone, stitch.fromBToA, -holds);
         }
     }
 }
@@ -1024,167 +952,104 @@ void addStitchesAlone(std::span<PanelWork> works,
 // stiffness lets it in `seconds`. These are XPBD's equations for the three strains of every triangle (along the warp,
 // along the weft, sheared), with the compliance of the material's energy, 1 / (stiffness * area), written for the
 // moves of the particles instead of the pulls of the constraints, and with the pull across a thread added.
-// All of the cloth together, by conjugate gradients, because a pull has to go from one end of the cloth to the other
-// in one step: taken one by one it goes only from a particle to the next, and stiff cloth comes out soft. All panels
-// in one solve, because a seam carries a pull from one panel into the next: particles that are sewn are one unknown
-// (addUpOverSewn), with the cloth of each panel in its own fabric, and an open stitch pulls on both its panels.
+// All of the cloth together, by conjugate gradients, because a pull has to go from one end of the cloth to the other in
+// one step: taken one by one it goes only from a particle to the next, and stiff cloth comes out soft. The panels that
+// seams join are one cloth: at a shut seam the triangles of both hang on the same particles, and the thread of an open
+// one is in the equations as any other pull.
 // It starts from the moves of the step before, and goes on until no particle is off by more than the tolerance.
 // Each iteration is O(particles + triangles); it returns how many it took.
-int keepLengths(std::span<const PanelMotion> motions,
-                std::span<PanelWork> works,
-                const ClothRestShape& restShape,
-                std::span<const OpenStitch> stitches,
-                std::span<const std::vector<ParticleOfCloth>> sewn,
+int keepLengths(JoinedPanels& cloth,
+                std::span<const Vec3> asPartBegan,
                 const SolverSettings& settings,
                 double seconds) {
-    const auto moves = [&](std::size_t i) { return restShape.panels[i].mobility == Mobility::Dynamic; };
-    const std::size_t panels = works.size();
-    for (std::size_t i = 0; i < panels; ++i) {
-        if (!moves(i)) {
-            continue;
-        }
-        const PanelMotion& motion = motions[i];
-        PanelWork& work = works[i];
-        StretchSolve& solve = work.stretch;
-        // A particle on a plane is moved to it, and from there on only along it.
-        for (HeldOnPlane& held : solve.onPlanes) {
-            Vec3& move = solve.moves[held.particle];
-            move = move + held.normal * (held.level - dot(held.normal, motion.positions[held.particle] + move));
-            held.left = 0.0;
-        }
-        // What is left: the pulls of the cloth as the part begins, and what a particle's weight times its fall asks
-        // for, less what the fall and the moves so far change of the pulls. A held particle's fall is the way its
-        // hand takes it.
-        for (std::size_t k = 0; k < solve.direction.size(); ++k) {
-            solve.direction[k] = motion.positions[k] - work.asPartBegan[k] + solve.moves[k];
-        }
-        changeOfPulls(solve.changed, solve.direction, work, restShape.panels[i].mesh->triangles, seconds);
-        addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
+    StretchSolve& solve = cloth.stretch;
+    const std::size_t count = cloth.positions.size();
+    // A particle on a plane is moved to it, and from there on only along it.
+    for (HeldOnPlane& held : solve.onPlanes) {
+        Vec3& move = solve.moves[held.particle];
+        move = move + held.normal * (held.level - dot(held.normal, cloth.positions[held.particle] + move));
+        held.left = 0.0;
     }
-    addChangeOfStitches(works, stitches, settings.seamPull, seconds);
-    for (std::size_t i = 0; i < panels; ++i) {
-        if (!moves(i)) {
-            continue;
-        }
-        const PanelMotion& motion = motions[i];
-        PanelWork& work = works[i];
-        StretchSolve& solve = work.stretch;
-        const std::span<const std::array<uint32_t, 3>> triangles = restShape.panels[i].mesh->triangles;
-        for (std::size_t k = 0; k < solve.left.size(); ++k) {
-            solve.left[k] = (motion.positions[k] - work.asPartBegan[k]) * work.masses[k] - solve.changed[k];
-        }
-        for (const HeldOnPlane& held : solve.onPlanes) {
-            solve.left[held.particle] =
-                solve.left[held.particle] - alongPlane(work.asPartBegan[held.particle] - held.gripsAt, held.normal) * held.grip;
-        }
-        for (std::size_t t = 0; t < triangles.size(); ++t) {
-            const StrainedTriangle& now = solve.strained[t];
-            const StiffnessInAStep stiffness = stiffnessInAStep(work.stretchStiffness, work.trianglesAtRest[t].area, seconds);
-            const double sheared = stiffness.shear * now.strain.shear;
-            addToCorners(solve.left, triangles[t], work.trianglesAtRest[t],
-                         (now.alongWarp * (stiffness.warp * now.strain.warp) + now.shearByWarp * sheared) * -1.0,
-                         (now.alongWeft * (stiffness.weft * now.strain.weft) + now.shearByWeft * sheared) * -1.0);
-        }
-        // The fabric's damping holds against a turn since the part began: none yet, so it is in changeOfPulls alone.
-        for (BentSide& side : solve.bent) {
-            side.change = side.turn;
-        }
-        gatherMoments(solve.bent, work.bendsAtRest.triangles, &BentSide::change);
-        for (std::size_t s = 0; s < solve.bent.size(); ++s) {
-            addToParticles(solve.left, work.bendsAtRest.sides[s], solve.bent[s], -solve.bent[s].moment * seconds * seconds);
-        }
+    // What is left: the pulls of the cloth as the part begins, and what a particle's weight times its fall asks for,
+    // less what the fall and the moves so far change of the pulls. A held particle's fall is the way its hand takes it.
+    for (std::size_t k = 0; k < count; ++k) {
+        solve.direction[k] = cloth.positions[k] - asPartBegan[k] + solve.moves[k];
     }
-    addPullOfStitches(works, stitches, settings.seamPull, seconds);
-    addUpOverSewn(works, sewn, &StretchSolve::left);
-    for (std::size_t i = 0; i < panels; ++i) {
-        if (!moves(i)) {
-            continue;
-        }
-        PanelWork& work = works[i];
-        StretchSolve& solve = work.stretch;
-        for (std::size_t k = 0; k < solve.left.size(); ++k) {
-            if (work.inverseMasses[k] <= 0.0) {
-                solve.left[k] = {};
-            }
-        }
-        leaveToPlanes(solve.left, solve.onPlanes);
-        precondition(solve, work, settings.lengthPreconditioner);
+    changeOfPulls(solve.changed, solve.direction, cloth, seconds);
+    addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
+    for (std::size_t k = 0; k < count; ++k) {
+        solve.left[k] = (cloth.positions[k] - asPartBegan[k]) * cloth.masses[k] - solve.changed[k];
     }
-    addUpOverSewn(works, sewn, &StretchSolve::preconditioned);
+    for (const HeldOnPlane& held : solve.onPlanes) {
+        solve.left[held.particle] =
+            solve.left[held.particle] - alongPlane(asPartBegan[held.particle] - held.gripsAt, held.normal) * held.grip;
+    }
+    for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
+        const StrainedTriangle& now = solve.strained[t];
+        const StiffnessInAStep stiffness =
+            stiffnessInAStep(cloth.panels[cloth.panelOfTriangle[t]].stretchStiffness, cloth.trianglesAtRest[t].area, seconds);
+        const double sheared = stiffness.shear * now.strain.shear;
+        addToCorners(solve.left, cloth.triangles[t], cloth.trianglesAtRest[t],
+                     (now.alongWarp * (stiffness.warp * now.strain.warp) + now.shearByWarp * sheared) * -1.0,
+                     (now.alongWeft * (stiffness.weft * now.strain.weft) + now.shearByWeft * sheared) * -1.0);
+    }
+    // The fabric's damping holds against a turn since the part began: none yet, so it is in changeOfPulls alone.
+    for (BentSide& side : solve.bent) {
+        side.change = side.turn;
+    }
+    gatherMoments(solve.bent, cloth.bendsAtRest.triangles, &BentSide::change, [](std::size_t) { return 1.0; });
+    for (std::size_t s = 0; s < solve.bent.size(); ++s) {
+        addToParticles(solve.left, cloth.bendsAtRest.sides[s], solve.bent[s], -solve.bent[s].moment * seconds * seconds);
+    }
+    for (const OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
+        const Vec3 pull = stitch.pull * (seconds * seconds);
+        solve.left[stitch.a] = solve.left[stitch.a] + pull;
+        solve.left[stitch.b] = solve.left[stitch.b] - pull;
+    }
     double offMost = 0.0;  // cm: how far what is left would take a particle
     double before = 0.0;
-    // What is added up over the particles counts sewn ones once, and what is left at one is what all of them weigh.
-    const auto lookAtWhatIsLeft = [&](double& alongOut) {
-        offMost = 0.0;
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (!moves(i)) {
-                continue;
-            }
-            PanelWork& work = works[i];
-            StretchSolve& solve = work.stretch;
-            keepOnPlanes(solve.preconditioned, solve.onPlanes);
-            for (std::size_t k = 0; k < solve.left.size(); ++k) {
-                alongOut += dot(solve.left[k], solve.preconditioned[k]) * work.countsAs[k];
-                const double eased = work.inverseMasses[k] * work.countsAs[k];
-                offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * eased * eased);
-            }
+    for (std::size_t k = 0; k < count; ++k) {
+        if (cloth.inverseMasses[k] <= 0.0) {
+            solve.left[k] = {};
         }
-    };
-    lookAtWhatIsLeft(before);
-    for (std::size_t i = 0; i < panels; ++i) {
-        if (moves(i)) {
-            std::ranges::copy(works[i].stretch.preconditioned, works[i].stretch.direction.begin());
-        }
+    }
+    leaveToPlanes(solve.left, solve.onPlanes);
+    precondition(cloth, settings.lengthPreconditioner);
+    keepOnPlanes(solve.preconditioned, solve.onPlanes);
+    for (std::size_t k = 0; k < count; ++k) {
+        solve.direction[k] = solve.preconditioned[k];
+        before += dot(solve.left[k], solve.direction[k]);
+        offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * cloth.inverseMasses[k] * cloth.inverseMasses[k]);
     }
     const double tolerance = settings.lengthTolerance * settings.lengthTolerance;
     int iterations = 0;
     while (offMost > tolerance && iterations < settings.mostLengthIterations && before > 0.0) {
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (moves(i)) {
-                StretchSolve& solve = works[i].stretch;
-                changeOfPulls(solve.changed, solve.direction, works[i], restShape.panels[i].mesh->triangles, seconds);
-                addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
-            }
-        }
-        addChangeOfStitches(works, stitches, settings.seamPull, seconds);
-        addUpOverSewn(works, sewn, &StretchSolve::changed);
+        changeOfPulls(solve.changed, solve.direction, cloth, seconds);
+        addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
         double along = 0.0;
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (moves(i)) {
-                const PanelWork& work = works[i];
-                for (std::size_t k = 0; k < work.stretch.direction.size(); ++k) {
-                    along += dot(work.stretch.direction[k], work.stretch.changed[k]) * work.countsAs[k];
-                }
-            }
+        for (std::size_t k = 0; k < count; ++k) {
+            along += dot(solve.direction[k], solve.changed[k]);
         }
         if (along <= 0.0) {
             break;
         }
         const double far = before / along;
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (!moves(i)) {
-                continue;
-            }
-            PanelWork& work = works[i];
-            StretchSolve& solve = work.stretch;
-            for (std::size_t k = 0; k < solve.left.size(); ++k) {
-                solve.moves[k] = solve.moves[k] + solve.direction[k] * far;
-                solve.left[k] = solve.left[k] - solve.changed[k] * far;
-            }
-            leaveToPlanes(solve.left, solve.onPlanes);
-            precondition(solve, work, settings.lengthPreconditioner);
-        }
-        addUpOverSewn(works, sewn, &StretchSolve::preconditioned);
         double now = 0.0;
-        lookAtWhatIsLeft(now);
+        offMost = 0.0;
+        for (std::size_t k = 0; k < count; ++k) {
+            solve.moves[k] = solve.moves[k] + solve.direction[k] * far;
+            solve.left[k] = solve.left[k] - solve.changed[k] * far;
+        }
+        leaveToPlanes(solve.left, solve.onPlanes);
+        precondition(cloth, settings.lengthPreconditioner);
+        keepOnPlanes(solve.preconditioned, solve.onPlanes);
+        for (std::size_t k = 0; k < count; ++k) {
+            now += dot(solve.left[k], solve.preconditioned[k]);
+            offMost = std::max(offMost, dot(solve.left[k], solve.left[k]) * cloth.inverseMasses[k] * cloth.inverseMasses[k]);
+        }
         const double turn = now / before;
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (moves(i)) {
-                StretchSolve& solve = works[i].stretch;
-                for (std::size_t k = 0; k < solve.direction.size(); ++k) {
-                    solve.direction[k] = solve.preconditioned[k] + solve.direction[k] * turn;
-                }
-            }
+        for (std::size_t k = 0; k < count; ++k) {
+            solve.direction[k] = solve.preconditioned[k] + solve.direction[k] * turn;
         }
         before = now;
         ++iterations;
@@ -1193,12 +1058,50 @@ int keepLengths(std::span<const PanelMotion> motions,
 }
 
 // What the solve of the lengths moves a particle by, its speed gains too. O(particles).
-void moveBySolve(PanelMotion& motion,
+void moveBySolve(JoinedPanels& cloth,
                  std::span<const Vec3> moves,
                  double seconds) {
     for (std::size_t k = 0; k < moves.size(); ++k) {
-        motion.positions[k] = motion.positions[k] + moves[k];
-        motion.velocities[k] = motion.velocities[k] + moves[k] * (1.0 / seconds);
+        cloth.positions[k] = cloth.positions[k] + moves[k];
+        cloth.velocities[k] = cloth.velocities[k] + moves[k] * (1.0 / seconds);
+    }
+}
+
+// The thread of each open stitch is drawn in for the next part of the step, and pulls as hard as it is longer then than
+// it is to be. It is drawn in as fast as its ends come together already and faster by what a seam gathers, which is what
+// makes it a pull and not an even creep; where something holds the ends apart, only at the least speed. A thread also
+// holds its ends back across it, as any thread does that is under pull.
+// Drawn in whole it still gives a little, and cloth that is under pull would keep its ends that far apart. So it goes on
+// pulling as it did and as much more as they are still apart, part after part: that brings them together to any nearness.
+// O(open stitches that close).
+void drawThreads(JoinedPanels& cloth,
+                 std::span<const Vec3> positions,
+                 const SolverSettings& settings,
+                 double seconds) {
+    for (OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
+        const Vec3 between = positions[stitch.b] - positions[stitch.a];
+        const double apart = length(between);
+        const double mostPull = stitch.mostPull * settings.seamStretchesAtMost;
+        const double mostLonger = mostPull / stitch.stiffness;
+        if (stitch.threadLength > 0.0 || apart > mostLonger) {
+            stitch.fromAToB = apart > 0.0 ? between * (1.0 / apart) : Vec3{0, 1, 0};
+            const double comesTogether = dot(stitch.fromAToB, cloth.velocities[stitch.a] - cloth.velocities[stitch.b]);
+            const double speed = std::max(settings.seamClosesAt, comesTogether + settings.seamGathers * seconds);
+            const double drawnIn = std::max(0.0, std::min(stitch.threadLength, apart) - speed * seconds);
+            // As they go already they come nearer by themselves: the thread pulls for the rest.
+            stitch.threadLength = std::max(drawnIn, apart - std::max(comesTogether, 0.0) * seconds - mostLonger);
+            const double pull = stitch.stiffness * std::max(0.0, apart - stitch.threadLength);
+            stitch.pull = stitch.fromAToB * pull;
+            stitch.pulledOn = {};
+            stitch.holdsAlong = stitch.stiffness;
+            stitch.holdsAcross = apart > 0.0 ? std::min(pull / apart, stitch.stiffness) : stitch.stiffness;
+            continue;
+        }
+        const Vec3 asked = stitch.pulledOn + between * stitch.stiffness;
+        const double pull = length(asked);
+        stitch.pull = pull > mostPull ? asked * (mostPull / pull) : asked;
+        stitch.pulledOn = stitch.pull;
+        stitch.holdsAlong = stitch.holdsAcross = stitch.stiffness;
     }
 }
 
@@ -1220,225 +1123,366 @@ double millisecondsSince(std::chrono::steady_clock::time_point& last) {
     return passed;
 }
 
-// Moves the particles of the cloth as their speed, their weight and the air take them in deltaTime, and keeps the
-// cloth's lengths, with the particles that reach the floor or the avatar held on it, the sewn ones as one, and the
-// open stitches pulling. It reads where they were (PanelWork::positionsBefore) and writes where they are: nothing is
-// copied.
+// The particle a hand has taken, and where the hand is at the end of the step.
+struct LedByHand {
+    uint32_t particle = 0;
+    Vec3 to;
+};
+
+// Moves the particles of a cloth as their speed, their weight and the air take them in deltaTime, and keeps the cloth's
+// lengths, with the particles that reach the floor held on it. It reads where they were (`cloth.positionsBefore`) and
+// writes where they are: nothing is copied.
 // Weight and air by the midpoint rule: what works on them is looked at where they are half a part on, which is exact
 // to a thousandth of a fall. In each part of the step (SolverSettings::smallSteps) it goes
 //   over the triangles twice for the air, where the particles are and where they are half a part on, and twice in each
 //                                   iteration of the cloth's lengths (keepLengths),
 //   over the particles three times: to half a part on, to the end, and by what the solve moves them; with the floor
-//                                   or the avatar in reach twice more, for what they hold, and the lengths are solved
-//                                   again each time that changes (SolverSettings::mostPlaneRounds).
-Moved moveCloth(std::span<PanelMotion> motions,
-                std::span<PanelWork> works,
-                const ClothRestShape& restShape,
-                std::span<OpenStitch> stitches,
-                std::span<const std::vector<ParticleOfCloth>> sewn,
-                const Environment& environment,
-                const SolverSettings& settings,
-                std::span<const ParticleOfCloth> inHand,
-                Vec3 handAt) {
+//                                   in reach twice more, for what it holds, and the lengths are solved again each
+//                                   time that changes (SolverSettings::mostPlaneRounds).
+Moved moveParticles(JoinedPanels& cloth,
+                    const Environment& environment,
+                    const SolverSettings& settings,
+                    const std::optional<LedByHand>& led) {
     const double deltaTime = settings.deltaTime;
+    const std::size_t count = cloth.positions.size();
+    const int parts = partsOfAStep(cloth.fastestSpeed, cloth.lightestFabric, environment, settings);
+    const double part = deltaTime / parts;
     const Vec3 gravity = environment.gravity;
     const double floorLevel = environment.ground.height + environment.ground.clearance;
-    const auto moves = [&](std::size_t i) { return restShape.panels[i].mobility == Mobility::Dynamic; };
-    const std::size_t panels = works.size();
-    // All panels go in the same parts and look for the floor alike: sewn particles of two panels are one.
-    int parts = 1;
-    double fastestSpeed = 0.0;
-    double lowestHeight = std::numeric_limits<double>::infinity();
-    for (std::size_t i = 0; i < panels; ++i) {
-        if (moves(i)) {
-            parts = std::max(parts, partsOfAStep(works[i].fastestSpeed, restShape.panels[i].mesh->weight, environment, settings));
-            fastestSpeed = std::max(fastestSpeed, works[i].fastestSpeed);
-            lowestHeight = std::min(lowestHeight, works[i].lowestHeight);
-        }
-    }
-    const double part = deltaTime / parts;
     // No particle comes further in a step than twice the way of the fastest one that also falls freely.
-    const double mostFall = 2.0 * (fastestSpeed + length(gravity) * deltaTime) * deltaTime;
-    const bool floorInReach = environment.ground.enabled && lowestHeight - mostFall < floorLevel;
+    const double mostFall = 2.0 * (cloth.fastestSpeed + length(gravity) * deltaTime) * deltaTime;
+    const bool floorInReach = environment.ground.enabled && cloth.lowestHeight - mostFall < floorLevel;
     const bool planesInReach =
         floorInReach || std::ranges::any_of(environment.colliders, [](const Collider& each) { return each.enabled && each.geometry; });
+    double fastestSquared = 0.0;
+    double largestSquared = 0.0;
+    double sum = 0.0;  // not finite if a position is not
     Moved moved{.smallSteps = parts};
     auto clock = std::chrono::steady_clock::now();
     if (settings.lengthPreconditioner == Preconditioner::Multigrid) {
         // The grids are made ready once for all parts of the step: the threads turn little in a step.
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (moves(i)) {
-                PanelWork& work = works[i];
-                const PanelMesh& mesh = *restShape.panels[i].mesh;
-                strainTriangles(work.stretch.strained, work.trianglesAtRest, work.positionsBefore, mesh.triangles);
-                for (PatternGrid& grid : work.stretch.grids) {
-                    easeOfNodes(grid, work, mesh.triangles, part);
-                }
-            }
+        strainTriangles(cloth.stretch.strained, cloth.trianglesAtRest, cloth.positionsBefore, cloth.triangles);
+        for (PatternGrid& grid : cloth.stretch.grids) {
+            easeOfNodes(grid, cloth, part);
         }
     }
     for (int p = 0; p < parts; ++p) {
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (!moves(i)) {
-                continue;
-            }
-            PanelMotion& motion = motions[i];
-            PanelWork& work = works[i];
-            const PanelMesh& mesh = *restShape.panels[i].mesh;
-            const std::size_t count = motion.positions.size();
-            if (p > 0) {
-                std::swap(motion.positions, work.positionsAsPartBegan);  // no copy
-            }
-            work.asPartBegan = p == 0 ? work.positionsBefore : work.positionsAsPartBegan;
-            const std::span<const Vec3> from = work.asPartBegan;
-            gatherAirPushes(work.airPushes, from, motion.velocities, mesh.triangles, environment.air);
-            for (std::size_t k = 0; k < count; ++k) {
-                work.midVelocities[k] =
-                    motion.velocities[k] +
-                    accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k], motion.velocities[k], part / 2.0) * (part / 2.0);
-                work.midPositions[k] = from[k] + motion.velocities[k] * (part / 2.0);
-            }
-            gatherAirPushes(work.airPushes, work.midPositions, work.midVelocities, mesh.triangles, environment.air);
-            for (std::size_t k = 0; k < count; ++k) {
-                motion.positions[k] = from[k] + work.midVelocities[k] * part;
-                motion.velocities[k] =
-                    motion.velocities[k] +
-                    accelerationOf(gravity, work.airPushes[k], work.inverseMasses[k], work.midVelocities[k], part) * part;
-            }
+        if (p > 0) {
+            std::swap(cloth.positions, cloth.positionsAsPartBegan);  // no copy
         }
-        // The hand goes its way evenly through the step, as far in each part as in any other: all of it in the first
-        // part would be a jerk at several times its speed, which throws the cloth.
-        for (const ParticleOfCloth held : inHand) {
-            const Vec3 began = works[held.panel].positionsBefore[held.particle];
-            motions[held.panel].positions[held.particle] = began + (handAt - began) * (static_cast<double>(p + 1) / parts);
+        const std::span<const Vec3> from = p == 0 ? cloth.positionsBefore : cloth.positionsAsPartBegan;
+        gatherAirPushes(cloth.airPushes, from, cloth.velocities, cloth.triangles, environment.air);
+        for (std::size_t k = 0; k < count; ++k) {
+            cloth.midVelocities[k] =
+                cloth.velocities[k] +
+                accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], cloth.velocities[k], part / 2.0) * (part / 2.0);
+            cloth.midPositions[k] = from[k] + cloth.velocities[k] * (part / 2.0);
         }
-        sewnGoAsOne(motions, works, sewn);
+        gatherAirPushes(cloth.airPushes, cloth.midPositions, cloth.midVelocities, cloth.triangles, environment.air);
+        for (std::size_t k = 0; k < count; ++k) {
+            cloth.positions[k] = from[k] + cloth.midVelocities[k] * part;
+            cloth.velocities[k] = cloth.velocities[k] +
+                                  accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], cloth.midVelocities[k], part) * part;
+        }
+        if (led) {
+            // The hand goes its way evenly through the step, as far in each part as in any other: all of it in the
+            // first part would be a jerk at several times its speed, which throws the cloth.
+            const Vec3 began = cloth.positionsBefore[led->particle];
+            cloth.positions[led->particle] = began + (led->to - began) * (static_cast<double>(p + 1) / parts);
+        }
         moved.milliseconds[static_cast<std::size_t>(StepPart::WeightAndAir)] += millisecondsSince(clock);
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (!moves(i)) {
-                continue;
-            }
-            PanelWork& work = works[i];
-            if (planesInReach) {
-                const bool someAreUnder = findNearestPlanes(work.stretch.nearestPlanes, work.asPartBegan, environment, floorInReach,
-                                                            mostFall, settings.lengthTolerance);
-                work.someAreUnder = p == 0 ? someAreUnder : work.someAreUnder;
-                heldFollowPlanes(work.stretch.onPlanes, work.stretch.nearestPlanes);
-            } else {
-                work.stretch.onPlanes.clear();
-            }
-        }
         if (planesInReach) {
-            for (const ParticleOfCloth held : inHand) {
-                Vec3& position = motions[held.panel].positions[held.particle];
-                position = keptOutByPlane(position, works[held.panel].stretch.nearestPlanes[held.particle]);
+            const bool someAreUnder =
+                findNearestPlanes(cloth.stretch.nearestPlanes, from, environment, floorInReach, mostFall, settings.lengthTolerance);
+            cloth.someAreUnder = p == 0 ? someAreUnder : cloth.someAreUnder;
+            heldFollowPlanes(cloth.stretch.onPlanes, cloth.stretch.nearestPlanes);
+            if (led) {
+                cloth.positions[led->particle] = keptOutByPlane(cloth.positions[led->particle], cloth.stretch.nearestPlanes[led->particle]);
             }
+        } else {
+            cloth.stretch.onPlanes.clear();
+            cloth.someAreUnder = false;
         }
         moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
-        lookAtStitches(stitches, works, motions);
-        moved.milliseconds[static_cast<std::size_t>(StepPart::Sewing)] += millisecondsSince(clock);
         // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its
         // pulls are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would
         // fall to, the cloth beside a held particle is strained by the whole fall, far from anything the equations are
         // right for.
         // TODO(refactor/solver): the threads are not damped yet. Damped as the bends are, the solve of a large cloth
         // needs 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (moves(i)) {
-                PanelWork& work = works[i];
-                const PanelMesh& mesh = *restShape.panels[i].mesh;
-                strainTriangles(work.stretch.strained, work.trianglesAtRest, work.asPartBegan, mesh.triangles);
-                bendSides(work.stretch.bent, motions[i].turns, work.bendsAtRest.sides, work.asPartBegan);
-                particlesAlone(work.stretch.alone, work, mesh.triangles, part);
-            }
-        }
-        addStitchesAlone(works, stitches, settings.seamPull, part);
-        addUpOverSewn(works, sewn, &StretchSolve::alone);
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (moves(i)) {
-                for (Symmetric3& each : works[i].stretch.alone) {
-                    each = inverseOf(each);
-                }
-            }
-        }
+        drawThreads(cloth, from, settings, part);
+        strainTriangles(cloth.stretch.strained, cloth.trianglesAtRest, from, cloth.triangles);
+        bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
+        particlesAlone(cloth.stretch.alone, cloth, part);
         for (int round = 0; round < settings.mostPlaneRounds; ++round) {
-            const int iterations = keepLengths(motions, works, restShape, stitches, sewn, settings, part);
+            const int iterations = keepLengths(cloth, from, settings, part);
             ++moved.lengthSolves;
             moved.lengthIterations += iterations;
             moved.lengthSolvesAtLimit += iterations >= settings.mostLengthIterations ? 1 : 0;
             moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
-            bool others = false;
-            for (std::size_t i = 0; i < panels; ++i) {
-                if (!moves(i)) {
-                    continue;
-                }
-                PanelWork& work = works[i];
-                std::vector<HeldOnPlane>& held = work.stretch.onPlanes;
-                const bool letGo = planesLetGo(held, work.stretch.alone, settings.lengthTolerance);
-                const bool gripped = gripsChange(held, motions[i].positions, work.stretch.moves, work.inverseMasses, work.countsAs,
-                                                 restShape.panels[i].mesh->friction, settings.gripGives, settings.lengthTolerance);
-                const bool more = planesInReach && planesHoldMore(held, work.stretch.nearestPlanes, motions[i].positions,
-                                                                  work.stretch.moves, work.inverseMasses, settings.lengthTolerance);
-                others = others || letGo || gripped || more;
-            }
+            std::vector<HeldOnPlane>& held = cloth.stretch.onPlanes;
+            const bool letGo = planesLetGo(held, cloth.stretch.alone, settings.lengthTolerance);
+            const bool gripped = gripsChange(held, cloth.positions, cloth.stretch.moves, cloth.inverseMasses, cloth.frictions,
+                                             settings.gripGives, settings.lengthTolerance);
+            const bool more = planesInReach && planesHoldMore(held, cloth.stretch.nearestPlanes, cloth.positions, cloth.stretch.moves,
+                                                              cloth.inverseMasses, settings.lengthTolerance);
+            const bool others = letGo || gripped || more;
             moved.milliseconds[static_cast<std::size_t>(StepPart::Ground)] += millisecondsSince(clock);
             if (!others) {
                 break;
             }
         }
-        for (std::size_t i = 0; i < panels; ++i) {
-            if (moves(i)) {
-                moveBySolve(motions[i], works[i].stretch.moves, part);
-                gripsFollow(works[i].stretch.onPlanes, motions[i].positions, settings.gripGives);
-            }
-        }
+        moveBySolve(cloth, cloth.stretch.moves, part);
+        gripsFollow(cloth.stretch.onPlanes, cloth.positions, settings.gripGives);
         moved.milliseconds[static_cast<std::size_t>(StepPart::Lengths)] += millisecondsSince(clock);
     }
-    double largestSquared = 0.0;
-    double sum = 0.0;  // not finite if a position is not
-    for (std::size_t i = 0; i < panels; ++i) {
-        if (!moves(i)) {
-            continue;
-        }
-        PanelMotion& motion = motions[i];
-        PanelWork& work = works[i];
-        const std::size_t count = motion.positions.size();
-        double fastestSquared = 0.0;
-        double lowest = std::numeric_limits<double>::infinity();
-        for (std::size_t k = 0; k < count; ++k) {
-            const Vec3 position = motion.positions[k];
-            fastestSquared = std::max(fastestSquared, dot(motion.velocities[k], motion.velocities[k]));
-            const Vec3 inTheStep = position - work.positionsBefore[k];
-            largestSquared = std::max(largestSquared, dot(inTheStep, inTheStep));
-            sum += position.x + position.y + position.z;
-            lowest = std::min(lowest, position.y);
-        }
-        motion.pressedOn.assign(count, 0.0F);
-        motion.squeezed.assign(count, 0);
-        for (const HeldOnPlane& held : work.stretch.onPlanes) {
-            // What is left along the normal is the push times part²; a particle's share of the cloth is its mass by the
-            // fabric's weight, which is in g/m²; 1 Pa is 10 dyn/cm². Sewn particles are pressed on as one.
-            const double push =
-                (held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left)) * work.countsAs[held.particle] / (part * part);
-            motion.pressedOn[held.particle] =
-                static_cast<float>(push * restShape.panels[i].mesh->weight * 1e-4 / work.masses[held.particle] * 0.1);
-            motion.squeezed[held.particle] = held.squeezed ? 1 : 0;
-            moved.squeezed += held.squeezed ? 1 : 0;
-        }
-        work.lowestHeight = lowest;
-        work.fastestSpeed = std::sqrt(fastestSquared);
+    double lowestHeight = std::numeric_limits<double>::infinity();
+    for (std::size_t k = 0; k < count; ++k) {
+        const Vec3 position = cloth.positions[k];
+        fastestSquared = std::max(fastestSquared, dot(cloth.velocities[k], cloth.velocities[k]));
+        const Vec3 inTheStep = position - cloth.positionsBefore[k];
+        largestSquared = std::max(largestSquared, dot(inTheStep, inTheStep));
+        sum += position.x + position.y + position.z;
+        lowestHeight = std::min(lowestHeight, position.y);
     }
+    std::ranges::fill(cloth.pressedOn, 0.0F);
+    std::ranges::fill(cloth.squeezed, std::uint8_t{0});
+    for (const HeldOnPlane& held : cloth.stretch.onPlanes) {
+        // What is left along the normal is the push times part²; 1 Pa is 10 dyn/cm².
+        const double push = (held.squeezed ? std::abs(held.left) : std::max(0.0, -held.left)) / (part * part);
+        cloth.pressedOn[held.particle] = static_cast<float>(push / cloth.areas[held.particle] * 0.1);
+        cloth.squeezed[held.particle] = held.squeezed ? 1 : 0;
+        moved.squeezed += held.squeezed ? 1 : 0;
+    }
+    cloth.lowestHeight = lowestHeight;
+    cloth.fastestSpeed = std::sqrt(fastestSquared);
     moved.largestMove = std::sqrt(largestSquared);
     moved.finite = std::isfinite(sum);
     return moved;
 }
 
+// Whether a thread between two particles has anything to pull. O(1).
+bool pulls(const JoinedPanels& cloth,
+           const OpenStitch& stitch) {
+    return cloth.inverseMasses[stitch.a] > 0.0 || cloth.inverseMasses[stitch.b] > 0.0;
+}
+
+// The stitches whose thread pulls first, those that wait after them. When something is held or let go. O(open stitches).
+void sortStitches(JoinedPanels& cloth) {
+    const auto waiting =
+        std::partition(cloth.openStitches.begin(), cloth.openStitches.end(), [&](const OpenStitch& each) { return pulls(cloth, each); });
+    cloth.closing = static_cast<std::size_t>(waiting - cloth.openStitches.begin());
+}
+
 // Nothing moves the particle from now on: the solve of the lengths leaves it out, and what the solve moved it by in the
 // step before, which it starts from, is forgotten with it. O(1).
-void holdStill(PanelWork& work,
+void holdStill(JoinedPanels& cloth,
                uint32_t particle) {
-    work.inverseMasses[particle] = 0.0;
-    work.stretch.moves[particle] = {};
+    cloth.inverseMasses[particle] = 0.0;
+    cloth.velocities[particle] = {};
+    cloth.stretch.moves[particle] = {};
+}
+
+// What a triangle holds against bending, for the sides it has now. O(1), and it asks for no memory.
+void bendAnew(JoinedPanels& cloth,
+              uint32_t triangle) {
+    const JoinedPanel& panel = cloth.panels[cloth.panelOfTriangle[triangle]];
+    TriangleBendAtRest& bend = cloth.bendsAtRest.triangles[triangle];
+    constexpr std::array<std::size_t, 3> ofItself{0, 3, 5};
+    const auto addToSides = [&](double times) {
+        for (std::size_t i = 0; i < 3; ++i) {
+            if (bend.sides[i] != TriangleBendAtRest::noSide) {
+                cloth.stiffnessOfSideAlone[bend.sides[i]] += times * bend.stiffness[ofItself[i]];
+                cloth.dampingOfSideAlone[bend.sides[i]] += times * bend.stiffness[ofItself[i]] * panel.dampingTime;
+            }
+        }
+    };
+    addToSides(-1.0);
+    std::array<const BendResponse*, 3> responses{};
+    std::array<BendResponse, 3> atSeams{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        const uint32_t side = bend.sides[i];
+        if (side == TriangleBendAtRest::noSide) {
+            continue;
+        }
+        if (cloth.seamSideOf[side] == JoinedPanels::notOfASeam) {
+            responses[i] = &cloth.bendsAtRest.responses[side];
+            continue;
+        }
+        // At a seam the two triangles answer each in its own way.
+        const SeamSide& seamSide = cloth.seamSides[cloth.seamSideOf[side]];
+        const bool onLeft = seamSide.left.triangle == triangle && seamSide.left.at.side == i;
+        const SeamSide::Half& half = onLeft ? seamSide.left : seamSide.right;
+        const SeamSide::Half& other = onLeft ? seamSide.right : seamSide.left;
+        const auto isPinned = [&](uint32_t point) { return cloth.pinned[cloth.particleOfPoint[point]] != 0; };
+        const bool besideAWall = isPinned(other.a) && isPinned(other.b) && isPinned(other.farCorner);
+        atSeams[i] = besideAWall ? responseAtSeamBesideAWall(half.at) : responseAtSeam(half.at, other.at, seamSide.run);
+        if (!onLeft && seamSide.run == SidesRun::AlongEachOther) {
+            for (double& each : atSeams[i]) {
+                each = -each;  // a turn has its sign by the front of the left triangle, and this one faces the other way
+            }
+        }
+        responses[i] = &atSeams[i];
+    }
+    bend.stiffness = bendOfTriangle(panel.bendStiffness, cloth.trianglesAtRest[triangle].area, responses).stiffness;
+    addToSides(1.0);
+}
+
+// Whether both ends of a seam's side are shut. O(1).
+bool endsAreShut(const JoinedPanels& cloth,
+                 const SeamSide& side) {
+    return cloth.particleOfPoint[side.left.a] == cloth.particleOfPoint[side.right.a] &&
+           cloth.particleOfPoint[side.left.b] == cloth.particleOfPoint[side.right.b];
+}
+
+// The cloth of the two sides is one there from now on: it bends across the seam as beside it. O(sides of seams).
+void joinAcross(JoinedPanels& cloth,
+                SeamSide& side) {
+    side.sewn = true;
+    cloth.bendsAtRest.sides[side.side] = {.a = cloth.particleOfPoint[side.left.a],
+                                          .b = cloth.particleOfPoint[side.left.b],
+                                          .left = cloth.particleOfPoint[side.left.farCorner],
+                                          .right = cloth.particleOfPoint[side.right.farCorner],
+                                          .turn = side.turn};
+    for (const SeamSide::Half* const half : {&side.left, &side.right}) {
+        if (half->triangle != TriangleBendAtRest::noSide) {
+            cloth.bendsAtRest.triangles[half->triangle].sides[half->at.side] = side.side;
+        }
+    }
+    for (const SeamSide::Half* const half : {&side.left, &side.right}) {
+        if (half->triangle != TriangleBendAtRest::noSide) {
+            bendAnew(cloth, half->triangle);
+        }
+    }
+}
+
+// Particle `other` becomes `one`: where both are by what they weigh, with the speed that keeps their momentum. One that
+// nothing moves stays where it is. O(1).
+void becomeOne(JoinedPanels& cloth,
+               uint32_t one,
+               uint32_t other) {
+    const auto mean = [](auto a, auto b, double shareOfB) { return a + (b - a) * shareOfB; };
+    const double mass = cloth.masses[one] + cloth.masses[other];
+    const bool oneIsHeld = cloth.inverseMasses[one] <= 0.0;
+    const bool otherIsHeld = cloth.inverseMasses[other] <= 0.0;
+    const double byMass = mass > 0.0 ? cloth.masses[other] / mass : 0.5;
+    const double share = oneIsHeld ? 0.0 : otherIsHeld ? 1.0 : byMass;
+    cloth.positions[one] = mean(cloth.positions[one], cloth.positions[other], share);
+    cloth.velocities[one] = mean(cloth.velocities[one], cloth.velocities[other], share);
+    cloth.stretch.moves[one] = mean(cloth.stretch.moves[one], cloth.stretch.moves[other], share);
+    cloth.frictions[one] = mean(cloth.frictions[one], cloth.frictions[other], byMass);
+    cloth.masses[one] = mass;
+    cloth.areas[one] += cloth.areas[other];
+    cloth.inverseMasses[one] = oneIsHeld || otherIsHeld || mass <= 0.0 ? 0.0 : 1.0 / mass;
+    cloth.pinned[one] = cloth.pinned[one] | cloth.pinned[other];
+    cloth.pressedOn[one] = std::max(cloth.pressedOn[one], cloth.pressedOn[other]);
+    cloth.squeezed[one] = cloth.squeezed[one] | cloth.squeezed[other];
+    std::swap(cloth.nextPointThere[cloth.aPointThere[one]], cloth.nextPointThere[cloth.aPointThere[other]]);
+    if (cloth.inHand == other) {
+        cloth.inHand = one;
+    }
+}
+
+// The cloth without the particles that became others: `newNumber` says of each particle the one it is, which has a
+// lower number or is itself. O(particles + triangles), and it asks for no memory.
+void leaveOutParticles(JoinedPanels& cloth) {
+    std::vector<uint32_t>& newNumber = cloth.newNumber;
+    uint32_t kept = 0;
+    for (uint32_t k = 0; k < newNumber.size(); ++k) {
+        if (newNumber[k] != k) {
+            newNumber[k] = newNumber[newNumber[k]];  // its one has its new number already
+            continue;
+        }
+        const auto move = [&](auto&... ofEach) { ((ofEach[kept] = ofEach[k]), ...); };
+        move(cloth.positions, cloth.velocities, cloth.aPointThere, cloth.masses, cloth.inverseMasses, cloth.pinned, cloth.areas,
+             cloth.frictions, cloth.pressedOn, cloth.squeezed, cloth.stretch.moves);
+        newNumber[k] = kept++;
+    }
+    const auto shorten = [&](auto&... ofEach) { (ofEach.resize(kept), ...); };
+    shorten(cloth.positions, cloth.velocities, cloth.aPointThere, cloth.shareOfPoint, cloth.masses, cloth.inverseMasses, cloth.pinned,
+            cloth.areas, cloth.frictions, cloth.pressedOn, cloth.squeezed, cloth.positionsBefore, cloth.positionsAsPartBegan,
+            cloth.midPositions, cloth.midVelocities, cloth.airPushes, cloth.stretch.moves, cloth.stretch.alone, cloth.stretch.left,
+            cloth.stretch.preconditioned, cloth.stretch.direction, cloth.stretch.changed, cloth.stretch.nearestPlanes);
+    std::ranges::fill(cloth.shareOfPoint, 0.0);
+    for (uint32_t& particle : cloth.particleOfPoint) {
+        particle = newNumber[particle];
+        cloth.shareOfPoint[particle] += 1.0;
+    }
+    for (double& share : cloth.shareOfPoint) {
+        share = 1.0 / share;
+    }
+    for (uint32_t t = 0; t < cloth.triangles.size(); ++t) {
+        auto& [a, b, c] = cloth.triangles[t];
+        a = newNumber[a], b = newNumber[b], c = newNumber[c];
+        if ((a == b || b == c || c == a) && cloth.trianglesAtRest[t].area > 0.0) {
+            // Two of its corners are sewn to each other, as beside the tip of a dart: it has no cloth to show.
+            cloth.trianglesAtRest[t] = {};
+            bendAnew(cloth, t);
+        }
+    }
+    for (SideAtRest& side : cloth.bendsAtRest.sides) {
+        side.a = newNumber[side.a], side.b = newNumber[side.b];
+        side.left = newNumber[side.left], side.right = newNumber[side.right];
+    }
+    for (OpenStitch& stitch : cloth.openStitches) {
+        stitch.a = newNumber[stitch.a], stitch.b = newNumber[stitch.b];
+    }
+    if (cloth.inHand) {
+        cloth.inHand = newNumber[*cloth.inHand];
+    }
+    for (HeldOnPlane& held : cloth.stretch.onPlanes) {
+        held.particle = newNumber[held.particle];
+    }
+    // Two that a plane held may be one now.
+    std::vector<uint32_t>& seen = newNumber;  // its numbers are used up: the particles that are held, as a list of marks
+    std::ranges::fill(seen, 0U);
+    std::erase_if(cloth.stretch.onPlanes, [&](const HeldOnPlane& held) { return seen[held.particle]++ > 0; });
+    newNumber.resize(kept);
+}
+
+// Sewing ends here, stitch by stitch: the two particles of each open stitch that met become one, for good, and the
+// stitch is gone. Of two that nothing moves none is moved: they stay two. O(open stitches), and O(particles +
+// triangles) in a step in which any met; nothing once all are shut.
+void shutStitchesThatMet(JoinedPanels& cloth,
+                         double meets) {
+    if (cloth.openStitches.empty()) {
+        return;
+    }
+    const auto met = [&](const OpenStitch& stitch) {
+        return pulls(cloth, stitch) && length(cloth.positions[stitch.b] - cloth.positions[stitch.a]) <= meets;
+    };
+    if (std::ranges::none_of(cloth.openStitches, met)) {
+        return;
+    }
+    for (uint32_t k = 0; k < cloth.newNumber.size(); ++k) {
+        cloth.newNumber[k] = k;
+    }
+    const auto oneOf = [&](uint32_t particle) {
+        while (cloth.newNumber[particle] != particle) {
+            particle = cloth.newNumber[particle];
+        }
+        return particle;
+    };
+    for (OpenStitch& stitch : cloth.openStitches) {
+        stitch.a = oneOf(stitch.a), stitch.b = oneOf(stitch.b);
+        if (stitch.a != stitch.b && met(stitch)) {
+            const auto [one, other] = std::minmax(stitch.a, stitch.b);
+            becomeOne(cloth, one, other);
+            cloth.newNumber[other] = one;
+        }
+    }
+    for (uint32_t& number : cloth.newNumber) {
+        number = oneOf(number);
+    }
+    leaveOutParticles(cloth);
+    std::erase_if(cloth.openStitches, [](const OpenStitch& stitch) { return stitch.a == stitch.b; });
+    sortStitches(cloth);
+    for (SeamSide& side : cloth.seamSides) {
+        if (!side.sewn && endsAreShut(cloth, side)) {
+            joinAcross(cloth, side);
+            cloth.turns[side.side] = turnSeenFirst(cloth.bendsAtRest.sides[side.side], cloth.positions);
+        }
+    }
 }
 
 }  // namespace
@@ -1448,6 +1492,7 @@ std::string_view nameOf(StepPart part) {
     case StepPart::WeightAndAir: return "Weight and air";
     case StepPart::Lengths: return "Lengths and bends";
     case StepPart::Ground: return "Floor and avatar";
+    case StepPart::Sewing: return "Seams: sides that met become one";
     case StepPart::Repair: return "Repair: cloth out of the floor and the avatar";
     case StepPart::Rest: return "Rest of the step";
     }
@@ -1588,7 +1633,7 @@ ClothMotion transferMotion(const ClothRestShape& before,
     for (const Stitch& stitch : after.stitches) {
         sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
     }
-    ClothMotion next{.seconds = state.seconds};
+    ClothMotion next{.panels = {}, .seconds = state.seconds};
     std::optional<ClothMotion> flat;  // worked out only for a panel that needs it
     for (std::size_t i = 0; i < after.panels.size(); ++i) {
         const PanelRestShape& panel = after.panels[i];
@@ -1633,13 +1678,13 @@ std::vector<std::span<const Vec3>> positionsOf(const ClothMotion& state) {
 
 void SimulationWorld::apply(Scene next) {
     if (next.restShape != m_scene.restShape) {
-        m_motion = transferMotion(*m_scene.restShape, m_motion, *next.restShape);
+        ClothMotion carried = transferMotion(*m_scene.restShape, motion(), *next.restShape);
         m_pins.clear();
         if (m_grab && !next.restShape->find(m_grab->panel)) {
             m_grab.reset();
         }
         m_scene = std::move(next);
-        prepare();
+        prepare(std::move(carried));
     } else {
         m_scene = std::move(next);
     }
@@ -1649,59 +1694,72 @@ void SimulationWorld::restore(Scene next,
                               const Shared<ClothSnapshot>& source) {
     m_grab.reset();
     m_pins.clear();
-    if (source && source->restShape == next.restShape) {
-        m_motion = source->motion;
-    } else {
-        m_motion = source ? transferMotion(*source->restShape, source->motion, *next.restShape) : arranged(*next.restShape);
-    }
+    ClothMotion restored = !source                               ? arranged(*next.restShape)
+                           : source->restShape == next.restShape ? source->motion
+                                                                 : transferMotion(*source->restShape, source->motion, *next.restShape);
     m_scene = std::move(next);
-    prepare();
+    prepare(std::move(restored));
 }
 
 void SimulationWorld::resetAll() {
     m_grab.reset();
     m_pins.clear();
-    m_motion = arranged(*m_scene.restShape);
-    prepare();
+    prepare(arranged(*m_scene.restShape));
 }
 
+// The seams of the panels that are laid anew are open again.
 void SimulationWorld::resetPanels(std::span<const PanelId> panels) {
     ClothMotion flat = arranged(*m_scene.restShape);
-    for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
-        if (std::ranges::contains(panels, m_motion.panels[i].id)) {
-            m_motion.panels[i] = std::move(flat.panels[i]);
-            std::ranges::fill(m_work[i].stretch.moves, Vec3{});  // the solve starts from none: the cloth was laid anew
+    ClothMotion now = motion();
+    for (std::size_t i = 0; i < now.panels.size(); ++i) {
+        if (std::ranges::contains(panels, now.panels[i].id)) {
+            now.panels[i] = std::move(flat.panels[i]);
         }
     }
+    prepare(std::move(now));
+}
+
+SimulationWorld::Place SimulationWorld::placeOf(PanelId panel) const {
+    const PanelRestShape* const found = m_scene.restShape->find(panel);
+    return found ? m_places[static_cast<std::size_t>(found - m_scene.restShape->panels.data())] : Place{};
 }
 
 void SimulationWorld::beginGrab(const Grab& grab) {
     // The particle nearest to where the cloth was taken goes with the hand. Found once, here, not in every step.
-    if (m_scene.restShape->find(grab.panel)) {
+    if (placeOf(grab.panel).cloth != Place::none) {
         letOutOfHand();
         m_grab = grab;
         takeInHand();
     }
 }
 
-// O(particles of the panel), when the hand takes hold and when the cloth is another, never in a step.
+// O(points of the panel), when the hand takes hold and when the cloth is another, never in a step.
 void SimulationWorld::takeInHand() {
-    const PanelRestShape* const panel = m_scene.restShape->find(m_grab->panel);
-    const auto nearest =
-        std::ranges::min_element(panel->mesh->points, {}, [&](Vec2 point) { return length(point - m_grab->materialPoint); });
-    m_grabbedParticle = static_cast<uint32_t>(nearest - panel->mesh->points.begin());
-    PanelWork& work = m_work[static_cast<std::size_t>(panel - m_scene.restShape->panels.data())];
-    m_grabbedInverseMass = work.inverseMasses[*m_grabbedParticle];
-    holdStill(work, *m_grabbedParticle);
+    const Place place = placeOf(m_grab->panel);
+    if (place.cloth == Place::none) {
+        m_grab.reset();
+        return;
+    }
+    JoinedPanels& cloth = m_cloths[place.cloth];
+    const JoinedPanel& panel = cloth.panels[place.index];
+    const std::vector<Vec2>& points = m_scene.restShape->panels[panel.panel].mesh->points;
+    const auto nearest = std::ranges::min_element(points, {}, [&](Vec2 point) { return length(point - m_grab->materialPoint); });
+    cloth.inHand = cloth.particleOfPoint[panel.firstPoint + static_cast<uint32_t>(nearest - points.begin())];
+    holdStill(cloth, *cloth.inHand);
+    sortStitches(cloth);
 }
 
 void SimulationWorld::letOutOfHand() {
-    const PanelRestShape* const panel = m_grab ? m_scene.restShape->find(m_grab->panel) : nullptr;
-    if (panel && m_grabbedParticle) {
-        m_work[static_cast<std::size_t>(panel - m_scene.restShape->panels.data())].inverseMasses[*m_grabbedParticle] = m_grabbedInverseMass;
+    for (JoinedPanels& cloth : m_cloths) {
+        if (cloth.inHand) {
+            const uint32_t particle = *cloth.inHand;
+            cloth.inverseMasses[particle] =
+                cloth.pinned[particle] != 0 || cloth.masses[particle] <= 0.0 ? 0.0 : 1.0 / cloth.masses[particle];
+            cloth.inHand.reset();
+            sortStitches(cloth);
+        }
     }
     m_grab.reset();
-    m_grabbedParticle.reset();
 }
 
 void SimulationWorld::moveGrab(Vec3 target) {
@@ -1713,74 +1771,291 @@ void SimulationWorld::moveGrab(Vec3 target) {
 void SimulationWorld::endGrab() { letOutOfHand(); }
 
 void SimulationWorld::pin(const Pin& pin) {
-    const PanelRestShape* const panel = m_scene.restShape->find(pin.panel);
-    if (panel && pin.particle < panel->mesh->points.size() && !std::ranges::contains(m_pins, pin)) {
-        m_pins.push_back(pin);
-        const auto index = static_cast<std::size_t>(panel - m_scene.restShape->panels.data());
-        holdStill(m_work[index], pin.particle);
-        m_bendsKnowThePins = false;
-        m_motion.panels[index].velocities[pin.particle] = {};
-        if (m_grab && m_grab->panel == pin.panel && m_grabbedParticle == pin.particle) {
-            m_grabbedInverseMass = 0.0;  // it stays where it is when the hand lets go
-        }
+    const Place place = placeOf(pin.panel);
+    if (place.cloth == Place::none || std::ranges::contains(m_pins, pin)) {
+        return;
     }
+    JoinedPanels& cloth = m_cloths[place.cloth];
+    const JoinedPanel& panel = cloth.panels[place.index];
+    if (pin.particle >= panel.points) {
+        return;
+    }
+    m_pins.push_back(pin);
+    const uint32_t particle = cloth.particleOfPoint[panel.firstPoint + pin.particle];
+    cloth.pinned[particle] = 1;
+    holdStill(cloth, particle);
+    sortStitches(cloth);
+    m_bendsKnowThePins = false;
 }
 
-// What a step needs and does not make itself: the memory it works in, what each particle weighs, and which are pinned.
-// O(particles + triangles), when the cloth is another or is put back (apply, restore, resetAll), never in a step.
-void SimulationWorld::prepare() {
-    constexpr double gPerCm2 = 1e-4;  // of a g/m²
-    m_work.resize(m_motion.panels.size());
-    for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
-        const PanelMesh& mesh = *m_scene.restShape->panels[i].mesh;
-        PanelMotion& motion = m_motion.panels[i];
-        PanelWork& work = m_work[i];
-        const std::size_t count = motion.positions.size();
-        work.positionsBefore.resize(count);
-        work.positionsAsPartBegan.resize(count);
-        work.midPositions.resize(count);
-        work.midVelocities.resize(count);
-        work.airPushes.resize(count);
-        work.stretchStiffness = stretchStiffnessOf(mesh);
-        work.dampingTime = dampingTimeOf(mesh);
-        work.trianglesAtRest = trianglesAtRest(mesh);
-        work.stretch.strained.resize(mesh.triangles.size());
+namespace {
 
-        layGrids(work.stretch.grids, mesh);
-        for (std::vector<Vec3>* const each :
-             {&work.stretch.left, &work.stretch.preconditioned, &work.stretch.direction, &work.stretch.changed}) {
-            each->resize(count);
-        }
-        work.stretch.moves.assign(count, Vec3{});
-        work.stretch.onPlanes.clear();
-        work.stretch.onPlanes.reserve(count);
-        work.stretch.nearestPlanes.assign(count, {});
-        work.lowestHeight = -std::numeric_limits<double>::infinity();
-        work.someAreUnder = true;
-        work.stretch.alone.resize(count);
-        // g of cloth at each particle: a third of every triangle it is a corner of.
-        work.masses.resize(count);
-        work.inverseMasses.assign(count, 0.0);
-        for (const auto& [a, b, c] : mesh.triangles) {
-            const double third =
-                std::abs(cross(mesh.points[b] - mesh.points[a], mesh.points[c] - mesh.points[a])) / 6.0 * mesh.weight * gPerCm2;
-            work.inverseMasses[a] += third, work.inverseMasses[b] += third, work.inverseMasses[c] += third;
-        }
-        double fastestSquared = 0.0;
-        for (std::size_t k = 0; k < count; ++k) {
-            work.masses[k] = work.inverseMasses[k];
-            work.inverseMasses[k] = work.inverseMasses[k] > 0.0 ? 1.0 / work.inverseMasses[k] : 0.0;
-            fastestSquared = std::max(fastestSquared, dot(motion.velocities[k], motion.velocities[k]));
-        }
-        work.fastestSpeed = std::sqrt(fastestSquared);
-        for (const Pin& pin : m_pins) {
-            if (pin.panel == motion.id) {
-                work.inverseMasses[pin.particle] = 0.0;
-                motion.velocities[pin.particle] = {};
+constexpr double cm2OfAM2 = 1e4;
+
+// The seams of the cloth as sides between triangles: where two stitches follow each other in a seam and run along a side
+// on the outline of both panels. A side joins one other at most: of a seam through the layers of a pleat, the layer that
+// shows. O(stitches * log(sides on the outline)).
+struct FoundSeamSide {
+    std::array<uint32_t, 2> panels{};
+    std::array<OutlineTriangle, 2> at;
+    std::array<uint32_t, 2> a{}, b{}, farCorner{};  // points of each panel
+    SidesRun run = SidesRun::AgainstEachOther;
+    double turn = 0.0_rad;
+};
+
+std::vector<FoundSeamSide> seamSidesOf(const ClothRestShape& restShape) {
+    struct OnOutline {
+        OutlineTriangle at;
+        bool taken = false;
+    };
+    std::vector<std::map<std::pair<uint32_t, uint32_t>, OnOutline>> outlines(restShape.panels.size());
+    for (std::size_t i = 0; i < restShape.panels.size(); ++i) {
+        const PanelMesh& mesh = *restShape.panels[i].mesh;
+        for (uint32_t t = 0; t < mesh.triangles.size(); ++t) {
+            for (uint32_t side = 0; side < 3; ++side) {
+                const auto ends = std::minmax(mesh.triangles[t][side], mesh.triangles[t][(side + 1) % 3]);
+                const auto [other, first] = outlines[i].try_emplace(ends, OnOutline{{&mesh, t, side}});
+                if (!first) {
+                    outlines[i].erase(other);  // it has cloth on both sides
+                }
             }
         }
     }
+    std::vector<FoundSeamSide> found;
+    const auto moves = [&](uint32_t panel) { return restShape.panels[panel].mobility == Mobility::Dynamic; };
+    const auto there = [&](uint32_t panel) { return restShape.panels[panel].mobility != Mobility::Excluded; };
+    for (const bool layerThatShows : {true, false}) {
+        for (std::size_t s = 0; s + 1 < restShape.stitches.size(); ++s) {
+            const Stitch& stitch = restShape.stitches[s];
+            const Stitch& next = restShape.stitches[s + 1];
+            if ((stitch.under == 0.0 || stitch.lap != 0.0) != layerThatShows || stitch.seam != next.seam || stitch.panelA != next.panelA ||
+                stitch.panelB != next.panelB || !there(stitch.panelA) || !there(stitch.panelB) ||
+                (!moves(stitch.panelA) && !moves(stitch.panelB))) {
+                continue;
+            }
+            const auto a = outlines[stitch.panelA].find(std::minmax(stitch.pointA, next.pointA));
+            const auto b = outlines[stitch.panelB].find(std::minmax(stitch.pointB, next.pointB));
+            if (a == outlines[stitch.panelA].end() || b == outlines[stitch.panelB].end() || a == b || a->second.taken || b->second.taken) {
+                continue;
+            }
+            a->second.taken = b->second.taken = true;
+            const auto corner = [](const OutlineTriangle& at, uint32_t which) {
+                return at.mesh->triangles[at.triangle][(at.side + which) % 3];
+            };
+            const OutlineTriangle& left = a->second.at;
+            const OutlineTriangle& right = b->second.at;
+            // The side runs as the left triangle has it, and the right one's ends are what those are sewn to.
+            const bool asStitched = corner(left, 0) == stitch.pointA;
+            const uint32_t rightA = asStitched ? stitch.pointB : next.pointB;
+            const uint32_t rightB = asStitched ? next.pointB : stitch.pointB;
+            found.push_back({.panels = {stitch.panelA, stitch.panelB},
+                             .at = {left, right},
+                             .a = {corner(left, 0), rightA},
+                             .b = {corner(left, 1), rightB},
+                             .farCorner = {corner(left, 2), corner(right, 2)},
+                             .run = corner(right, 0) == rightA ? SidesRun::AlongEachOther : SidesRun::AgainstEachOther,
+                             .turn = (stitch.fold + next.fold) / 2.0 * std::numbers::pi / 180.0});
+        }
+    }
+    return found;
+}
+
+// How hard a fabric is to stretch, for the thread that sews it; one that does not give at all, as in stiffnessInAStep.
+double stiffestThread(const StretchStiffness& stiffness) { return std::min(std::max(stiffness.warp, stiffness.weft), stiffest); }
+
+}  // namespace
+
+// Everything a step needs and does not make itself, from where the cloth is now: which panels are one cloth, its
+// particles and what they weigh, the grids, the open seams, and the memory a step works in. Stitches whose particles are
+// together already are shut at once: that is how a drape that was sewn before is taken up again.
+// O(particles + triangles), when the cloth is another or is put back (apply, restore, resetAll), never in a step.
+void SimulationWorld::prepare(ClothMotion motion) {
+    const std::vector<PanelRestShape>& panels = m_scene.restShape->panels;
+    m_seconds = motion.seconds;
+    m_cloths.clear();
+    m_places.assign(panels.size(), Place{});
+    m_stitches = 0;
+    const auto moves = [&](uint32_t panel) { return panels[panel].mobility == Mobility::Dynamic; };
+    const auto there = [&](uint32_t panel) { return panels[panel].mobility != Mobility::Excluded; };
+    // Each panel is joined to the lowest one that seams join it to.
+    std::vector<uint32_t> joinedTo(panels.size());
+    std::iota(joinedTo.begin(), joinedTo.end(), 0U);
+    const auto lowest = [&](uint32_t panel) {
+        while (joinedTo[panel] != panel) {
+            panel = joinedTo[panel];
+        }
+        return panel;
+    };
+    for (const Stitch& stitch : m_scene.restShape->stitches) {
+        if (moves(stitch.panelA) && moves(stitch.panelB)) {
+            const uint32_t a = lowest(stitch.panelA);
+            const uint32_t b = lowest(stitch.panelB);
+            joinedTo[std::max(a, b)] = std::min(a, b);
+        }
+    }
+    for (uint32_t i = 0; i < panels.size(); ++i) {
+        if (!moves(i) || panels[i].mesh->triangles.empty()) {
+            continue;
+        }
+        const uint32_t with = lowest(i);
+        if (with == i || m_places[with].cloth == Place::none) {
+            m_places[with].cloth = static_cast<uint32_t>(m_cloths.size());
+            m_cloths.emplace_back();
+        }
+        JoinedPanels& cloth = m_cloths[m_places[with].cloth];
+        m_places[i] = {.cloth = m_places[with].cloth, .index = static_cast<uint32_t>(cloth.panels.size())};
+        const PanelMesh& mesh = *panels[i].mesh;
+        const auto firstPoint = static_cast<uint32_t>(cloth.positions.size());
+        cloth.panels.push_back({.panel = i,
+                                .firstPoint = firstPoint,
+                                .firstTriangle = static_cast<uint32_t>(cloth.triangles.size()),
+                                .points = static_cast<uint32_t>(mesh.points.size()),
+                                .triangles = static_cast<uint32_t>(mesh.triangles.size()),
+                                .stretchStiffness = stretchStiffnessOf(mesh),
+                                .bendStiffness = bendStiffnessOf(mesh),
+                                .dampingTime = dampingTimeOf(mesh)});
+        cloth.lightestFabric = cloth.panels.size() == 1 ? mesh.weight : std::min(cloth.lightestFabric, mesh.weight);
+        PanelMotion& its = motion.panels[i];
+        cloth.positions.insert(cloth.positions.end(), its.positions.begin(), its.positions.end());
+        cloth.velocities.insert(cloth.velocities.end(), its.velocities.begin(), its.velocities.end());
+        cloth.trianglesAtRest.append_range(trianglesAtRest(mesh));
+        cloth.panelOfTriangle.insert(cloth.panelOfTriangle.end(), mesh.triangles.size(), static_cast<uint32_t>(cloth.panels.size() - 1));
+        cloth.masses.resize(cloth.positions.size(), 0.0);
+        cloth.areas.resize(cloth.positions.size(), 0.0);
+        cloth.frictions.resize(cloth.positions.size(), mesh.friction);
+        for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
+            const auto& [a, b, c] = mesh.triangles[t];
+            cloth.triangles.push_back({a + firstPoint, b + firstPoint, c + firstPoint});
+            // A third of every triangle hangs on each of its corners.
+            const double third = std::abs(cross(mesh.points[b] - mesh.points[a], mesh.points[c] - mesh.points[a])) / 6.0;
+            for (const uint32_t corner : cloth.triangles.back()) {
+                cloth.areas[corner] += third;
+                cloth.masses[corner] += third * mesh.weight / cm2OfAM2;
+            }
+        }
+    }
+
+    // A point of a panel, as a particle of the cloth it is sewn to; one of a panel that does not move is given to that
+    // cloth as a particle that nothing moves.
+    std::vector<std::map<std::pair<uint32_t, uint32_t>, uint32_t>> unmoved(m_cloths.size());
+    const auto pointIn = [&](uint32_t which, uint32_t panel, uint32_t point) {
+        JoinedPanels& cloth = m_cloths[which];
+        if (m_places[panel].cloth == which) {
+            return cloth.panels[m_places[panel].index].firstPoint + point;
+        }
+        const auto [known, isNew] = unmoved[which].try_emplace({panel, point}, static_cast<uint32_t>(cloth.positions.size()));
+        if (isNew) {
+            cloth.positions.push_back(motion.panels[panel].positions[point]);
+            cloth.velocities.emplace_back();
+            cloth.masses.push_back(0.0);
+            cloth.areas.push_back(0.0);
+            cloth.frictions.push_back(panels[panel].mesh->friction);
+        }
+        return known->second;
+    };
+    for (const Stitch& stitch : m_scene.restShape->stitches) {
+        const uint32_t which = m_places[stitch.panelA].cloth != Place::none ? m_places[stitch.panelA].cloth : m_places[stitch.panelB].cloth;
+        if (which == Place::none || !there(stitch.panelA) || !there(stitch.panelB)) {
+            continue;
+        }
+        ++m_stitches;
+        const PanelMesh& a = *panels[stitch.panelA].mesh;
+        const PanelMesh& b = *panels[stitch.panelB].mesh;
+        const double ofA = stiffestThread(stretchStiffnessOf(a));
+        const double ofB = stiffestThread(stretchStiffnessOf(b));
+        constexpr double longThread = 1.0_cm;
+        const double ofSeam = std::min(a.particleDistance, b.particleDistance);
+        m_cloths[which].openStitches.push_back({.a = pointIn(which, stitch.panelA, stitch.pointA),
+                                                .b = pointIn(which, stitch.panelB, stitch.pointB),
+                                                .stiffness = std::min(ofA, ofB) * ofSeam / longThread,
+                                                .mostPull = std::min(ofA, ofB) * ofSeam});
+    }
+    for (const FoundSeamSide& found : seamSidesOf(*m_scene.restShape)) {
+        const uint32_t which =
+            m_places[found.panels[0]].cloth != Place::none ? m_places[found.panels[0]].cloth : m_places[found.panels[1]].cloth;
+        if (which == Place::none) {
+            continue;
+        }
+        JoinedPanels& cloth = m_cloths[which];
+        SeamSide side;
+        side.run = found.run;
+        side.turn = found.turn;
+        for (std::size_t i = 0; i < 2; ++i) {
+            const uint32_t panel = found.panels[i];
+            SeamSide::Half& half = i == 0 ? side.left : side.right;
+            half = {.at = found.at[i],
+                    .a = pointIn(which, panel, found.a[i]),
+                    .b = pointIn(which, panel, found.b[i]),
+                    .farCorner = pointIn(which, panel, found.farCorner[i])};
+            if (m_places[panel].cloth == which) {
+                half.triangle = cloth.panels[m_places[panel].index].firstTriangle + found.at[i].triangle;
+            }
+        }
+        cloth.seamSides.push_back(side);
+    }
+
+    for (std::size_t c = 0; c < m_cloths.size(); ++c) {
+        JoinedPanels& cloth = m_cloths[c];
+        const std::size_t count = cloth.positions.size();
+        cloth.particleOfPoint.resize(count);
+        std::iota(cloth.particleOfPoint.begin(), cloth.particleOfPoint.end(), 0U);
+        cloth.nextPointThere = cloth.aPointThere = cloth.newNumber = cloth.particleOfPoint;
+        cloth.shareOfPoint.assign(count, 1.0);
+        cloth.pinned.assign(count, 0);
+        for (const auto& [where, point] : unmoved[c]) {
+            cloth.pinned[point] = 1;
+        }
+        for (const Pin& pin : m_pins) {
+            if (const Place place = placeOf(pin.panel); place.cloth == c) {
+                cloth.pinned[cloth.panels[place.index].firstPoint + pin.particle] = 1;
+            }
+        }
+        cloth.inverseMasses.assign(count, 0.0);
+        for (std::vector<Vec3>* const each :
+             {&cloth.positionsBefore, &cloth.positionsAsPartBegan, &cloth.midPositions, &cloth.midVelocities, &cloth.airPushes,
+              &cloth.stretch.moves, &cloth.stretch.left, &cloth.stretch.preconditioned, &cloth.stretch.direction, &cloth.stretch.changed}) {
+            each->resize(count);
+        }
+        cloth.pressedOn.resize(count);
+        cloth.squeezed.resize(count);
+        cloth.stretch.alone.resize(count);
+        cloth.stretch.nearestPlanes.resize(count);
+        cloth.stretch.onPlanes.reserve(count);
+        cloth.stretch.strained.resize(cloth.triangles.size());
+        std::vector<const PanelMesh*> meshes;
+        for (const JoinedPanel& panel : cloth.panels) {
+            meshes.push_back(panels[panel.panel].mesh.get());
+        }
+        cloth.stretch.grids = gridsOver(meshes);
+        double fastestSquared = 0.0;
+        for (uint32_t k = 0; k < count; ++k) {
+            cloth.inverseMasses[k] = cloth.pinned[k] == 0 && cloth.masses[k] > 0.0 ? 1.0 / cloth.masses[k] : 0.0;
+            if (cloth.pinned[k] != 0) {
+                cloth.velocities[k] = {};
+            }
+            fastestSquared = std::max(fastestSquared, dot(cloth.velocities[k], cloth.velocities[k]));
+        }
+        cloth.fastestSpeed = std::sqrt(fastestSquared);
+        sortStitches(cloth);
+    }
     prepareBends();
+    // The turns of the drape, and of cloth that has none yet as it is seen now.
+    for (JoinedPanels& cloth : m_cloths) {
+        shutStitchesThatMet(cloth, SolverSettings{}.seamMeets);
+        for (const JoinedPanel& panel : cloth.panels) {
+            const std::vector<double>& kept = motion.panels[panel.panel].turns;
+            for (uint32_t s = 0; s < panel.sides; ++s) {
+                const uint32_t side = panel.firstSide + s;
+                cloth.turns[side] = kept.size() == panel.sides ? kept[s] : turnSeenFirst(cloth.bendsAtRest.sides[side], cloth.positions);
+            }
+        }
+    }
+    for (uint32_t i = 0; i < panels.size(); ++i) {
+        if (m_places[i].cloth != Place::none) {
+            motion.panels[i] = {.id = panels[i].id, .positions = {}, .velocities = {}};
+        }
+    }
+    m_unmoved = std::move(motion);
     if (m_grab) {
         takeInHand();
     }
@@ -1789,33 +2064,81 @@ void SimulationWorld::prepare() {
 // What the cloth holds against bending, which is another beside pinned cloth. O(triangles), and it asks for memory:
 // before the first step, and before the first step after a pin was added.
 void SimulationWorld::prepareBends() {
-    for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
-        const PanelMesh& mesh = *m_scene.restShape->panels[i].mesh;
-        PanelWork& work = m_work[i];
-        std::vector<bool> held(mesh.points.size(), false);
-        for (const Pin& pin : m_pins) {
-            if (pin.panel == m_motion.panels[i].id) {
-                held[pin.particle] = true;
+    for (JoinedPanels& cloth : m_cloths) {
+        BendsAtRest& bends = cloth.bendsAtRest;
+        const bool first = cloth.turns.empty();
+        bends = {};
+        cloth.seamSideOf.clear();
+        for (JoinedPanel& panel : cloth.panels) {
+            const auto index = static_cast<uint32_t>(&panel - cloth.panels.data());
+            const PanelMesh& mesh = *m_scene.restShape->panels[panel.panel].mesh;
+            std::vector<bool> held(mesh.points.size(), false);
+            for (std::size_t point = 0; point < held.size(); ++point) {
+                held[point] = cloth.pinned[cloth.particleOfPoint[panel.firstPoint + point]] != 0;
             }
+            BendsAtRest its = bendsAtRest(mesh, held);
+            panel.firstSide = static_cast<uint32_t>(bends.sides.size());
+            for (SideAtRest side : its.sides) {
+                for (uint32_t* const end : {&side.a, &side.b, &side.left, &side.right}) {
+                    *end = cloth.particleOfPoint[panel.firstPoint + *end];
+                }
+                bends.sides.push_back(side);
+            }
+            for (TriangleBendAtRest triangle : its.triangles) {
+                for (uint32_t& side : triangle.sides) {
+                    side += side == TriangleBendAtRest::noSide ? 0 : panel.firstSide;
+                }
+                bends.triangles.push_back(triangle);
+            }
+            bends.responses.append_range(its.responses);
+            bends.thinTriangles += its.thinTriangles;
+            cloth.seamSideOf.resize(bends.sides.size(), JoinedPanels::notOfASeam);
+            // The sides of its seams come after its own: of a seam between two panels that move, the first one's.
+            for (uint32_t s = 0; s < cloth.seamSides.size(); ++s) {
+                SeamSide& side = cloth.seamSides[s];
+                const uint32_t triangle = side.left.triangle != TriangleBendAtRest::noSide ? side.left.triangle : side.right.triangle;
+                if (cloth.panelOfTriangle[triangle] == index) {
+                    side.side = static_cast<uint32_t>(bends.sides.size());
+                    bends.sides.emplace_back();
+                    bends.responses.emplace_back();
+                    cloth.seamSideOf.push_back(s);
+                }
+            }
+            panel.sides = static_cast<uint32_t>(bends.sides.size()) - panel.firstSide;
         }
-        work.bendsAtRest = bendsAtRest(mesh, held);
-        work.stretch.bent.resize(work.bendsAtRest.sides.size());
-        work.stiffnessOfSideAlone.assign(work.bendsAtRest.sides.size(), 0.0);
-        for (const TriangleBendAtRest& triangle : work.bendsAtRest.triangles) {
+        cloth.stretch.bent.resize(bends.sides.size());
+        if (first) {
+            cloth.turns.assign(bends.sides.size(), 0.0);
+        }
+        cloth.stiffnessOfSideAlone.assign(bends.sides.size(), 0.0);
+        cloth.dampingOfSideAlone.assign(bends.sides.size(), 0.0);
+        for (std::size_t t = 0; t < bends.triangles.size(); ++t) {
             constexpr std::array<std::size_t, 3> ofItself{0, 3, 5};
+            const TriangleBendAtRest& triangle = bends.triangles[t];
             for (std::size_t side = 0; side < 3; ++side) {
                 if (triangle.sides[side] != TriangleBendAtRest::noSide) {
-                    work.stiffnessOfSideAlone[triangle.sides[side]] += triangle.stiffness[ofItself[side]];
+                    cloth.stiffnessOfSideAlone[triangle.sides[side]] += triangle.stiffness[ofItself[side]];
+                    cloth.dampingOfSideAlone[triangle.sides[side]] +=
+                        triangle.stiffness[ofItself[side]] * cloth.panels[cloth.panelOfTriangle[t]].dampingTime;
                 }
+            }
+        }
+        for (uint32_t t = 0; t < cloth.triangles.size(); ++t) {
+            if (cloth.trianglesAtRest[t].area <= 0.0) {
+                bendAnew(cloth, t);  // sewn to nothing (leaveOutParticles)
+            }
+        }
+        for (SeamSide& side : cloth.seamSides) {
+            if (side.sewn) {
+                joinAcross(cloth, side);
             }
         }
     }
     m_bendsKnowThePins = true;
 }
 
-// TODO(refactor/solver): the parts of the solver come into step(), each with its physics rating. Until then cloth
-// falls through the air to the ground, keeps its lengths and bends: no avatar, no seam, no cloth against cloth, and
-// friction on the floor alone.
+// TODO(refactor/solver): the parts of the solver come into step(), each with its physics rating. Not yet: cloth against
+// cloth.
 // O(particles + triangles) of the panels that move. It asks for no memory and copies no particle data.
 Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (empty()) {
@@ -1825,52 +2148,94 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         prepareBends();
     }
     const auto began = std::chrono::steady_clock::now();
-    Diagnostics diagnostics;
-    for (std::size_t i = 0; i < m_motion.panels.size(); ++i) {
-        const PanelRestShape& restShape = m_scene.restShape->panels[i];
-        if (restShape.mobility != Mobility::Dynamic) {
-            continue;
-        }
-        PanelMotion& motion = m_motion.panels[i];
-        PanelWork& work = m_work[i];
-        if (motion.turns.size() != work.bendsAtRest.sides.size()) {
-            motion.turns = turnsSeenFirst(work.bendsAtRest.sides, motion.positions);
-        }
-        if (work.someAreUnder) {
+    Diagnostics diagnostics{.stitchesShut = m_stitches};
+    for (JoinedPanels& cloth : m_cloths) {
+        if (cloth.someAreUnder) {
             auto clock = std::chrono::steady_clock::now();
-            diagnostics.broughtOut += bringOut(motion.positions, work.inverseMasses, restShape.mesh->triangles, m_scene.environment,
+            diagnostics.broughtOut += bringOut(cloth.positions, cloth.inverseMasses, cloth.triangles, m_scene.environment,
                                                settings.comesOutAt * settings.deltaTime, settings.lengthTolerance);
             diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Repair)] += millisecondsSince(clock);
         }
-        std::swap(motion.positions, work.positionsBefore);  // no copy: where the particles are becomes where they were
+        std::swap(cloth.positions, cloth.positionsBefore);  // no copy: where the particles are becomes where they were
         // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
         std::optional<LedByHand> led;
-        if (m_grab && m_grab->panel == motion.id) {
-            led = LedByHand{*m_grabbedParticle, m_grab->target};
-            motion.velocities[*m_grabbedParticle] = {};
+        if (cloth.inHand) {
+            led = LedByHand{*cloth.inHand, m_grab->target};
+            cloth.velocities[*cloth.inHand] = {};
         }
-        const Moved moved = moveParticles(motion, work, *restShape.mesh, m_scene.environment, settings, led);
+        const Moved moved = moveParticles(cloth, m_scene.environment, settings, led);
+        diagnostics.particles += cloth.positions.size();
+        auto clock = std::chrono::steady_clock::now();
+        shutStitchesThatMet(cloth, settings.seamMeets);
+        diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Sewing)] += millisecondsSince(clock);
+        diagnostics.stitchesClosing += cloth.closing;
+        diagnostics.stitchesWaiting += cloth.openStitches.size() - cloth.closing;
         diagnostics.largestMove = std::max(diagnostics.largestMove, moved.largestMove);
         diagnostics.finite = diagnostics.finite && moved.finite;
+        diagnostics.cloths += 1;
         diagnostics.lengthSolves += moved.lengthSolves;
         diagnostics.lengthIterations += moved.lengthIterations;
         diagnostics.lengthSolvesAtLimit += moved.lengthSolvesAtLimit;
         diagnostics.squeezed += moved.squeezed;
         diagnostics.smallSteps = std::max(diagnostics.smallSteps, moved.smallSteps);
-        diagnostics.particles += motion.positions.size();
         for (std::size_t part = 0; part < stepParts; ++part) {
             diagnostics.milliseconds[part] += moved.milliseconds[part];
         }
     }
-    m_motion.seconds += settings.deltaTime;
-    diagnostics.seconds = m_motion.seconds;
+    diagnostics.stitchesShut -= diagnostics.stitchesClosing + diagnostics.stitchesWaiting;
+    m_seconds += settings.deltaTime;
+    diagnostics.seconds = m_seconds;
     const double whole = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
     diagnostics.milliseconds[static_cast<std::size_t>(StepPart::Rest)] = std::max(0.0, whole - diagnostics.whole());
     return diagnostics;
 }
 
+// Where every point of every panel is: at its particle. O(points).
+ClothMotion SimulationWorld::motion() const {
+    ClothMotion made = m_unmoved;
+    made.seconds = m_seconds;
+    for (const JoinedPanels& cloth : m_cloths) {
+        for (const JoinedPanel& panel : cloth.panels) {
+            PanelMotion& its = made.panels[panel.panel];
+            const auto ofEach = [&](const auto& ofParticles, auto& ofPointsOut) {
+                ofPointsOut.reserve(panel.points);
+                for (uint32_t point = 0; point < panel.points; ++point) {
+                    ofPointsOut.push_back(ofParticles[cloth.particleOfPoint[panel.firstPoint + point]]);
+                }
+            };
+            ofEach(cloth.positions, its.positions);
+            ofEach(cloth.velocities, its.velocities);
+            ofEach(cloth.pressedOn, its.pressedOn);
+            ofEach(cloth.squeezed, its.squeezed);
+            const auto firstTurn = cloth.turns.begin() + panel.firstSide;
+            its.turns.assign(firstTurn, firstTurn + panel.sides);
+            its.sewing.reserve(panel.points);
+            for (uint32_t point = 0; point < panel.points; ++point) {
+                const bool alone = cloth.nextPointThere[panel.firstPoint + point] == panel.firstPoint + point;
+                its.sewing.push_back(alone ? Sewing::None : Sewing::Shut);
+            }
+        }
+        for (std::size_t s = 0; s < cloth.openStitches.size(); ++s) {
+            for (const uint32_t end : {cloth.openStitches[s].a, cloth.openStitches[s].b}) {
+                const uint32_t first = cloth.aPointThere[end];
+                uint32_t point = first;
+                do {
+                    const auto panel = std::ranges::find_if(cloth.panels, [&](const JoinedPanel& each) {
+                        return point >= each.firstPoint && point < each.firstPoint + each.points;
+                    });
+                    if (panel != cloth.panels.end()) {
+                        made.panels[panel->panel].sewing[point - panel->firstPoint] = s < cloth.closing ? Sewing::Closing : Sewing::Waiting;
+                    }
+                    point = cloth.nextPointThere[point];
+                } while (point != first);
+            }
+        }
+    }
+    return made;
+}
+
 Shared<ClothSnapshot> SimulationWorld::snapshot() const {
-    return empty() ? nullptr : std::make_shared<const ClothSnapshot>(m_scene.restShape, m_motion);
+    return empty() ? nullptr : std::make_shared<const ClothSnapshot>(m_scene.restShape, motion());
 }
 
 }  // namespace twintailor::cloth

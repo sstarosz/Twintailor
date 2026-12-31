@@ -26,7 +26,7 @@ enum class Mobility : std::uint8_t { Dynamic, Frozen, Excluded };
 struct PanelRestShape {
     PanelId id;
     Shared<PanelMesh> mesh;  // a panel that did not change is the same object in the next rest shape
-    Arrangement arrangement;
+    Arrangement arrangement{};
     int wearOrder = 0;
     Mobility mobility = Mobility::Dynamic;
 
