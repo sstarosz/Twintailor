@@ -38,7 +38,7 @@ struct ThreadsOfPattern {
 };
 
 ThreadsOfPattern threadsOfPattern(const PanelMesh& mesh) {
-    const double grain = mesh.grain * std::numbers::pi / 180.0;
+    const double grain = radians(mesh.grain);
     return {{-std::sin(grain), std::cos(grain)}, {std::cos(grain), std::sin(grain)}};
 }
 
@@ -197,7 +197,7 @@ BendsAtRest bendsAtRest(const PanelMesh& mesh,
     std::map<std::pair<uint32_t, uint32_t>, double> creased;
     for (const Hinge& hinge : mesh.hinges) {
         const Vec2 middle = (mesh.points[hinge.a] + mesh.points[hinge.b]) * 0.5;
-        creased[std::minmax(hinge.a, hinge.b)] = mesh.creases[hinge.crease].angleAt(middle) * std::numbers::pi / 180.0;
+        creased[std::minmax(hinge.a, hinge.b)] = radians(mesh.creases[hinge.crease].angleAt(middle));
     }
 
     BendsAtRest made;
@@ -255,19 +255,17 @@ BendsAtRest bendsAtRest(const PanelMesh& mesh,
         for (std::size_t i = 0; i < 3; ++i) {
             responses[i] = triangle.sides[i] == TriangleBendAtRest::noSide ? nullptr : &made.responses[triangle.sides[i]];
         }
-        const TriangleBend bend = bendOfTriangle(fabric, area, responses);
-        triangle.stiffness = bend.stiffness;
-        made.thinTriangles += area > 0.0 && bend.sidesUsed < 3 && std::ranges::none_of(responses, [](auto* each) { return !each; }) ? 1 : 0;
+        triangle.stiffness = bendOfTriangle(fabric, area, responses);
     }
     return made;
 }
 
-TriangleBend bendOfTriangle(const BendStiffness& fabric,
-                            double area,
-                            const std::array<const BendResponse*, 3>& responses) {
-    TriangleBend made;
+std::array<double, 6> bendOfTriangle(const BendStiffness& fabric,
+                                     double area,
+                                     const std::array<const BendResponse*, 3>& responses) {
+    std::array<double, 6> stiffness{};
     if (area <= 0.0 || fabric.warp <= 0.0 || fabric.weft <= 0.0) {
-        return made;
+        return stiffness;
     }
     // What the cloth holds for each cm² is 1/2 * (warp * its curve² + weft * its curve² + 2 * twist * its twist²).
     const std::array<double, 3> eases{1.0 / fabric.warp, 1.0 / fabric.weft, 1.0 / (2.0 * fabric.twist)};
@@ -325,18 +323,17 @@ TriangleBend bendOfTriangle(const BendStiffness& fabric,
         }
         which = which.without(leastTold);
     }
-    made.sidesUsed = which.count;
     const std::optional<Small> each = which.count == 0 ? std::nullopt : holds(which, eases);
     if (!each) {
-        return made;
+        return stiffness;
     }
     constexpr std::array<std::array<int, 3>, 3> place{{{0, 1, 2}, {1, 3, 4}, {2, 4, 5}}};
     for (int i = 0; i < which.count; ++i) {
         for (int j = i; j < which.count; ++j) {
-            made.stiffness[place[which.sides[i]][which.sides[j]]] = area * (*each)[i * 3 + j];
+            stiffness[place[which.sides[i]][which.sides[j]]] = area * (*each)[i * 3 + j];
         }
     }
-    return made;
+    return stiffness;
 }
 
 BendResponse responseAtSeam(const OutlineTriangle& one,

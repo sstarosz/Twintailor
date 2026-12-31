@@ -14,7 +14,6 @@
 
 #include <array>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <vector>
@@ -110,15 +109,13 @@ struct BendsAtRest {
     std::vector<SideAtRest> sides;
     std::vector<BendResponse> responses;        // of each side
     std::vector<TriangleBendAtRest> triangles;  // one for each of the mesh's
-    // Triangles so thin that their three turns do not tell their curvature apart: they are worked out from two sides,
-    // or one, as a triangle on the outline is.
-    std::size_t thinTriangles = 0;
 };
 
 // How a triangle's curvature follows from its three turns is measured on the flat mesh: its sides' turns for a known
 // curve of the warp, of the weft and a known twist, inverted. That is right for any shape of triangles. A triangle on
 // the outline has two turns, or one: of all curvatures that give them it holds the least it can, as cloth at a free
-// edge does, which carries no moment there.
+// edge does, which carries no moment there. One so thin that its three turns do not tell its curvature apart is worked
+// out from two of them, or one, in the same way.
 // `held` says of each particle whether something holds it still; none: no particle is. A triangle with all its corners
 // held is a wall: it does not bend and holds nothing, and at a side it shares the cloth leaves it straight, so that
 // side's turn tells how the cloth curves away from the wall and nothing else. O(triangles).
@@ -127,14 +124,10 @@ BendsAtRest bendsAtRest(const PanelMesh& mesh,
                         const std::vector<bool>& held);
 
 // What a triangle of this area holds for its turns, from how each of them answers its curvature: null for a side that
-// tells nothing, as one on the outline. It asks for no memory. O(1).
-struct TriangleBend {
-    std::array<double, 6> stiffness{};  // as TriangleBendAtRest::stiffness
-    int sidesUsed = 0;                  // less than it was given: it is too thin to tell its curvature by all of them
-};
-TriangleBend bendOfTriangle(const BendStiffness& fabric,
-                            double area,
-                            const std::array<const BendResponse*, 3>& responses);
+// tells nothing, as one on the outline. As TriangleBendAtRest::stiffness. It asks for no memory. O(1).
+std::array<double, 6> bendOfTriangle(const BendStiffness& fabric,
+                                     double area,
+                                     const std::array<const BendResponse*, 3>& responses);
 
 // A triangle on the outline of a panel, by its side there: 0 is from its first corner to its second.
 struct OutlineTriangle {

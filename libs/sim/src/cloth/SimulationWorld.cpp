@@ -1448,7 +1448,7 @@ void bendAnew(JoinedPanels& cloth,
         }
         responses[i] = &atSeams[i];
     }
-    bend.stiffness = bendOfTriangle(panel.bendStiffness, cloth.trianglesAtRest[triangle].area, responses).stiffness;
+    bend.stiffness = bendOfTriangle(panel.bendStiffness, cloth.trianglesAtRest[triangle].area, responses);
     addToSides(1.0);
 }
 
@@ -2017,7 +2017,7 @@ std::vector<FoundSeamSide> seamSidesOf(const ClothRestShape& restShape) {
                              .b = {corner(left, 1), rightB},
                              .farCorner = {corner(left, 2), corner(right, 2)},
                              .run = corner(right, 0) == rightA ? SidesRun::AlongEachOther : SidesRun::AgainstEachOther,
-                             .turn = (stitch.fold + next.fold) / 2.0 * std::numbers::pi / 180.0});
+                             .turn = radians((stitch.fold + next.fold) / 2.0)});
         }
     }
     return found;
@@ -2272,7 +2272,6 @@ void SimulationWorld::prepareBends() {
                 bends.triangles.push_back(triangle);
             }
             bends.responses.append_range(its.responses);
-            bends.thinTriangles += its.thinTriangles;
             cloth.seamSideOf.resize(bends.sides.size(), JoinedPanels::notOfASeam);
             // The sides of its seams come after its own: of a seam between two panels that move, the first one's.
             for (uint32_t s = 0; s < cloth.seamSides.size(); ++s) {
