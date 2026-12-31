@@ -14,6 +14,12 @@ namespace twintailor::cloth {
 struct SurfaceThatMoves {
     std::span<const Vec3> positions;
     std::span<Vec3> movesInOut;  // cm
+    // cm, how far each particle is from where it was when the pairs were found; none: all are where they were.
+    std::span<const double> farFromSearched;
+};
+
+struct ParticleShortened {
+    uint32_t surface = 0, particle = 0;
 };
 
 struct MovesShortened {
@@ -22,29 +28,38 @@ struct MovesShortened {
     double largestCut = 0.0;             // cm, the most that was taken from the way of a particle
     double cutOfAll = 0.0;               // cm, taken from all of them together
     std::size_t pairsThatTouch = 0;      // with no distance between them: no way is known in which to keep them apart
+    std::size_t pairsLookedAt = 0;       // that were not too far apart to meet, by how far they were when they were found
 };
 
 // Keeps cloth from going through cloth, with no force: the ways of the particles are shortened so that no two places of
 // `pairs` come nearer than is safe, however fast they go. (Chen, Hsu, Ayman, Macklin: Divide and Truncate, 2026, its
 // planes.) The pairs must be all that can meet on these ways, and no two of them may be through each other already.
+// Safe is the smaller of `neverNearerThan` and a tenth of what the fabrics of a pair need between them.
 //
-// Between the two nearest places of a pair lies what they may still come nearer: their distance less what is safe, the
-// smaller of `neverNearerThan` and a tenth of the pair's thickness; of that `shareOfRoomTaken`, under 1. Each side gets
-// of it as its particles go towards the other, and a particle that would go farther has its whole way shortened, by the
-// most that any of its pairs asks. A pair whose two sides go apart, or along each other, shortens nothing.
+// A pair that stays apart on the ways as they are shortens nothing: so cloth that the pressure stops as far apart as its
+// fabrics need is left alone, however fast it came and however it ripples. It is asked again when another pair shortens
+// a way of it, up to `mostRounds` times.
 //
-// The plane of a pair is across the line between its two nearest places. Where that shortens a way, another plane that
-// has the two on its two sides is taken if it leaves more, so that cloth may go along cloth.
+// A pair that does not gets a plane between its two: each particle of one is at a height over it, those of the other
+// under it. Each side gets of `shareOfRoomTaken` of the room between them, under 1, as it comes nearer, and a particle
+// that would pass the height of its side has its whole way shortened, by the most that any of its pairs asks. From
+// then on that pair stays apart however much more its particles are shortened. A pair that begins nearer than is safe
+// is not pushed, and comes no nearer.
+//
+// A pair that was farther apart when it was found than its particles have gone since, and go now, is not looked at.
 //
 // Surfaces that a pair joins are a group. What all particles of a group go alike is left to them, and only the rest of a
 // way is shortened: cloth that flies together is not held by the room between it.
 class Protection {
 public:
-    // O(pairs + particles). Asks for memory only while the surfaces get more particles.
+    // O(pairs + particles) a round. Asks for memory only while there are more pairs or particles than before.
     MovesShortened shorten(std::span<const PairToProtect> pairs,
                            std::span<const SurfaceThatMoves> surfaces,
                            double neverNearerThan,
-                           double shareOfRoomTaken);
+                           double shareOfRoomTaken,
+                           int mostRounds);
+    // Of the last call, by surface and particle.
+    const std::vector<ParticleShortened>& particlesShortened() const { return m_shortened; }
 
 private:
     void findWhatAllGo(std::span<const PairToProtect> pairs,
@@ -54,6 +69,9 @@ private:
     std::vector<Vec3> m_allGo;           // of each surface: cm, the way that every particle of its group goes at least
     std::vector<Vec3> m_sumOfGroup;      // of the ways of its particles, at the lowest surface of the group
     std::vector<double> m_leastOfGroup;  // cm, the least that a particle of it goes along that sum
+    std::vector<ParticleShortened> m_shortened;
+    std::vector<std::uint8_t> m_planeIsSet;  // of each pair: 1 once its plane holds its particles, or it cannot meet
+    std::vector<std::vector<double>> m_reach;  // of each particle: cm, how far from where it was searched it can come
     std::vector<std::vector<double>> m_wayLeft;  // of each particle of each surface: how much of its way, 0 to 1
 };
 

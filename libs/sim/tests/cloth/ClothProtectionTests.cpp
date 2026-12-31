@@ -10,12 +10,14 @@
 #include <vector>
 
 #include "Expect.h"
+#include "Sheets.h"
 #include "twintailor/cloth/NearCloth.h"
 #include "twintailor/cloth/Protection.h"
 #include "twintailor/core/Math.h"
 
 using namespace twintailor;
 using namespace twintailor::cloth;
+using namespace twintailor::cloth::tests;
 
 namespace {
 
@@ -433,16 +435,17 @@ Flown fly(std::vector<Piece> pieces,
         std::vector<SurfaceThatMoves> surfaces;
         for (std::size_t s = 0; s < pieces.size(); ++s) {
             moves[s].assign(pieces[s].positions.size(), p < pieces[s].stopsAfterParts ? pieces[s].velocity * part : Vec3{});
-            surfaces.push_back({pieces[s].positions, moves[s]});
+            surfaces.push_back({pieces[s].positions, moves[s], {}});
         }
         find();
         if (guard == Guard::Protected) {
-            const MovesShortened here = protection.shorten(search.pairsToProtect(), surfaces, 0.01, 0.9);
+            const MovesShortened here = protection.shorten(search.pairsToProtect(), surfaces, 0.01, 0.9, 8);
             flown.shortened.pairsThatHold += here.pairsThatHold;
             flown.shortened.particlesShortened += here.particlesShortened;
             flown.shortened.cutOfAll += here.cutOfAll;
             flown.shortened.largestCut = std::max(flown.shortened.largestCut, here.largestCut);
             flown.shortened.pairsThatTouch += here.pairsThatTouch;
+            flown.shortened.pairsLookedAt += here.pairsLookedAt;
         }
         Moved moved;
         for (std::size_t s = 0; s < pieces.size(); ++s) {
@@ -474,6 +477,48 @@ Flown fly(std::vector<Piece> pieces,
 }
 
 constexpr Met nothingMet{};
+
+// What the check of the tests finds in so many steps of the solver, each taken as one straight way of every particle,
+// and what the solver says it shortened.
+struct Stepped {
+    Met met;
+    MovesShortened shortened;  // added up over the steps; largestCut the largest of any
+    Diagnostics last;
+};
+Stepped stepAndCheck(Sheets& sheets,
+                     int steps,
+                     const SolverSettings& settings = {}) {
+    Stepped stepped;
+    Moved moved;
+    std::vector<uint32_t> firstOf;
+    for (std::size_t s = 0; s < sheets.areas.size(); ++s) {
+        firstOf.push_back(static_cast<uint32_t>(moved.to.size()));
+        const std::vector<Vec3> at = sheets.at(s);
+        moved.to.insert(moved.to.end(), at.begin(), at.end());
+        for (const auto& [a, b, c] : sheets.restShape.panels[s].mesh->triangles) {
+            moved.triangles.push_back({firstOf[s] + a, firstOf[s] + b, firstOf[s] + c});
+        }
+    }
+    for (int i = 0; i < steps; ++i) {
+        stepped.last = sheets.world.step(settings);
+        moved.from = moved.to;
+        for (std::size_t s = 0; s < sheets.areas.size(); ++s) {
+            std::ranges::copy(sheets.at(s), moved.to.begin() + firstOf[s]);
+        }
+        const Met here = whatMet(moved);
+        stepped.met.crossings += here.crossings;
+        stepped.met.touches += here.touches;
+        stepped.met.separations += here.separations;
+        stepped.met.inOnePlane += here.inOnePlane;
+        stepped.shortened.pairsThatHold += stepped.last.shortened.pairsThatHold;
+        stepped.shortened.particlesShortened += stepped.last.shortened.particlesShortened;
+        stepped.shortened.cutOfAll += stepped.last.shortened.cutOfAll;
+        stepped.shortened.pairsThatTouch += stepped.last.shortened.pairsThatTouch;
+        stepped.shortened.pairsLookedAt += stepped.last.shortened.pairsLookedAt;
+        stepped.shortened.largestCut = std::max(stepped.shortened.largestCut, stepped.last.shortened.largestCut);
+    }
+    return stepped;
+}
 
 }  // namespace
 
@@ -560,6 +605,104 @@ TEST_CASE("Cloth that begins nearer than is safe is not pushed, and comes no nea
     SECTION("apart") {
         const Flown flown = fly({sheetAt({0, 0, 0}, {}), sheetAt({0.7, 0.005, 0.3}, {30, 100, 0})}, 20);
         EXPECT((flown.shortened.particlesShortened == 0), "it leaves freely, sideways too");
+    }
+}
+
+// Two sheets of 20 cm in empty space with no weight, the upper one thrown at the lower.
+Sheets thrown(Vec3 velocity) {
+    Sheets two({{.height = 50.0_cm}, {.height = 52.0_cm, .velocity = velocity}});
+    two.environment.ground.enabled = false;
+    two.environment.gravity = {};
+    two.environment.air.density = 0.0;
+    two.begin();
+    return two;
+}
+
+TEST_CASE("In the step, cloth that its pressure keeps apart is left alone",
+          "[protection]") {
+    SECTION("a sheet thrown at a sheet at 1000 cm/s: 4 cm in a part, forty times what the fabrics need") {
+        Sheets two = thrown({0, -1000.0, 0});
+        const Vec3 before = two.momentum();
+        const Stepped stepped = stepAndCheck(two, 10);
+        EXPECT((stepped.met == nothingMet), "nothing goes through");
+        EXPECT((stepped.shortened.particlesShortened == 0), "no way is shortened");
+        EXPECT((length(two.momentum() - before) < 1e-6 * length(before)), "and together they keep the speed they had");
+    }
+    SECTION("a pile of five sheets at rest") {
+        const cloth::Ground ground;
+        std::vector<Sheet> pile;
+        for (int i = 0; i < 5; ++i) {
+            pile.push_back({.height = ground.height + ground.clearance + 0.1_cm * i});
+        }
+        Sheets sheets(pile);
+        sheets.begin();
+        int searches = 0;
+        std::size_t shortened = 0, lookedAt = 0;
+        for (int i = 0; i < 30; ++i) {
+            const Diagnostics step = sheets.step(1);
+            searches += step.searchesInParts;
+            shortened += step.shortened.particlesShortened;
+            lookedAt += i > 0 ? step.shortened.pairsLookedAt : 0;
+        }
+        EXPECT((shortened == 0), "no way is shortened");
+        EXPECT((lookedAt == 0), "no pair is near enough to where it could meet to be looked at");
+        EXPECT((searches <= 1), "and cloth near cloth is looked for once a step: it lies as it is foreseen to lie");
+    }
+    SECTION("a sheet that slides over a frozen one") {
+        Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 40.0_cm}, {.height = 50.1_cm, .velocity = {30.0, 0, 0}}});
+        two.environment.ground.enabled = false;
+        two.begin();
+        std::size_t shortened = 0;
+        for (int i = 0; i < 40; ++i) {
+            shortened += two.step(1).shortened.particlesShortened;
+        }
+        EXPECT((shortened == 0), "no way is shortened");
+    }
+}
+
+TEST_CASE("In the step, cloth whose pressure is far too weak still does not go through cloth",
+          "[protection]") {
+    // The pressure pushes back with an eight millionth of what it is set to: as good as nothing.
+    SolverSettings settings;
+    settings.clothPushesBack = 1e-6;
+    for (const Vec3 velocity : {Vec3{0, -150.0, 0}, Vec3{0, -1000.0, 0}, Vec3{300.0, -300.0, 0}}) {
+        CAPTURE(velocity.x, velocity.y);
+        Sheets two = thrown(velocity);
+        const Stepped stepped = stepAndCheck(two, 10, settings);
+        EXPECT((stepped.met == nothingMet), "nothing goes through, touches or lies in one plane");
+        EXPECT((stepped.shortened.particlesShortened > 0), "ways were shortened for it");
+        EXPECT((two.heightOf(1) > two.heightOf(0)), "the upper sheet is still the upper one");
+    }
+    // What it costs: with no pressure to carry it over, the speed of the sheet that comes is lost. Of the momentum of
+    // these three, 99.8 %, 100 % and all of both ways is gone after 30 steps.
+}
+
+TEST_CASE("In the step, cloth that stops where it was not foreseen to is not gone through",
+          "[protection]") {
+    // Three sheets fall at one speed, 10 or 20 cm a step: one near the floor, two together 5 cm above it. Nothing is
+    // foreseen to meet, and the two are no group with the one. The one stops on the floor at once, and the two arrive
+    // in the same step.
+    const cloth::Ground ground;
+    const double floor = ground.height + ground.clearance;
+    for (const double speed : {600.0, 1200.0}) {
+        CAPTURE(speed);
+        Sheets three({{.height = floor + 3.0_cm, .velocity = {0, -speed, 0}},
+                      {.height = floor + 8.0_cm, .velocity = {0, -speed, 0}},
+                      {.height = floor + 8.1_cm, .velocity = {0, -speed, 0}}});
+        three.environment.gravity = {};
+        three.environment.air.density = 0.0;
+        three.begin();
+        int searches = 0;
+        Met met;
+        for (int i = 0; i < 5; ++i) {
+            const Stepped step = stepAndCheck(three, 1);
+            searches += step.last.searchesInParts;
+            met.crossings += step.met.crossings;
+            met.inOnePlane += step.met.inOnePlane;
+        }
+        EXPECT((met.crossings == 0 && met.inOnePlane == 0), "nothing goes through");
+        EXPECT((searches > 0), "cloth near cloth was looked for again in the step");
+        EXPECT((three.heightOf(0) < three.heightOf(1) && three.heightOf(1) < three.heightOf(2)), "the sheets are in the order they fell in");
     }
 }
 

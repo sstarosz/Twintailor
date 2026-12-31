@@ -14,6 +14,7 @@
 
 #include "twintailor/cloth/Material.h"
 #include "twintailor/cloth/NearCloth.h"
+#include "twintailor/cloth/Protection.h"
 #include "twintailor/cloth/Scene.h"
 
 namespace twintailor::cloth {
@@ -153,6 +154,20 @@ struct SolverSettings {
         AsItEnded,  // in the step before, where the same two places are still near and face the same way
     };
     PressureBegins pressureBegins = PressureBegins::AsItEnded;
+    // No two places of cloth are let nearer than this, or than a tenth of what their fabrics need between them where
+    // that is less, however fast they go: with nothing between them they could go through each other (Protection).
+    double clothNeverNearerThan = 0.01_cm;
+    // Of the room that two places still have between them, this much may be gone in a part of a step. Under 1: all of
+    // it would have them touch.
+    double shareOfRoomTaken = 0.9;
+    // A pair of places that stays apart is asked again when another pair shortens a way of it, up to this many times in
+    // a part of a step. After that every pair gets its plane, which holds whatever the others do.
+    int mostProtectionRounds = 8;
+    // Where a part of a step would take a particle farther from where the search foresaw it than the search allows for,
+    // cloth near cloth is looked for again, from where the part began and with the ways of the part as what is
+    // foreseen: up to this many times in a part. After that it is looked for once more with nothing foreseen, and no
+    // particle goes farther in the part than that search allows for.
+    int mostSearchesInAPart = 2;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -166,9 +181,10 @@ enum class StepPart : std::uint8_t {
     Repair,        // not physics: cloth that is under the floor or inside the avatar is brought out
     NearCloth,     // the cloth that is near other cloth or itself is found
     ClothOnCloth,  // what presses cloth on cloth is worked out; keeping them apart is in Lengths, with all else that is solved
+    Protection,    // the ways of the particles are shortened where cloth would go through cloth
     Rest,          // the hand, and what is between the others
 };
-inline constexpr std::size_t stepParts = 8;
+inline constexpr std::size_t stepParts = 9;
 std::string_view nameOf(StepPart part);  // in words, for a person
 
 struct Diagnostics {
@@ -194,10 +210,16 @@ struct Diagnostics {
     // that see each other, and those of them that are nearer than their fabrics need.
     std::size_t pairsMeasured = 0, pairsNear = 0, pairsTooNear = 0;
     std::size_t pairsToProtect = 0;  // NearCloth::pairsToProtect: what may not go through each other
+    // What kept cloth from going through cloth, in all parts of the step together (Protection); the largest of any part.
+    MovesShortened shortened;
     double deepestInThickness = 0.0_cm;  // the most any pair is nearer than its fabrics need
-    // The most a particle moved in this step otherwise than the search before it foresaw. Up to half of
-    // SolverSettings::clothSeenBeyondThickness, no cloth can have met cloth that the search did not give.
+    // The most that a part of the step was to take a particle from where the search foresaw it at the end of that part.
+    // Up to SolverSettings::shareOfRoomTaken of half of clothSeenBeyondThickness, no cloth can meet cloth that the search
+    // did not give; beyond it cloth near cloth is looked for again in the part (searchesInParts), and at last the ways
+    // of a part are held to it (partsHeldToTheSearch).
     double farthestFromForeseen = 0.0_cm;
+    int searchesInParts = 0;
+    int partsHeldToTheSearch = 0;
     std::size_t trianglesMet = 0;        // pairs of triangles whose boxes met
     std::size_t trianglesInOpenCloth = 0;  // in parts of a panel that cannot be near themselves, and were not looked at
     std::array<double, NearCloth::stages> searchMilliseconds{};  // by NearCloth::Stage
@@ -446,8 +468,13 @@ struct JoinedPanels {
     std::vector<float> pressedOn;            // as PanelMotion::pressedOn
     std::vector<std::uint8_t> squeezed;      // as PanelMotion::squeezed
     std::vector<Vec3> positionsBefore;       // swapped with the positions as a step begins
+    std::vector<Vec3> velocitiesBefore;      // as the step began
     std::vector<Vec3> movesUntilNextSearch;  // as its speed and its weight let foresee when cloth near it was looked for
     std::vector<Vec3> positionsAsPartBegan;  // swapped with the positions as a later part of a step begins
+    std::vector<Vec3> wayOfPart;             // cm, from where a part began to where it is to end, for Protection
+    std::vector<Vec3> wayOfPartAsSolved;     // before Protection shortened it
+    std::vector<Vec3> positionsAsSearched;   // where the particles were when cloth near them was looked for
+    std::vector<double> farFromSearched;     // cm, as a part begins
     std::vector<Vec3> midPositions, midVelocities;
     std::vector<Vec3> airPushes;      // g cm/s²
     std::vector<uint32_t> newNumber;  // while particles become one
@@ -526,6 +553,10 @@ private:
     std::vector<Pin> m_pins;
     // Its surfaces are the cloths, and after them the panels that do not move but are there, in their order.
     NearCloth m_nearCloth;
+    Protection m_protection;
+    int m_partOfSearch = 0;  // the part of the step that began where cloth near cloth was last looked for
+    std::vector<SurfaceThatMoves> m_moving;            // the surfaces of m_nearCloth, in a part of a step
+    std::vector<std::vector<Vec3>> m_unmovedStand;     // of each panel that does not move: no way, for each particle
     std::vector<ClothContact> m_contacts;  // of this step, one group after the other
     std::vector<ClothsTogether> m_groups;
     std::vector<uint32_t> m_clothsByGroup, m_groupOfCloth;
@@ -540,8 +571,30 @@ private:
     void prepareBends();
     void takeInHand();
     void letOutOfHand();
-    void findNearCloth(const SolverSettings& settings,
+    // Where the search takes each particle to go until the step after it ends. It is only what makes the search find
+    // the right pairs at once: where cloth goes otherwise, cloth near cloth is looked for again (keepClothFromCloth).
+    enum class Foreseen : std::uint8_t {
+        BySpeedAndWeight,  // as its speed takes it, and its weight: for cloth that has not taken a step
+        AsItWent,          // as it went in the step that ended, and changed its speed in it
+        TheWaysOfThePart,  // on as the part of the step takes it that is under way
+        Nothing,           // it stays
+    };
+    void findNearCloth(Foreseen foreseen,
+                       const SolverSettings& settings,
                        Diagnostics& stepInOut);
+    void measureSurfaces(const SolverSettings& settings,
+                         Diagnostics& stepInOut);
+    void findNearClothInPart(int p,
+                             int parts,
+                             Foreseen foreseen,
+                             const SolverSettings& settings,
+                             Diagnostics& stepInOut);
+    double farthestFromForeseen(int p,
+                                int parts) const;
+    void keepClothFromCloth(int p,
+                            int parts,
+                            const SolverSettings& settings,
+                            Diagnostics& stepInOut);
     std::vector<ClothContact> m_contactsBefore;  // of the step before
     // A particle near a triangle.
     struct NearestOnTriangle {

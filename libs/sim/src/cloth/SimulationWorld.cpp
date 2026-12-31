@@ -1681,75 +1681,66 @@ void endStep(JoinedPanels& cloth,
     stepInOut.finite = stepInOut.finite && std::isfinite(sum);
 }
 
-// Moves the particles of the cloths of a group in deltaTime, and keeps their lengths, with the particles that reach
-// the floor held on it and the cloth that is on cloth held off it. It reads where they were (`positionsBefore`) and
-// writes where they are: nothing is copied. All cloths of a group take the step in the same parts
-// (SolverSettings::smallSteps), as many as the one that needs the most.
-// In each part the lengths are solved, and solved again each time the floor, the avatar or the pressure between two
-// cloths come out otherwise than the solve took them to be (SolverSettings::mostPlaneRounds, mostPressureRounds). The
-// pressure between cloths starts at nothing in each part.
-void moveParticles(std::span<JoinedPanels> cloths,
-                   std::span<const uint32_t> group,
-                   std::span<ClothContact> contacts,
-                   const Environment& environment,
-                   const SolverSettings& settings,
-                   const std::optional<Vec3>& handAt,
-                   Diagnostics& stepInOut) {
-    int parts = 1;
-    for (const uint32_t which : group) {
-        parts = std::max(parts, partsOfAStep(cloths[which].fastestSpeed, cloths[which].lightestFabric, environment, settings));
-        cloths[which].stretch.gridsReady = false;
-    }
+// A part of a step for the cloths of a group: where their speed, their weight and the air take them (JoinedPanels::
+// positions), and what keeping their lengths moves them by from there (Stretch::moves), with the particles that reach the
+// floor held on it and the cloth that is on cloth held off it. Nothing is moved by the solve yet: the group proposes.
+// The lengths are solved, and solved again each time the floor, the avatar or the pressure between two cloths come out
+// otherwise than the solve took them to be (SolverSettings::mostPlaneRounds, mostPressureRounds).
+void proposePart(std::span<JoinedPanels> cloths,
+                 std::span<const uint32_t> group,
+                 std::span<ClothContact> contacts,
+                 int p,
+                 int parts,
+                 const Environment& environment,
+                 const SolverSettings& settings,
+                 const std::optional<Vec3>& handAt,
+                 Diagnostics& stepInOut) {
     const double part = settings.deltaTime / parts;
     auto clock = std::chrono::steady_clock::now();
-    for (int p = 0; p < parts; ++p) {
-        for (const uint32_t which : group) {
-            beginPart(cloths[which], p, parts, part, environment, settings, handAt, stepInOut, clock);
-        }
-        if (p == 0) {
-            for (ClothContact& contact : contacts) {
-                contact.pressure = contact.pushes * part * part;
-                contact.presses = contact.pressure - contact.stiffness * apartOf(contact, cloths) > 0.0;
-                if (!contact.presses) {
-                    contact.pressure = 0.0;  // the two places part: what pressed between them is gone
-                }
+    for (const uint32_t which : group) {
+        beginPart(cloths[which], p, parts, part, environment, settings, handAt, stepInOut, clock);
+    }
+    if (p == 0) {
+        for (ClothContact& contact : contacts) {
+            contact.pressure = contact.pushes * part * part;
+            contact.presses = contact.pressure - contact.stiffness * apartOf(contact, cloths) > 0.0;
+            if (!contact.presses) {
+                contact.pressure = 0.0;  // the two places part: what pressed between them is gone
             }
         }
-        for (int round = 0;; ++round) {
-            const LengthSolve solved = keepLengths(cloths, group, contacts, p, settings);
-            ++stepInOut.lengthSolves;
-            stepInOut.lengthIterations += solved.iterations;
-            if (solved.iterations >= settings.mostLengthIterations) {
-                ++stepInOut.lengthSolvesAtLimit;
-                stepInOut.farthestOffAtLimit = std::max(stepInOut.farthestOffAtLimit, solved.farthestOff);
-            }
-            addTime(stepInOut, StepPart::Lengths, clock);
-            bool others = false;
-            for (const uint32_t which : group) {
-                others = planesChange(cloths[which], environment, settings) || others;
-            }
-            addTime(stepInOut, StepPart::Ground, clock);
-            const bool pressed = pressuresChange(contacts, cloths, settings.thicknessTolerance);
-            stepInOut.solvesForPressure += pressed ? 1 : 0;
-            addTime(stepInOut, StepPart::ClothOnCloth, clock);
-            if (!others && !pressed) {
-                break;
-            }
-            if (round + 1 >= (pressed ? settings.mostPressureRounds : settings.mostPlaneRounds)) {
-                stepInOut.partsWithPressureUnsettled += pressed ? 1 : 0;
-                break;
-            }
-        }
-        for (const uint32_t which : group) {
-            JoinedPanels& cloth = cloths[which];
-            moveBySolve(cloth, cloth.stretch.moves, part);
-            gripsFollow(cloth.stretch.onPlanes, cloth.positions, settings.gripGives);
+    }
+    for (int round = 0;; ++round) {
+        const LengthSolve solved = keepLengths(cloths, group, contacts, p, settings);
+        ++stepInOut.lengthSolves;
+        stepInOut.lengthIterations += solved.iterations;
+        if (solved.iterations >= settings.mostLengthIterations) {
+            ++stepInOut.lengthSolvesAtLimit;
+            stepInOut.farthestOffAtLimit = std::max(stepInOut.farthestOffAtLimit, solved.farthestOff);
         }
         addTime(stepInOut, StepPart::Lengths, clock);
+        bool others = false;
+        for (const uint32_t which : group) {
+            others = planesChange(cloths[which], environment, settings) || others;
+        }
+        addTime(stepInOut, StepPart::Ground, clock);
+        const bool pressed = pressuresChange(contacts, cloths, settings.thicknessTolerance);
+        stepInOut.solvesForPressure += pressed ? 1 : 0;
+        addTime(stepInOut, StepPart::ClothOnCloth, clock);
+        if (!others && !pressed) {
+            break;
+        }
+        if (round + 1 >= (pressed ? settings.mostPressureRounds : settings.mostPlaneRounds)) {
+            stepInOut.partsWithPressureUnsettled += pressed ? 1 : 0;
+            break;
+        }
     }
-    for (const uint32_t which : group) {
-        endStep(cloths[which], part, parts, stepInOut);
-    }
+}
+
+// What the contacts of a step leave to be read, and to the next step. O(contacts).
+void endContacts(std::span<JoinedPanels> cloths,
+                 std::span<ClothContact> contacts,
+                 double part,
+                 Diagnostics& stepInOut) {
     for (ClothContact& contact : contacts) {
         contact.pushes = contact.pressure / (part * part);
         if (contact.pressure > 0.0) {
@@ -1765,7 +1756,6 @@ void moveParticles(std::span<JoinedPanels> cloths,
             }
         }
     }
-    addTime(stepInOut, StepPart::ClothOnCloth, clock);
 }
 
 // Whether a thread between two particles has anything to pull. O(1).
@@ -2022,6 +2012,7 @@ std::string_view nameOf(StepPart part) {
     case StepPart::Repair: return "Repair: cloth out of the floor and the avatar";
     case StepPart::NearCloth: return "Cloth near cloth: found";
     case StepPart::ClothOnCloth: return "Cloth on cloth: its pressure";
+    case StepPart::Protection: return "Cloth kept from going through cloth";
     case StepPart::Rest: return "Rest of the step";
     }
     return {};
@@ -2720,7 +2711,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     const auto began = std::chrono::steady_clock::now();
     Diagnostics diagnostics{.stitchesWaiting = m_waitingBesideCloths, .stitchesShut = m_stitches};
     if (m_surfaces.empty()) {
-        findNearCloth(settings, diagnostics);  // cloth that is new: what it is near is not known yet
+        findNearCloth(Foreseen::BySpeedAndWeight, settings, diagnostics);  // cloth that is new: what it is near is not known yet
     }
     for (JoinedPanels& cloth : m_cloths) {
         if (cloth.someAreUnder) {
@@ -2732,6 +2723,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
             cloth.leavesBy.clear();
         }
         std::swap(cloth.positions, cloth.positionsBefore);  // no copy: where the particles are becomes where they were
+        cloth.velocitiesBefore = cloth.velocities;
         // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
         if (cloth.inHand && m_grab) {
             cloth.velocities[*cloth.inHand] = {};
@@ -2740,19 +2732,35 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     auto clock = std::chrono::steady_clock::now();
     makeContacts(settings, diagnostics);
     addTime(diagnostics, StepPart::ClothOnCloth, clock);
-    for (const ClothsTogether& group : m_groups) {
-        moveParticles(m_cloths, std::span(m_clothsByGroup).subspan(group.firstCloth, group.cloths),
-                      std::span(m_contacts).subspan(group.firstContact, group.contacts), m_scene.environment, settings,
-                      m_grab ? std::optional(m_grab->target) : std::nullopt, diagnostics);
+    // All cloths take the step in the same parts, as many as the one that needs the most: so every cloth is at the same
+    // time as a part ends. In a part each group solves by itself and proposes; then cloth is kept from going through
+    // cloth, of another group too; and only then is any of it moved.
+    int parts = 1;
+    for (JoinedPanels& cloth : m_cloths) {
+        parts = std::max(parts, partsOfAStep(cloth.fastestSpeed, cloth.lightestFabric, m_scene.environment, settings));
+        cloth.stretch.gridsReady = false;
     }
-    for (const JoinedPanels& cloth : m_cloths) {
-        double farthestSquared = 0.0;
-        for (std::size_t k = 0; k < cloth.positions.size(); ++k) {
-            const Vec3 off = cloth.positions[k] - cloth.positionsBefore[k] - cloth.movesUntilNextSearch[k];
-            farthestSquared = std::max(farthestSquared, dot(off, off));
+    const double part = settings.deltaTime / parts;
+    for (int p = 0; p < parts; ++p) {
+        for (const ClothsTogether& group : m_groups) {
+            proposePart(m_cloths, std::span(m_clothsByGroup).subspan(group.firstCloth, group.cloths),
+                        std::span(m_contacts).subspan(group.firstContact, group.contacts), p, parts, m_scene.environment, settings,
+                        m_grab ? std::optional(m_grab->target) : std::nullopt, diagnostics);
         }
-        diagnostics.farthestFromForeseen = std::max(diagnostics.farthestFromForeseen, std::sqrt(farthestSquared));
+        clock = std::chrono::steady_clock::now();
+        keepClothFromCloth(p, parts, settings, diagnostics);
+        addTime(diagnostics, StepPart::Protection, clock);
+        for (JoinedPanels& cloth : m_cloths) {
+            gripsFollow(cloth.stretch.onPlanes, cloth.positions, settings.gripGives);
+        }
+        addTime(diagnostics, StepPart::Lengths, clock);
     }
+    for (JoinedPanels& cloth : m_cloths) {
+        endStep(cloth, part, parts, diagnostics);
+    }
+    clock = std::chrono::steady_clock::now();
+    endContacts(m_cloths, m_contacts, part, diagnostics);
+    addTime(diagnostics, StepPart::ClothOnCloth, clock);
     clock = std::chrono::steady_clock::now();
     for (JoinedPanels& cloth : m_cloths) {
         if (!cloth.openStitches.empty()) {
@@ -2768,7 +2776,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     }
     addTime(diagnostics, StepPart::Sewing, clock);
     diagnostics.stitchesShut -= diagnostics.stitchesClosing + diagnostics.stitchesWaiting;
-    findNearCloth(settings, diagnostics);
+    findNearCloth(Foreseen::AsItWent, settings, diagnostics);
     m_seconds += settings.deltaTime;
     diagnostics.seconds = m_seconds;
     const double whole = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
@@ -3011,19 +3019,154 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
 
 // Where the cloth is near other cloth or itself as the step leaves it, or comes near it in the next step as far as its
 // speed and its weight let foresee. It moves nothing. O(particles) and what the search takes.
-void SimulationWorld::findNearCloth(const SolverSettings& settings,
+// The cloths go where the part takes them, but no two places of cloth through each other: where the ways of a part would
+// bring them nearer than is safe they are shortened (Protection), and a particle whose way is shortened loses the speed
+// that the rest of the way was.
+// The pairs that Protection keeps apart are those the search gave, and the search gave all that can meet while every
+// particle stays near where it was foreseen. So the ways are accepted only if they do; otherwise cloth near cloth is
+// looked for again first, of every group, with these ways as what is foreseen.
+// O(pairs to protect + particles), and a search each time it is looked for again.
+void SimulationWorld::keepClothFromCloth(int p,
+                                         int parts,
+                                         const SolverSettings& settings,
+                                         Diagnostics& stepInOut) {
+    const double seconds = settings.deltaTime / parts;
+    const double mayBeOff = settings.shareOfRoomTaken * settings.clothSeenBeyondThickness / 2.0;
+    for (JoinedPanels& cloth : m_cloths) {
+        const std::span<const Vec3> from = asPartBegan(cloth, p);
+        cloth.wayOfPartAsSolved.resize(from.size());
+        for (std::size_t k = 0; k < from.size(); ++k) {
+            cloth.wayOfPartAsSolved[k] = cloth.positions[k] + cloth.stretch.moves[k] - from[k];
+        }
+    }
+    m_unmovedStand.resize(m_unmovedSurfaces.size());
+    bool held = false;
+    MovesShortened shortened;
+    for (int searches = 0;; ++searches) {
+        m_moving.clear();
+        for (JoinedPanels& cloth : m_cloths) {
+            const std::span<const Vec3> from = asPartBegan(cloth, p);
+            cloth.wayOfPart = cloth.wayOfPartAsSolved;
+            cloth.farFromSearched.resize(from.size());
+            for (std::size_t k = 0; k < from.size(); ++k) {
+                if (const double far = length(cloth.wayOfPart[k]); held && far > mayBeOff) {
+                    cloth.wayOfPart[k] = cloth.wayOfPart[k] * (mayBeOff / far);
+                }
+                cloth.farFromSearched[k] = length(from[k] - cloth.positionsAsSearched[k]);
+            }
+            m_moving.push_back({from, cloth.wayOfPart, cloth.farFromSearched});
+        }
+        for (std::size_t i = 0; i < m_unmovedSurfaces.size(); ++i) {
+            const std::vector<Vec3>& positions = m_unmoved.panels[m_unmovedSurfaces[i]].positions;
+            m_unmovedStand[i].assign(positions.size(), Vec3{});
+            m_moving.push_back({positions, m_unmovedStand[i], {}});
+        }
+        shortened = m_protection.shorten(m_nearCloth.pairsToProtect(), m_moving, settings.clothNeverNearerThan, settings.shareOfRoomTaken,
+                                         settings.mostProtectionRounds);
+        const double farthest = farthestFromForeseen(p, parts);
+        stepInOut.farthestFromForeseen = std::max(stepInOut.farthestFromForeseen, farthest);
+        if (held || farthest <= mayBeOff) {
+            break;
+        }
+        // What was just shortened is the best that is known of where the cloth goes.
+        held = searches >= settings.mostSearchesInAPart;
+        findNearClothInPart(p, parts, held ? Foreseen::Nothing : Foreseen::TheWaysOfThePart, settings, stepInOut);
+        ++stepInOut.searchesInParts;
+        stepInOut.partsHeldToTheSearch += held ? 1 : 0;
+    }
+    stepInOut.shortened.pairsThatHold += shortened.pairsThatHold;
+    stepInOut.shortened.particlesShortened += shortened.particlesShortened;
+    stepInOut.shortened.cutOfAll += shortened.cutOfAll;
+    stepInOut.shortened.pairsThatTouch += shortened.pairsThatTouch;
+    stepInOut.shortened.pairsLookedAt += shortened.pairsLookedAt;
+    stepInOut.shortened.largestCut = std::max(stepInOut.shortened.largestCut, shortened.largestCut);
+    for (JoinedPanels& cloth : m_cloths) {
+        moveBySolve(cloth, cloth.stretch.moves, seconds);
+    }
+    const auto arrive = [&](JoinedPanels& cloth, std::size_t particle) {
+        const Vec3 arrives = asPartBegan(cloth, p)[particle] + cloth.wayOfPart[particle];
+        cloth.velocities[particle] = cloth.velocities[particle] + (arrives - cloth.positions[particle]) * (1.0 / seconds);
+        cloth.positions[particle] = arrives;
+    };
+    if (held) {
+        for (JoinedPanels& cloth : m_cloths) {
+            for (std::size_t k = 0; k < cloth.positions.size(); ++k) {
+                arrive(cloth, k);
+            }
+        }
+    } else {
+        for (const auto& [surface, particle] : m_protection.particlesShortened()) {
+            arrive(m_cloths[surface], particle);
+        }
+    }
+}
+
+// How far the ways of a part take a particle from where the search foresaw it as that part ends, at most. The search
+// foresaw each particle going evenly, from the part it was made before to the end of the step. O(particles).
+double SimulationWorld::farthestFromForeseen(int p,
+                                             int parts) const {
+    const double gone = static_cast<double>(p + 1 - m_partOfSearch) / (parts - m_partOfSearch);
+    double farthestSquared = 0.0;
+    for (const JoinedPanels& cloth : m_cloths) {
+        const std::span<const Vec3> from = asPartBegan(cloth, p);
+        for (std::size_t k = 0; k < from.size(); ++k) {
+            const Vec3 off = from[k] + cloth.wayOfPart[k] - cloth.positionsAsSearched[k] - cloth.movesUntilNextSearch[k] * gone;
+            farthestSquared = std::max(farthestSquared, dot(off, off));
+        }
+    }
+    return std::sqrt(farthestSquared);
+}
+
+// Cloth near cloth where it is, for the step that comes. Cloth that took a step is foreseen to go on as it went in it,
+// and to change its speed again as it did: so cloth that lies is foreseen to lie, and cloth that falls to fall, each as
+// they do. By its speed and weight alone, cloth that lies would be foreseen to fall, step after step.
+void SimulationWorld::findNearCloth(Foreseen foreseen,
+                                    const SolverSettings& settings,
                                     Diagnostics& stepInOut) {
-    auto clock = std::chrono::steady_clock::now();
     m_surfaces.clear();
+    m_partOfSearch = 0;
     const Vec3 falls = m_scene.environment.gravity * (settings.deltaTime * settings.deltaTime);
     for (JoinedPanels& cloth : m_cloths) {
         cloth.movesUntilNextSearch.resize(cloth.positions.size());
         for (std::size_t k = 0; k < cloth.positions.size(); ++k) {
-            cloth.movesUntilNextSearch[k] = cloth.velocities[k] * settings.deltaTime + (cloth.inverseMasses[k] > 0.0 ? falls : Vec3{});
+            cloth.movesUntilNextSearch[k] =
+                foreseen == Foreseen::AsItWent
+                    ? cloth.positions[k] - cloth.positionsBefore[k] + (cloth.velocities[k] - cloth.velocitiesBefore[k]) * settings.deltaTime
+                    : cloth.velocities[k] * settings.deltaTime + (cloth.inverseMasses[k] > 0.0 ? falls : Vec3{});
         }
+        cloth.positionsAsSearched = cloth.positions;
         m_surfaces.push_back({cloth.positions, cloth.triangles, cloth.panelOfTriangle, cloth.thicknessOfPanel, cloth.cornersInPattern,
                               cloth.movesUntilNextSearch, cloth.pressedOn});
     }
+    measureSurfaces(settings, stepInOut);
+}
+
+// Cloth near cloth where a part of a step began, for the rest of the step: each particle is foreseen to go on as the
+// part takes it, or to stay where it is. The contacts of the step stay as they are: what is found now is kept apart by
+// Protection alone until the step ends.
+void SimulationWorld::findNearClothInPart(int p,
+                                          int parts,
+                                          Foreseen foreseen,
+                                          const SolverSettings& settings,
+                                          Diagnostics& stepInOut) {
+    m_surfaces.clear();
+    m_partOfSearch = p;
+    for (JoinedPanels& cloth : m_cloths) {
+        const std::span<const Vec3> from = asPartBegan(cloth, p);
+        for (std::size_t k = 0; k < from.size(); ++k) {
+            cloth.movesUntilNextSearch[k] = foreseen == Foreseen::Nothing ? Vec3{} : cloth.wayOfPart[k] * static_cast<double>(parts - p);
+        }
+        cloth.positionsAsSearched.assign(from.begin(), from.end());
+        m_surfaces.push_back({from, cloth.triangles, cloth.panelOfTriangle, cloth.thicknessOfPanel, cloth.cornersInPattern,
+                              cloth.movesUntilNextSearch, cloth.pressedOn});
+    }
+    measureSurfaces(settings, stepInOut);
+}
+
+// The search itself, over the cloths that are in m_surfaces and the panels that do not move.
+void SimulationWorld::measureSurfaces(const SolverSettings& settings,
+                                      Diagnostics& stepInOut) {
+    auto clock = std::chrono::steady_clock::now();
     for (std::size_t i = 0; i < m_unmovedSurfaces.size(); ++i) {
         const uint32_t panel = m_unmovedSurfaces[i];
         const PanelMesh& mesh = *m_scene.restShape->panels[panel].mesh;
@@ -3036,6 +3179,8 @@ void SimulationWorld::findNearCloth(const SolverSettings& settings,
     stepInOut.trianglesMet = m_nearCloth.trianglesMet();
     stepInOut.trianglesInOpenCloth = m_nearCloth.trianglesInOpenCloth();
     stepInOut.searchMilliseconds = m_nearCloth.milliseconds();
+    stepInOut.pairsTooNear = 0;
+    stepInOut.deepestInThickness = 0.0;
     for (const NearPair& pair : m_nearCloth.pairs()) {
         if (pair.distance < pair.thickness - settings.thicknessTolerance) {
             ++stepInOut.pairsTooNear;
