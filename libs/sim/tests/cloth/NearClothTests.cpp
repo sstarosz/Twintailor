@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <map>
 #include <numbers>
+#include <numeric>
 #include <random>
 #include <set>
 #include <tuple>
@@ -70,9 +71,13 @@ std::vector<ClothSurface> surfacesOf(const std::vector<Sheet>& sheets) {
 }
 
 // A pair by what it is of: its kind, its surfaces and its particles, the two of a side in order.
+// Of an inner point and a triangle: three times the point's triangle and which point, and the other triangle.
 using Named = std::tuple<int, uint32_t, uint32_t, std::array<uint32_t, 4>>;
 Named nameOf(const NearPair& pair) {
-    std::array<uint32_t, 4> particles = pair.particles;
+    if (pair.kind == NearPair::Kind::PointAndTriangle) {
+        return {2, pair.surfaceA, pair.surfaceB, {pair.featureA, pair.featureB, 0, 0}};
+    }
+    std::array<uint32_t, 4> particles{pair.particles[0], pair.particles[1], pair.particles[2], pair.particles[3]};
     if (pair.kind == NearPair::Kind::SideAndSide) {
         std::sort(particles.begin(), particles.begin() + 2);
         std::sort(particles.begin() + 2, particles.end());
@@ -101,7 +106,74 @@ double toTriangle(Vec3 place,
     return std::min({toSide(place, a, b), toSide(place, b, c), toSide(place, c, a)});
 }
 
-// Every particle with every triangle and every side with every side, with no boxes and no tree. Two sides are a pair
+// Where a triangle is nearest to a place: its plane where the place is over it, else the nearest place of its sides.
+Vec3 nearestOf(Vec3 place,
+               Vec3 a,
+               Vec3 b,
+               Vec3 c) {
+    const Vec3 normal = cross(b - a, c - a);
+    const auto inside = [&](Vec3 from, Vec3 to) { return dot(cross(to - from, place - from), normal) >= 0.0; };
+    if (inside(a, b) && inside(b, c) && inside(c, a)) {
+        return place - normal * (dot(place - a, normal) / dot(normal, normal));
+    }
+    Vec3 best = a;
+    for (const auto& [from, to] : {std::pair{a, b}, std::pair{b, c}, std::pair{c, a}}) {
+        const Vec3 along = to - from;
+        const Vec3 here = from + along * std::clamp(dot(place - from, along) / dot(along, along), 0.0, 1.0);
+        if (length(place - here) < length(place - best)) {
+            best = here;
+        }
+    }
+    return best;
+}
+
+// An inner point of a triangle: 2/3 of corner k and 1/6 of each other.
+Vec3 innerPointOf(const Sheet& sheet,
+                  uint32_t triangle,
+                  uint32_t k) {
+    const auto& corners = sheet.triangles[triangle];
+    return (sheet.positions[corners[0]] + sheet.positions[corners[1]] + sheet.positions[corners[2]]) * (1.0 / 6.0) +
+           sheet.positions[corners[k]] * 0.5;
+}
+
+// The sides that one triangle only has, by each of their two particles.
+using OpenEdges = std::multimap<uint32_t, std::array<uint32_t, 2>>;
+
+OpenEdges openEdgesOf(const Sheet& sheet) {
+    std::map<std::array<uint32_t, 2>, int> triangles;
+    for (const auto& t : sheet.triangles) {
+        for (int k = 0; k < 3; ++k) {
+            ++triangles[{std::min(t[k], t[(k + 1) % 3]), std::max(t[k], t[(k + 1) % 3])}];
+        }
+    }
+    OpenEdges open;
+    for (const auto& [side, count] : triangles) {
+        if (count == 1) {
+            open.emplace(side[0], side);
+            open.emplace(side[1], side);
+        }
+    }
+    return open;
+}
+
+// Whether a place of a triangle is on an open edge: one that has a corner of the triangle.
+bool onOpenEdgeOf(const Sheet& sheet,
+                  const OpenEdges& open,
+                  uint32_t triangle,
+                  Vec3 place) {
+    for (const uint32_t corner : sheet.triangles[triangle]) {
+        const auto [from, to] = open.equal_range(corner);
+        for (auto side = from; side != to; ++side) {
+            if (toSide(place, sheet.positions[side->second[0]], sheet.positions[side->second[1]]) < 1e-9) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Every particle with every triangle, every inner point with every triangle and every side with every side, with no boxes
+// and no tree. Two sides are a pair
 // where they are nearest between the ends of both; the least of their energy along both is found by its two equations.
 std::set<Named> allPairs(const std::vector<Sheet>& sheets,
                          double beyondThickness) {
@@ -116,6 +188,10 @@ std::set<Named> allPairs(const std::vector<Sheet>& sheets,
         }
         sides[s].assign(known.begin(), known.end());
     }
+    std::vector<OpenEdges> open;
+    for (const Sheet& each : sheets) {
+        open.push_back(openEdgesOf(each));
+    }
     for (uint32_t s = 0; s < sheets.size(); ++s) {
         for (uint32_t o = 0; o < sheets.size(); ++o) {
             const double seen = (sheets[s].thickness + sheets[o].thickness) / 2.0 + beyondThickness;
@@ -127,6 +203,24 @@ std::set<Named> allPairs(const std::vector<Sheet>& sheets,
                     if (toTriangle(sheets[s].positions[p], sheets[o].positions[t[0]], sheets[o].positions[t[1]], sheets[o].positions[t[2]]) <
                         seen) {
                         found.insert({0, s, o, {p, t[0], t[1], t[2]}});
+                    }
+                }
+            }
+            for (uint32_t t = 0; t < sheets[s].triangles.size(); ++t) {
+                for (uint32_t k = 0; k < 3; ++k) {
+                    const Vec3 point = innerPointOf(sheets[s], t, k);
+                    for (uint32_t u = 0; u < sheets[o].triangles.size(); ++u) {
+                        const auto& [a, b, c] = sheets[o].triangles[u];
+                        const bool share = s == o && std::ranges::any_of(sheets[s].triangles[t], [&](uint32_t corner) {
+                                               return corner == a || corner == b || corner == c;
+                                           });
+                        if (share) {
+                            continue;
+                        }
+                        const Vec3 nearest = nearestOf(point, sheets[o].positions[a], sheets[o].positions[b], sheets[o].positions[c]);
+                        if (length(point - nearest) < seen && !onOpenEdgeOf(sheets[o], open[o], u, nearest)) {
+                            found.insert({2, s, o, {t * 3 + k, u, 0, 0}});
+                        }
                     }
                 }
             }
@@ -203,27 +297,6 @@ struct OnSheet {
     std::vector<std::pair<uint32_t, Vec2>> inPattern;  // in each triangle it is of: where
 };
 
-// Where a triangle is nearest to a place: its plane where the place is over it, else the nearest place of its sides.
-Vec3 nearestOf(Vec3 place,
-               Vec3 a,
-               Vec3 b,
-               Vec3 c) {
-    const Vec3 normal = cross(b - a, c - a);
-    const auto inside = [&](Vec3 from, Vec3 to) { return dot(cross(to - from, place - from), normal) >= 0.0; };
-    if (inside(a, b) && inside(b, c) && inside(c, a)) {
-        return place - normal * (dot(place - a, normal) / dot(normal, normal));
-    }
-    Vec3 best = a;
-    for (const auto& [from, to] : {std::pair{a, b}, std::pair{b, c}, std::pair{c, a}}) {
-        const Vec3 along = to - from;
-        const Vec3 here = from + along * std::clamp(dot(place - from, along) / dot(along, along), 0.0, 1.0);
-        if (length(place - here) < length(place - best)) {
-            best = here;
-        }
-    }
-    return best;
-}
-
 // A place of a triangle in the pattern: by the areas of the three triangles it makes with the corners.
 Vec2 inPatternOf(const Sheet& sheet,
                  uint32_t triangle,
@@ -248,6 +321,15 @@ std::array<OnSheet, 2> placesOf(const Sheet& sheet,
         return corners[0] == particle || corners[1] == particle || corners[2] == particle;
     };
     std::array<OnSheet, 2> made;
+    if (kind == 2) {
+        const uint32_t ofA = particles[0] / 3, ofB = particles[1];
+        const auto& [a, b, c] = sheet.triangles[ofB];
+        made[0].at = innerPointOf(sheet, ofA, particles[0] % 3);
+        made[1].at = nearestOf(made[0].at, sheet.positions[a], sheet.positions[b], sheet.positions[c]);
+        made[0].inPattern.emplace_back(ofA, inPatternOf(sheet, ofA, made[0].at));
+        made[1].inPattern.emplace_back(ofB, inPatternOf(sheet, ofB, made[1].at));
+        return made;
+    }
     if (kind == 0) {
         made[0].at = sheet.positions[particles[0]];
         made[1].at = nearestOf(made[0].at, sheet.positions[particles[1]], sheet.positions[particles[2]], sheet.positions[particles[3]]);
@@ -698,8 +780,14 @@ TEST_CASE("The search tells how near, which way and how much of each particle", 
     for (const NearPair& pair : search.pairs()) {
         EXPECT_NEAR(pair.thickness, 0.2, "half of each fabric's thickness");
         const bool ofSides = pair.kind == NearPair::Kind::SideAndSide;
-        EXPECT_NEAR(pair.shares[0] + (ofSides ? pair.shares[1] : 0.0), 1.0, "the shares of A's particles add up to 1");
-        EXPECT_NEAR(pair.shares[ofSides ? 2 : 1] + pair.shares[ofSides ? 3 : 2] + (ofSides ? 0.0 : pair.shares[3]), 1.0, "and those of B's");
+        const auto sharesFrom = [&](std::size_t from, std::size_t count) {
+            return std::accumulate(pair.shares.begin() + from, pair.shares.begin() + from + count, 0.0);
+        };
+        EXPECT_NEAR(sharesFrom(0, pair.particlesOfA()), 1.0, "the shares of A's particles add up to 1");
+        EXPECT_NEAR(sharesFrom(pair.particlesOfA(), pair.particlesOfB()), 1.0, "and those of B's");
+        if (pair.kind == NearPair::Kind::PointAndTriangle) {
+            continue;  // an inner point is no particle
+        }
         EXPECT((search.roomOfParticles(pair.surfaceA)[pair.particles[0]] <= static_cast<float>(pair.distance - pair.thickness) + 1e-6F),
                "a particle's room is that of its nearest pair");
         // The upper sheet's first corner is over (0.5, 0.25) of the lower one's first triangle (0,0) (2,0) (2,2).

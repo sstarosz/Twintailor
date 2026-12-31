@@ -1272,7 +1272,7 @@ std::span<const Vec3> asPartBegan(const JoinedPanels& cloth,
 double apartOf(const ClothContact& contact,
                std::span<const JoinedPanels> cloths) {
     double apart = -contact.thicknessLessUnmoved;
-    for (std::size_t i = 0; i < 4; ++i) {
+    for (std::size_t i = 0; i < contact.shares.size(); ++i) {
         if (contact.cloths[i] != ClothContact::doesNotMove) {
             const JoinedPanels& cloth = cloths[contact.cloths[i]];
             const uint32_t k = contact.particles[i];
@@ -1297,7 +1297,7 @@ void aloneInContact(std::span<JoinedPanels> cloths,
     }
     for (const ClothContact& contact : pressing) {
         const Vec3 n = contact.fromBToA;
-        for (std::size_t i = 0; i < 4; ++i) {
+        for (std::size_t i = 0; i < contact.shares.size(); ++i) {
             if (contact.cloths[i] == ClothContact::doesNotMove) {
                 continue;
             }
@@ -1329,7 +1329,7 @@ void addAlongContact(std::span<JoinedPanels> cloths,
                      const ClothContact& contact,
                      double by,
                      std::vector<Vec3> StretchSolve::* vectors) {
-    for (std::size_t i = 0; i < 4; ++i) {
+    for (std::size_t i = 0; i < contact.shares.size(); ++i) {
         if (contact.cloths[i] != ClothContact::doesNotMove) {
             JoinedPanels& cloth = cloths[contact.cloths[i]];
             const uint32_t k = contact.particles[i];
@@ -1434,7 +1434,7 @@ LengthSolve keepLengths(std::span<JoinedPanels> cloths,
         }
         for (const ClothContact& contact : pressing) {
             double apart = 0.0;
-            for (std::size_t i = 0; i < 4; ++i) {
+            for (std::size_t i = 0; i < contact.shares.size(); ++i) {
                 if (contact.cloths[i] != ClothContact::doesNotMove) {
                     apart += contact.shares[i] * dot(contact.fromBToA, cloths[contact.cloths[i]].stretch.direction[contact.particles[i]]);
                 }
@@ -1756,7 +1756,7 @@ void moveParticles(std::span<JoinedPanels> cloths,
             const double push = contact.pushes;
             ++stepInOut.contactsPressing;
             stepInOut.clothPressesOnCloth += push;
-            for (std::size_t i = 0; i < 4; ++i) {
+            for (std::size_t i = 0; i < contact.shares.size(); ++i) {
                 if (contact.cloths[i] != ClothContact::doesNotMove) {
                     JoinedPanels& cloth = cloths[contact.cloths[i]];
                     const uint32_t k = contact.particles[i];
@@ -2776,7 +2776,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     return diagnostics;
 }
 
-// One touch is one contact. The search gives a pair for every triangle that a particle is near, and where the nearest
+// One touch is one contact. The search gives a pair for every triangle that a particle or an inner point is near, and where the nearest
 // point of one triangle is on a side or a corner that another triangle has too, the other is at least as near: the first
 // says nothing that the other does not say. Six pairs for a particle that lies over a particle are one touch.
 // Left in, each would press by itself; and one whose nearest point is beside the particle leans, and pushes the cloth
@@ -2784,16 +2784,19 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
 // Of two that have each other's nearest point, which is then one point, the lower pair stays.
 // O(pairs x log pairs), and for each particle the square of the triangles it is near.
 void SimulationWorld::findPairsThatSayTheSame() {
+    constexpr uint32_t innerPoint = 0x80000000U;  // beside a particle of the same number
     const std::vector<NearPair>& pairs = m_nearCloth.pairs();
     m_pairSaysTheSame.assign(pairs.size(), 0);
     m_nearestOnTriangles.clear();
     for (uint32_t i = 0; i < pairs.size(); ++i) {
         const NearPair& pair = pairs[i];
-        if (pair.kind == NearPair::Kind::ParticleAndTriangle) {
-            m_nearestOnTriangles.push_back({.ofWhat = {pair.surfaceA, pair.particles[0], pair.surfaceB},
+        if (pair.pressesApart && pair.kind != NearPair::Kind::SideAndSide) {
+            const std::size_t b = pair.particlesOfA();
+            const uint32_t point = pair.kind == NearPair::Kind::PointAndTriangle ? innerPoint | pair.featureA : pair.featureA;
+            m_nearestOnTriangles.push_back({.ofWhat = {pair.surfaceA, point, pair.surfaceB},
                                             .pair = i,
-                                            .corners = {pair.particles[1], pair.particles[2], pair.particles[3]},
-                                            .made = {pair.shares[1] > 0.0, pair.shares[2] > 0.0, pair.shares[3] > 0.0}});
+                                            .corners = {pair.particles[b], pair.particles[b + 1], pair.particles[b + 2]},
+                                            .made = {pair.shares[b] > 0.0, pair.shares[b + 1] > 0.0, pair.shares[b + 2] > 0.0}});
         }
     }
     std::ranges::sort(m_nearestOnTriangles);
@@ -2858,18 +2861,24 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
     findPairsThatSayTheSame();
     for (std::size_t each = 0; each < m_nearCloth.pairs().size(); ++each) {
         const NearPair& pair = m_nearCloth.pairs()[each];
+        if (!pair.pressesApart) {
+            continue;
+        }
         if (m_pairSaysTheSame[each]) {
             ++stepInOut.pairsThatSayTheSame;
             continue;
         }
-        const std::size_t ofA = pair.kind == NearPair::Kind::ParticleAndTriangle ? 1 : 2;
+        const std::size_t ofA = pair.particlesOfA();
         ClothContact contact{.particles = pair.particles,
                              .fromBToA = pair.fromBToA,
                              .thicknessLessUnmoved = pair.thickness,
-                             .places = {pair.surfaceA, pair.surfaceB, pair.featureA, pair.featureB},
+                             // An inner point presses on whichever triangle is nearest: it is known again without it.
+                             .places = {pair.surfaceA, pair.surfaceB, pair.featureA,
+                                        pair.kind == NearPair::Kind::PointAndTriangle ? 0 : pair.featureB},
                              .kind = pair.kind};
         double easeTogether = 0.0;  // 1/g: one over what the two places weigh together
-        for (std::size_t i = 0; i < 4; ++i) {
+        contact.cloths.fill(ClothContact::doesNotMove);  // those past the pair's particles take no part
+        for (std::size_t i = 0; i < ofA + pair.particlesOfB(); ++i) {
             const uint32_t surface = i < ofA ? pair.surfaceA : pair.surfaceB;
             contact.shares[i] = i < ofA ? pair.shares[i] : -pair.shares[i];
             if (surface < cloths) {
@@ -2887,7 +2896,7 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
         bool sewn = false;
         if (pair.surfaceA == pair.surfaceB && pair.surfaceA < cloths && !m_cloths[pair.surfaceA].openStitches.empty()) {
             for (std::size_t a = 0; a < ofA && !sewn; ++a) {
-                for (std::size_t b = ofA; b < 4 && !sewn; ++b) {
+                for (std::size_t b = ofA; b < ofA + pair.particlesOfB() && !sewn; ++b) {
                     sewn = std::ranges::binary_search(m_threads, std::array{pair.surfaceA, std::min(pair.particles[a], pair.particles[b]),
                                                                             std::max(pair.particles[a], pair.particles[b])});
                 }
@@ -2897,11 +2906,12 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             continue;
         }
         contact.stiffness = settings.clothPushesBack / easeTogether;
-        const auto kept = std::ranges::lower_bound(m_pressuresKept, std::pair(contact.places, contact.kind), {}, placesOf);
-        if (kept != m_pressuresKept.end() && kept->places == contact.places && kept->kind == contact.kind &&
-            dot(kept->fromBToA, contact.fromBToA) > 0.0) {
-            contact.pushes = kept->pushes;
-            ++stepInOut.contactsKnownAgain;
+        for (const PressureKept& kept : std::ranges::equal_range(m_pressuresKept, std::pair(contact.places, contact.kind), {}, placesOf)) {
+            if (dot(kept.fromBToA, contact.fromBToA) > 0.0) {
+                contact.pushes = kept.pushes;
+                ++stepInOut.contactsKnownAgain;
+                break;
+            }
         }
         m_contacts.push_back(contact);
         if (pair.surfaceA < cloths && pair.surfaceB < cloths) {

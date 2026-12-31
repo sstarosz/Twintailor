@@ -24,6 +24,10 @@ struct Sheet {
     Vec3 velocity{};
     Mobility mobility = Mobility::Dynamic;
     double weight = 200.0;  // g/m²
+    double side = 20.0_cm;
+    Vec2 moved{};  // cm, along x and z
+    double particleDistance = 2.0_cm;
+    bool upright = false;  // stands on an edge of it, along x, from `height` up
 };
 
 enum class Laid : std::uint8_t {
@@ -40,14 +44,13 @@ struct Sheets {
     SimulationWorld world;
 
     explicit Sheets(const std::vector<Sheet>& sheets,
-                    Laid laid = Laid::Aside,
-                    double particleDistance = 2.0_cm) {
+                    Laid laid = Laid::Aside) {
         Document document;
         for (const Sheet& sheet : sheets) {
             const PanelId panel = document.add(Panel{.name = "sheet",
-                                                     .particleDistance = particleDistance,
+                                                     .particleDistance = sheet.particleDistance,
                                                      .fabric = document.add(Fabric{.thickness = sheet.thickness, .weight = sheet.weight})});
-            document.add(panel, Rect{.width = Expr(side), .height = Expr(side)});
+            document.add(panel, Rect{.width = Expr(sheet.side), .height = Expr(sheet.side)});
         }
         ClothMesh mesh = sim::meshOf(document, evaluate(document));
         for (std::size_t i = 0; i < sheets.size(); ++i) {
@@ -56,8 +59,14 @@ struct Sheets {
             const Vec2 low = {std::ranges::min(panel.points, {}, &Vec2::x).x, std::ranges::min(panel.points, {}, &Vec2::y).y};
             const double aside = laid == Laid::Aside ? 1.0_cm : 0.0_cm;
             for (const Vec2 point : panel.points) {
-                motion.positions.push_back({point.x - low.x + aside * 0.31 * static_cast<double>(i % 3), sheets[i].height,
-                                            point.y - low.y + aside * 0.17 * static_cast<double>(i % 2)});
+                const Vec2 moved = sheets[i].moved;
+                const double x = point.x - low.x + moved.x, y = point.y - low.y;
+                if (sheets[i].upright) {
+                    motion.positions.push_back({x, sheets[i].height + y, moved.y});
+                } else {
+                    motion.positions.push_back({x + aside * 0.31 * static_cast<double>(i % 3), sheets[i].height,
+                                                y + moved.y + aside * 0.17 * static_cast<double>(i % 2)});
+                }
             }
             motion.velocities.assign(motion.positions.size(), sheets[i].velocity);
             std::vector<double>& ofSheet = areas.emplace_back(panel.points.size(), 0.0);
@@ -97,6 +106,17 @@ struct Sheets {
         return sum / static_cast<double>(positions.size());
     }
     // Of all sheets together, for sheets of one fabric: cm² of cloth times cm/s.
+    // cm/s, the mean over the area of one sheet.
+    Vec3 velocityOf(std::size_t sheet) const {
+        const std::shared_ptr<const ClothSnapshot> now = world.snapshot();
+        Vec3 sum;
+        double area = 0.0;
+        for (std::size_t k = 0; k < areas[sheet].size(); ++k) {
+            sum = sum + now->motion.panels[sheet].velocities[k] * areas[sheet][k];
+            area += areas[sheet][k];
+        }
+        return sum * (1.0 / area);
+    }
     Vec3 momentum() const {
         Vec3 sum;
         const Shared<ClothSnapshot> now = world.snapshot();
@@ -278,16 +298,78 @@ TEST_CASE("A pile of ten sheets does not begin to move by itself",
     CHECK(last.largestMove < 2e-3_cm);
 }
 
-TEST_CASE("A particle that lies over a particle touches it once",
+TEST_CASE("Sheets that lie on each other are not driven sideways",
           "[contact]") {
-    Sheets two = pileOf(2, Laid::Exactly);
-    const Diagnostics first = two.step(1);
-    const std::size_t particles = two.at(0).size() + two.at(1).size();
-    CAPTURE(particles, first.contactsPressing, first.pairsThatSayTheSame);
-    // One for each particle, and some for sides that cross; six for each when every triangle round it counted.
-    CHECK(first.contactsPressing < 2 * particles);
-    two.step(119);
-    CHECK(std::abs(two.heightOf(1) - two.heightOf(0) - 0.1_cm) < 0.005_cm);
+    // Level sheets carry each other straight up, however they lie over each other and however they are meshed. A push
+    // that leans grows with the way it drove, so it shows in the speed long before it is seen.
+    struct Lying {
+        const char* how;
+        int sheets;
+        Laid laid;
+        Sheet top;
+    };
+    const cloth::Ground ground;
+    const double on = ground.height + ground.clearance;
+    for (const Lying& lying : {Lying{"exactly over each other", 2, Laid::Exactly, {}},
+                               Lying{"five exactly over each other", 5, Laid::Exactly, {}},
+                               Lying{"a thousandth of a mm aside", 2, Laid::Exactly, {.moved = {0.0001, 0}}},
+                               Lying{"half a particle distance aside", 2, Laid::Exactly, {.moved = {1.0, 0}}},
+                               Lying{"meshed otherwise", 2, Laid::Exactly, {.particleDistance = 1.7}}}) {
+        std::vector<Sheet> sheets(lying.sheets);
+        sheets.back() = lying.top;
+        for (int i = 0; i < lying.sheets; ++i) {
+            sheets[i].height = on + 0.1_cm * i;
+        }
+        Sheets pile(sheets, lying.laid);
+        pile.begin();
+        const std::size_t top = sheets.size() - 1;
+        double fastest = 0.0;
+        for (int i = 0; i < 60; ++i) {
+            pile.step(1);
+            const Vec3 speed = pile.velocityOf(top);
+            fastest = std::max(fastest, std::hypot(speed.x, speed.z));
+        }
+        CAPTURE(lying.how, fastest);
+        CHECK(fastest < 0.002_cm_per_s);
+        CHECK(std::abs(pile.heightOf(top) - pile.heightOf(top - 1) - 0.1_cm) < 0.005_cm);
+    }
+}
+
+// Without friction nothing holds a sheet back that slides over another: it keeps its speed. It loses about 0.6 cm/s of
+// it in a second, which is not right yet.
+TEST_CASE("A sheet that slides over a larger one is not held back",
+          "[contact][!mayfail]") {
+    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 30.0},
+                {.height = 50.1_cm, .velocity = {5.0, 0, 0}, .moved = {2.0, 5.0}}});
+    two.environment.ground.enabled = false;
+    two.environment.air.density = 0.0;
+    two.begin();
+    two.step(60);
+    CHECK(std::abs(two.velocityOf(1).x - 5.0_cm_per_s) < 0.05_cm_per_s);
+}
+
+TEST_CASE("A sheet that lies on another for less than half of it falls off",
+          "[contact]") {
+    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen}, {.height = 50.1_cm, .moved = {12.0, 0}}});
+    two.environment.ground.enabled = false;
+    two.begin();
+    two.step(60);
+    CHECK(two.heightOf(1) < 0.0_cm);
+}
+
+TEST_CASE("The edge of a sheet that stands on a sheet is held by it",
+          "[contact]") {
+    // Between the particles of the one below, where only its corners and its sides can hold it.
+    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 30.0},
+                {.height = 50.6_cm, .moved = {4.7, 14.3}, .upright = true}});
+    two.environment.ground.enabled = false;
+    two.begin();
+    for (int i = 0; i < 30; ++i) {
+        two.step(1);
+        const std::vector<Vec3> positions = two.at(1);
+        CAPTURE(i);
+        CHECK(std::ranges::min(positions, {}, &Vec3::y).y > 50.08_cm);
+    }
 }
 
 TEST_CASE("Cloth that is taken off cloth leaves no pressure behind",

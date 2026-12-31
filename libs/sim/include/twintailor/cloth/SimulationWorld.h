@@ -345,9 +345,9 @@ struct StretchSolve {
 // pushed apart by no more than that takes. The same for cloth on itself, on another panel and on another garment.
 struct ClothContact {
     static constexpr uint32_t doesNotMove = 0xffffffff;
-    std::array<uint32_t, 4> cloths{};     // of each particle: in SimulationWorld's cloths, or doesNotMove
-    std::array<uint32_t, 4> particles{};  // as NearPair's
-    std::array<double, 4> shares{};       // as NearPair's, those of B under 0
+    std::array<uint32_t, NearPair::mostParticles> cloths{};  // of each particle: in SimulationWorld's cloths, or doesNotMove
+    std::array<uint32_t, NearPair::mostParticles> particles{};  // as NearPair's
+    std::array<double, NearPair::mostParticles> shares{};       // as NearPair's, those of B under 0
     Vec3 fromBToA{};
     double thicknessLessUnmoved = 0.0_cm;  // what the fabrics need, less where the particles that do not move are along fromBToA
     double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what the two places weigh together

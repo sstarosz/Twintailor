@@ -24,23 +24,33 @@ struct ClothSurface {
     std::span<const float> pressedOn;
 };
 
-// The two ways cloth meets cloth: a particle comes near a triangle, or a side of a triangle near a side of another.
-// A is the particle or the first side, B the triangle or the second side.
+// The ways cloth meets cloth: a particle comes near a triangle, a side of a triangle near a side of another, or an inner
+// point of a triangle near a triangle. A is the particle, the first side or the triangle of the inner point, B the
+// triangle or the second side.
+//
+// What presses cloths apart are the pairs with pressesApart. The cloth of a triangle presses with its area, which three
+// inner points stand for, and with its particles, which hold where it is bent, on the cloth that lies under them: not
+// where the nearest point of the other triangle is on an open edge of its mesh, for there is no cloth beside it, and a
+// push from there leans and drives the two apart. Sides press as they are. The other pairs say where cloth is.
 struct NearPair {
-    enum class Kind : std::uint8_t { ParticleAndTriangle, SideAndSide };
+    enum class Kind : std::uint8_t { ParticleAndTriangle, SideAndSide, PointAndTriangle };
+    static constexpr std::size_t mostParticles = 6;
     Kind kind = Kind::ParticleAndTriangle;
+    bool pressesApart = false;
     uint32_t surfaceA = 0, surfaceB = 0;
-    // A's particle and the three of B's triangle; or the two of A's side and the two of B's.
-    std::array<uint32_t, 4> particles{};
-    // How much of each of those particles A's nearest point and B's nearest point are: those of A add up to 1, and those
-    // of B.
-    std::array<double, 4> shares{};
-    // What B is, and A where it is a side: the triangle, and for a side three times its triangle and which of its sides.
-    // The same from step to step until a seam shuts, to know a pair again.
+    // A's particles and then B's: particlesOfA() of them and particlesOfB().
+    std::array<uint32_t, mostParticles> particles{};
+    // How much of each of those particles A's point and B's nearest point are: those of A add up to 1, and those of B.
+    std::array<double, mostParticles> shares{};
+    // What A and B are: a particle, a side as three times its triangle and which of its sides, an inner point as three
+    // times its triangle and which of its points, or a triangle. The same from step to step until a seam shuts.
     uint32_t featureA = 0, featureB = 0;
-    Vec3 fromBToA{};         // 1 long, between the two nearest points; B's normal where they are in one place
-    double distance = 0.0;   // cm, between the two nearest points
+    Vec3 fromBToA{};         // 1 long, between the two points; B's normal where they are in one place
+    double distance = 0.0;   // cm, between the two points
     double thickness = 0.0;  // cm, that the two fabrics need between them: half of each
+
+    std::size_t particlesOfA() const { return kind == Kind::ParticleAndTriangle ? 1 : kind == Kind::SideAndSide ? 2 : 3; }
+    std::size_t particlesOfB() const { return kind == Kind::SideAndSide ? 2 : 3; }
 };
 
 class NearCloth {
@@ -118,6 +128,7 @@ private:
         double cornersMoveApart = 0.0;  // the most a corner moves otherwise than that
         bool mayStay = false;           // something presses on a corner of it
         std::uint8_t particlesItIsFirstOf = 0, sidesItIsFirstOf = 0;  // a bit for each
+        std::uint8_t cornersAtEdge = 0, sidesAtEdge = 0;              // a bit for each that is on an open edge of the mesh
     };
     // What of a surface does not change while its triangles stay the same. A particle and a side are measured for one
     // of the triangles they are of only, the lowest.
@@ -127,6 +138,9 @@ private:
         std::vector<uint32_t> firstTriangleOfParticle;
         std::vector<std::uint8_t> particlesItIsFirstOf, sidesItIsFirstOf;  // of each triangle: a bit for each corner, and side
         std::vector<std::uint8_t> sidesAtBorder;                           // of each triangle: a bit for each side
+        // Of each triangle, a bit for each corner and side on an open edge of the mesh: a side that one triangle only
+        // has. A side along which two pieces are sewn is a border of each piece and no open edge.
+        std::vector<std::uint8_t> cornersAtEdge, sidesAtEdge;
         std::vector<std::array<double, 4>> fromPattern;                    // of each triangle: what makes Laid of two of its sides
     };
 
@@ -163,6 +177,12 @@ private:
     void measure(const Item& one,
                  const Item& other,
                  double beyondThickness);
+    static bool onOpenEdge(const Item& triangle,
+                           const std::array<double, 3>& shares);
+    void measureInnerPoints(const Item& one,
+                            const Item& other,
+                            double seen,
+                            double thickness);
     void keep(NearPair pair,
               Vec3 nearestOfA,
               Vec3 nearestOfB,

@@ -154,6 +154,9 @@ bool NearCloth::know(std::span<const ClothSurface> surfaces) {
             }
         }
         std::ranges::sort(sides);
+        std::vector<std::uint8_t> particleAtEdge(surface.positions.size(), 0);
+        known.cornersAtEdge.assign(surface.triangles.size(), 0);
+        known.sidesAtEdge.assign(surface.triangles.size(), 0);
         const auto pieceOf = [&](uint32_t triangle) { return surface.pieceOfTriangle.empty() ? 0U : surface.pieceOfTriangle[triangle]; };
         const auto inPattern = [&](uint32_t triangle, uint32_t particle) {
             const auto& corners = surface.triangles[triangle];
@@ -165,6 +168,10 @@ bool NearCloth::know(std::span<const ClothSurface> surfaces) {
             std::size_t end = i + 1;
             while (end < sides.size() && std::get<0>(sides[end]) == low && std::get<1>(sides[end]) == high) {
                 ++end;
+            }
+            if (end == i + 1) {
+                known.sidesAtEdge[triangle] |= static_cast<std::uint8_t>(1U << side);
+                particleAtEdge[low] = particleAtEdge[high] = 1;
             }
             for (std::size_t one = i; one < end; ++one) {
                 const uint32_t its = std::get<2>(sides[one]);
@@ -182,6 +189,11 @@ bool NearCloth::know(std::span<const ClothSurface> surfaces) {
                 }
             }
             i = end;
+        }
+        for (uint32_t t = 0; t < surface.triangles.size(); ++t) {
+            for (std::uint8_t k = 0; k < 3; ++k) {
+                known.cornersAtEdge[t] |= static_cast<std::uint8_t>(particleAtEdge[surface.triangles[t][k]] << k);
+            }
         }
     }
     return others;
@@ -342,12 +354,64 @@ void NearCloth::keep(NearPair pair,
     }
     pair.thickness = thickness;
     const auto room = static_cast<float>(pair.distance - thickness);
-    for (std::size_t i = 0; i < 4; ++i) {
+    const std::size_t roomOf = pair.kind == NearPair::Kind::PointAndTriangle ? 0 : 4;  // an inner point is no particle
+    for (std::size_t i = 0; i < roomOf; ++i) {
         const bool ofA = pair.kind == NearPair::Kind::ParticleAndTriangle ? i == 0 : i < 2;
         float& its = m_rooms[ofA ? pair.surfaceA : pair.surfaceB][pair.particles[i]];
         its = std::min(its, room);
     }
     m_pairs.push_back(pair);
+}
+
+// Whether the place of a triangle that these shares of its corners make is on an open edge of its mesh.
+bool NearCloth::onOpenEdge(const Item& triangle,
+                           const std::array<double, 3>& shares) {
+    constexpr double none = 1e-9;  // of a corner: what rounding leaves where the place is on a side or a corner
+    for (std::size_t k = 0; k < 3; ++k) {
+        if (shares[k] > none) {
+            continue;
+        }
+        const std::size_t next = (k + 1) % 3;
+        const std::size_t last = (k + 2) % 3;
+        if (shares[next] > none && shares[last] > none) {
+            return (triangle.sidesAtEdge >> next & 1U) != 0;  // on the side that faces corner k
+        }
+        return (triangle.cornersAtEdge >> (shares[next] > none ? next : last) & 1U) != 0;
+    }
+    return false;
+}
+
+// The inner points of one triangle that are near another. An inner point is 2/3 of one corner and 1/6 of each other:
+// three of them share the triangle's weight among its corners as its particles do.
+void NearCloth::measureInnerPoints(const Item& one,
+                                   const Item& other,
+                                   double seen,
+                                   double thickness) {
+    constexpr double most = 2.0 / 3.0;
+    constexpr double least = 1.0 / 6.0;
+    for (uint32_t k = 0; k < 3; ++k) {
+        std::array<double, 3> of{least, least, least};
+        of[k] = most;
+        const Vec3 at = one.at[0] * of[0] + one.at[1] * of[1] + one.at[2] * of[2];
+        if (at.x < other.low.x - seen || at.x > other.high.x + seen || at.y < other.low.y - seen || at.y > other.high.y + seen ||
+            at.z < other.low.z - seen || at.z > other.high.z + seen) {
+            continue;
+        }
+        ++m_measured;
+        const std::array<double, 3> shares = nearestOnTriangle(at, other.at[0], other.at[1], other.at[2]);
+        const Vec3 nearest = other.at[0] * shares[0] + other.at[1] * shares[1] + other.at[2] * shares[2];
+        if (const Vec3 between = at - nearest; dot(between, between) < seen * seen && !onOpenEdge(other, shares)) {
+            keep({.kind = NearPair::Kind::PointAndTriangle,
+                  .pressesApart = true,
+                  .surfaceA = one.surface,
+                  .surfaceB = other.surface,
+                  .particles = {one.corners[0], one.corners[1], one.corners[2], other.corners[0], other.corners[1], other.corners[2]},
+                  .shares = {of[0], of[1], of[2], shares[0], shares[1], shares[2]},
+                  .featureA = one.triangle * 3 + k,
+                  .featureB = other.triangle},
+                 at, nearest, other, thickness);
+        }
+    }
 }
 
 // Two triangles whose boxes meet: each particle of one with the other triangle, and each side of one with each side
@@ -356,9 +420,6 @@ void NearCloth::keep(NearPair pair,
 void NearCloth::measure(const Item& one,
                         const Item& other,
                         double beyondThickness) {
-    if (!(one.particlesItIsFirstOf | other.particlesItIsFirstOf) && !(one.sidesItIsFirstOf && other.sidesItIsFirstOf)) {
-        return;
-    }
     const bool ofOneSurface = one.surface == other.surface;
     const double thickness = (one.thickness + other.thickness) / 2.0;
     // The farthest they can come towards each other: both go their way, or one that may stay does.
@@ -366,6 +427,16 @@ void NearCloth::measure(const Item& one,
                                      other.mayStay ? length(one.moves) : 0.0});
     const double seen = thickness + beyondThickness + towards + one.cornersMoveApart + other.cornersMoveApart;
     const double seenSquared = seen * seen;
+    const bool shareACorner = ofOneSurface && std::ranges::any_of(one.corners, [&](uint32_t corner) {
+                                  return std::ranges::find(other.corners, corner) != other.corners.end();
+                              });
+    if (!shareACorner) {
+        measureInnerPoints(one, other, seen, thickness);
+        measureInnerPoints(other, one, seen, thickness);
+    }
+    if (!(one.particlesItIsFirstOf | other.particlesItIsFirstOf) && !(one.sidesItIsFirstOf && other.sidesItIsFirstOf)) {
+        return;
+    }
     for (const auto& [a, b] : {std::pair{&one, &other}, std::pair{&other, &one}}) {
         for (std::size_t k = 0; k < 3; ++k) {
             const uint32_t particle = a->corners[k];
@@ -381,6 +452,7 @@ void NearCloth::measure(const Item& one,
             const Vec3 nearest = b->at[0] * shares[0] + b->at[1] * shares[1] + b->at[2] * shares[2];
             if (const Vec3 between = at - nearest; dot(between, between) < seenSquared) {
                 keep({.kind = NearPair::Kind::ParticleAndTriangle,
+                      .pressesApart = !onOpenEdge(*b, shares),
                       .surfaceA = a->surface,
                       .surfaceB = b->surface,
                       .particles = {particle, b->corners[0], b->corners[1], b->corners[2]},
@@ -423,6 +495,7 @@ void NearCloth::measure(const Item& one,
             const Vec3 ofB = fromB + (toB - fromB) * along.second;
             if (const Vec3 between = ofA - ofB; dot(between, between) < seenSquared) {
                 keep({.kind = NearPair::Kind::SideAndSide,
+                      .pressesApart = true,
                       .surfaceA = one.surface,
                       .surfaceB = other.surface,
                       .particles = {a0, a1, b0, b1},
@@ -481,7 +554,9 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
                                .mayStay = !surface.pressedOn.empty() &&
                                           (surface.pressedOn[a] > 0.0F || surface.pressedOn[b] > 0.0F || surface.pressedOn[c] > 0.0F),
                                .particlesItIsFirstOf = m_known[s].particlesItIsFirstOf[t],
-                               .sidesItIsFirstOf = m_known[s].sidesItIsFirstOf[t]});
+                               .sidesItIsFirstOf = m_known[s].sidesItIsFirstOf[t],
+                               .cornersAtEdge = m_known[s].cornersAtEdge[t],
+                               .sidesAtEdge = m_known[s].sidesAtEdge[t]});
             m_boxes.push_back({Vec3{std::min(low.x, low.x + moves.x), std::min(low.y, low.y + moves.y), std::min(low.z, low.z + moves.z)} - wider,
                                Vec3{std::max(high.x, high.x + moves.x), std::max(high.y, high.y + moves.y), std::max(high.z, high.z + moves.z)} + wider});
             const std::array<double, 4>& fromPattern = m_known[s].fromPattern[t];
