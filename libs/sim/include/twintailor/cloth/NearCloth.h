@@ -56,6 +56,17 @@ struct NearPair {
     std::size_t particlesOfB() const { return kind == Kind::SideAndSide ? 2 : 3; }
 };
 
+// Two places of cloth that may not go through each other: a particle and a triangle, or two sides, that share no
+// particle. What the pressure between cloths leaves out is here too: pairs on open edges, sides that are nearest at an
+// end or run the same way, pairs that say the same as another, and those in cloth that lies open.
+struct PairToProtect {
+    enum class Kind : std::uint8_t { ParticleAndTriangle, SideAndSide };
+    Kind kind = Kind::ParticleAndTriangle;
+    uint32_t surfaceA = 0, surfaceB = 0;
+    std::array<uint32_t, 4> particles{};  // A's particle and B's three, or A's two and B's two
+    double distance = 0.0;                // cm, between the nearest places of the two as the search found them
+};
+
 class NearCloth {
 public:
     static constexpr float nothingNear = std::numeric_limits<float>::infinity();
@@ -87,9 +98,11 @@ public:
               double beyondThickness);
 
     const std::vector<NearPair>& pairs() const { return m_pairs; }
+    // Every pair that is as near as those of pairs(), by the true distance between the two. O(1).
+    const std::vector<PairToProtect>& pairsToProtect() const { return m_pairsToProtect; }
     // Pairs that the boxes let through and that were measured.
     std::size_t measured() const { return m_measured; }
-    std::size_t trianglesMet() const { return m_met.size(); }  // pairs of triangles whose boxes met
+    std::size_t trianglesMet() const { return m_metOutsideOpenCloth; }  // pairs of triangles whose boxes met
     std::size_t trianglesInOpenCloth() const { return m_inOpenCloth; }  // in the parts that were left out
     const std::array<double, stages>& milliseconds() const { return m_milliseconds; }  // of the last search, by Stage
     // Of each particle of a surface, in cm: the room between it and the nearest cloth of any of its pairs, less the
@@ -169,8 +182,15 @@ private:
     std::vector<Vec2> m_inPattern;
     std::vector<std::array<Vec2, 3>> m_cornersInPattern;
     std::vector<uint32_t> m_placeInOrder;
-    std::vector<std::array<uint32_t, 2>> m_toDo;  // pairs of nodes
-    std::vector<std::array<uint32_t, 2>> m_met;   // pairs of items, the lower first
+    // Pairs of nodes, and of items with the lower first. In cloth that lies open they are only for pairsToProtect().
+    struct Two {
+        uint32_t one = 0, other = 0;
+        bool inOpenCloth = false;
+    };
+    std::vector<Two> m_toDo;
+    std::vector<Two> m_met;
+    std::size_t m_metOutsideOpenCloth = 0;
+    std::vector<PairToProtect> m_pairsToProtect;
     std::array<double, stages> m_milliseconds{};
 
     bool know(std::span<const ClothSurface> surfaces);
@@ -184,6 +204,12 @@ private:
     void measure(const Item& one,
                  const Item& other,
                  double beyondThickness);
+    static double seenBy(const Item& one,
+                         const Item& other,
+                         double beyondThickness);
+    void measureToProtect(const Item& one,
+                          const Item& other,
+                          double beyondThickness);
     static Vec3 faceUnder(const Item& triangle,
                           uint32_t side,
                           Vec3 toPlace);

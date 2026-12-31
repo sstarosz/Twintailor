@@ -425,12 +425,121 @@ struct Found {
 
 // The search finds no pair that trying everything does not find, and leaves out only pairs of one sheet between which
 // the cloth lies open.
+// A pair to protect by what it is of. Two sides of one sheet: the lower side first.
+Named nameOf(const PairToProtect& pair) {
+    std::array<uint32_t, 4> particles = pair.particles;
+    if (pair.kind == PairToProtect::Kind::SideAndSide) {
+        std::sort(particles.begin(), particles.begin() + 2);
+        std::sort(particles.begin() + 2, particles.end());
+        if (pair.surfaceA == pair.surfaceB && std::pair(particles[2], particles[3]) < std::pair(particles[0], particles[1])) {
+            particles = {particles[2], particles[3], particles[0], particles[1]};
+        }
+    }
+    return {static_cast<int>(pair.kind), pair.surfaceA, pair.surfaceB, particles};
+}
+
+// cm, between two sides where they are nearest: between the ends of both, or from an end of one to the other.
+double betweenSides(Vec3 a0,
+                    Vec3 a1,
+                    Vec3 b0,
+                    Vec3 b1) {
+    double nearest = std::min({toSide(a0, b0, b1), toSide(a1, b0, b1), toSide(b0, a0, a1), toSide(b1, a0, a1)});
+    // Where the two lines are nearest: across both. It counts where it is between the ends of both.
+    const Vec3 alongA = a1 - a0, alongB = b1 - b0, across = cross(alongA, alongB);
+    if (const double whole = dot(across, across); whole > 1e-12 * dot(alongA, alongA) * dot(alongB, alongB)) {
+        const double ofA = dot(cross(b0 - a0, alongB), across) / whole, ofB = dot(cross(b0 - a0, alongA), across) / whole;
+        if (ofA > 0.0 && ofA < 1.0 && ofB > 0.0 && ofB < 1.0) {
+            nearest = std::min(nearest, std::abs(dot(b0 - a0, across)) / std::sqrt(whole));
+        }
+    }
+    return nearest;
+}
+
+// Every particle with every triangle and every side with every side that share no particle, with no boxes and no tree,
+// and no rule of what presses: how far apart each two are that are within what is seen.
+std::map<Named, double> allToProtect(const std::vector<Sheet>& sheets,
+                                     double beyondThickness) {
+    std::map<Named, double> found;
+    std::vector<std::vector<std::array<uint32_t, 2>>> sides(sheets.size());
+    for (std::size_t s = 0; s < sheets.size(); ++s) {
+        std::set<std::array<uint32_t, 2>> known;
+        for (const auto& t : sheets[s].triangles) {
+            for (int k = 0; k < 3; ++k) {
+                known.insert({std::min(t[k], t[(k + 1) % 3]), std::max(t[k], t[(k + 1) % 3])});
+            }
+        }
+        sides[s].assign(known.begin(), known.end());
+    }
+    for (uint32_t s = 0; s < sheets.size(); ++s) {
+        for (uint32_t o = 0; o < sheets.size(); ++o) {
+            const double seen = (sheets[s].thickness + sheets[o].thickness) / 2.0 + beyondThickness;
+            for (uint32_t p = 0; p < sheets[s].positions.size(); ++p) {
+                for (const auto& t : sheets[o].triangles) {
+                    if (s == o && (t[0] == p || t[1] == p || t[2] == p)) {
+                        continue;
+                    }
+                    const double apart = toTriangle(sheets[s].positions[p], sheets[o].positions[t[0]], sheets[o].positions[t[1]], sheets[o].positions[t[2]]);
+                    if (apart < seen) {
+                        found[{0, s, o, {p, t[0], t[1], t[2]}}] = apart;
+                    }
+                }
+            }
+            for (std::size_t i = 0; o >= s && i < sides[s].size(); ++i) {
+                for (std::size_t j = s == o ? i + 1 : 0; j < sides[o].size(); ++j) {
+                    const auto [a0, a1] = sides[s][i];
+                    const auto [b0, b1] = sides[o][j];
+                    if (s == o && (a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1)) {
+                        continue;
+                    }
+                    const double apart = betweenSides(sheets[s].positions[a0], sheets[s].positions[a1], sheets[o].positions[b0], sheets[o].positions[b1]);
+                    if (apart < seen) {
+                        found[{1, s, o, {a0, a1, b0, b1}}] = apart;
+                    }
+                }
+            }
+        }
+    }
+    return found;
+}
+
+// The pairs to protect of a search are all that trying everything gives, each once, with the same distance. A pair that
+// is just as far as is seen may be in one and not in the other: that is rounding.
+void expectAllToProtect(const std::vector<Sheet>& sheets,
+                        double beyondThickness,
+                        const NearCloth& search,
+                        const char* what) {
+    const std::map<Named, double> all = allToProtect(sheets, beyondThickness);
+    std::map<Named, double> fast;
+    std::size_t twice = 0, otherwise = 0, missed = 0, more = 0;
+    const auto atTheRim = [&](const Named& pair, double apart) {
+        const double seen = (sheets[std::get<1>(pair)].thickness + sheets[std::get<2>(pair)].thickness) / 2.0 + beyondThickness;
+        return std::abs(apart - seen) < 1e-9;
+    };
+    for (const PairToProtect& pair : search.pairsToProtect()) {
+        twice += fast.emplace(nameOf(pair), pair.distance).second ? 0 : 1;
+    }
+    for (const auto& [pair, apart] : all) {
+        const auto same = fast.find(pair);
+        missed += same == fast.end() && !atTheRim(pair, apart) ? 1 : 0;
+        otherwise += same != fast.end() && std::abs(same->second - apart) > 1e-9 ? 1 : 0;
+    }
+    for (const auto& [pair, apart] : fast) {
+        more += !all.contains(pair) && !atTheRim(pair, apart) ? 1 : 0;
+    }
+    INFO(what << ": to protect, the search finds " << fast.size() << ", trying everything finds " << all.size());
+    EXPECT(missed == 0, "no pair to protect is missed");
+    EXPECT(more == 0, "none is found that is none");
+    EXPECT(twice == 0, "none is found twice");
+    EXPECT(otherwise == 0, "each is as far apart as trying everything finds");
+}
+
 Found expectTheSame(const std::vector<Sheet>& sheets,
                     double beyondThickness,
                     const char* what) {
     NearCloth search;
     const std::set<Named> fast = searched(sheets, beyondThickness, search);
     const std::set<Named> all = inOrder(allPairs(sheets, beyondThickness));
+    expectAllToProtect(sheets, beyondThickness, search, what);
     INFO(what << ": the search finds " << fast.size() << ", trying everything finds " << all.size());
     std::vector<Named> missed;
     std::ranges::set_difference(all, fast, std::back_inserter(missed));
@@ -712,6 +821,46 @@ TEST_CASE("The search for cloth near cloth finds what trying everything finds", 
             shake(sheets[0], 0.04, seed);
             expectTheSame(sheets, 0.5, "crossing");
         }
+    }
+}
+
+TEST_CASE("What may not go through each other is a pair where nothing presses too", "[cloth][near]") {
+    const auto triangleAt = [](double height, double aside) {
+        return Sheet{.positions = {{aside, height, 0}, {aside + 2, height, 0}, {aside, height, 2}}, .triangles = {{0, 1, 2}}, .cornersInPattern = {{Vec2{0, 0}, Vec2{2, 0}, Vec2{0, 2}}}};
+    };
+    const auto count = [](const NearCloth& search, PairToProtect::Kind kind) {
+        return std::ranges::count(search.pairsToProtect(), kind, &PairToProtect::kind);
+    };
+    SECTION("two triangles over each other: all their sides run the same way or are nearest at an end") {
+        const std::vector<Sheet> sheets{triangleAt(0.0, 0.0), triangleAt(0.3, 0.0)};
+        NearCloth search;
+        const std::vector<ClothSurface> surfaces = surfacesOf(sheets);
+        search.find(surfaces, 0.5);
+        EXPECT((std::ranges::none_of(search.pairs(), [](const NearPair& pair) { return pair.kind == NearPair::Kind::SideAndSide; })),
+               "no two sides press on each other");
+        EXPECT((count(search, PairToProtect::Kind::SideAndSide) == 9), "but each side is kept from each side of the other");
+        EXPECT((count(search, PairToProtect::Kind::ParticleAndTriangle) == 6), "and each particle from the other triangle");
+        EXPECT((std::ranges::all_of(search.pairsToProtect(), [](const PairToProtect& pair) { return std::abs(pair.distance - 0.3) < 1e-12; })),
+               "each as far as the triangles are apart");
+        expectAllToProtect(sheets, 0.5, search, "over each other");
+    }
+    SECTION("a triangle beside another, at the height of it: the pairs are of its open edges") {
+        const std::vector<Sheet> sheets{triangleAt(0.0, 0.0), triangleAt(0.0, 2.2)};
+        NearCloth search;
+        const std::vector<ClothSurface> surfaces = surfacesOf(sheets);
+        search.find(surfaces, 0.5);
+        EXPECT((std::ranges::none_of(search.pairs(), [](const NearPair& pair) { return pair.pressesApart; })), "nothing presses");
+        EXPECT(!search.pairsToProtect().empty(), "but they are kept from each other");
+        expectAllToProtect(sheets, 0.5, search, "beside each other");
+    }
+    SECTION("the end of a side over the middle of a side") {
+        std::vector<Sheet> sheets{triangleAt(0.0, 0.0), triangleAt(0.2, 0.0)};
+        sheets[1].positions = {{1, 0.2, -3}, {1, 0.2, 0}, {4, 0.9, -3}};  // its second corner is over the first side of the other
+        NearCloth search;
+        const std::vector<ClothSurface> surfaces = surfacesOf(sheets);
+        search.find(surfaces, 0.5);
+        expectAllToProtect(sheets, 0.5, search, "end over a side");
+        EXPECT((count(search, PairToProtect::Kind::SideAndSide) >= 2), "the two sides that end there are each a pair with the side under them");
     }
 }
 

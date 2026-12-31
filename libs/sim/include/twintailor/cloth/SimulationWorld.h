@@ -193,6 +193,7 @@ struct Diagnostics {
     // Cloth near cloth after the step (NearCloth): the pairs that were measured because their boxes met, those of them
     // that see each other, and those of them that are nearer than their fabrics need.
     std::size_t pairsMeasured = 0, pairsNear = 0, pairsTooNear = 0;
+    std::size_t pairsToProtect = 0;  // NearCloth::pairsToProtect: what may not go through each other
     double deepestInThickness = 0.0_cm;  // the most any pair is nearer than its fabrics need
     // The most a particle moved in this step otherwise than the search before it foresaw. Up to half of
     // SolverSettings::clothSeenBeyondThickness, no cloth can have met cloth that the search did not give.

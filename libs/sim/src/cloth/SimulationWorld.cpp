@@ -3032,6 +3032,7 @@ void SimulationWorld::findNearCloth(const SolverSettings& settings,
     m_nearCloth.find(m_surfaces, settings.clothSeenBeyondThickness);
     stepInOut.pairsMeasured = m_nearCloth.measured();
     stepInOut.pairsNear = m_nearCloth.pairs().size();
+    stepInOut.pairsToProtect = m_nearCloth.pairsToProtect().size();
     stepInOut.trianglesMet = m_nearCloth.trianglesMet();
     stepInOut.trianglesInOpenCloth = m_nearCloth.trianglesInOpenCloth();
     stepInOut.searchMilliseconds = m_nearCloth.milliseconds();

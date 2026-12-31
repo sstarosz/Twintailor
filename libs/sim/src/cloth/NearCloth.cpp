@@ -97,6 +97,24 @@ AlongBoth nearestOfSides(Vec3 a0,
     return {first, second, first > 0.0 && first < 1.0 && second > 0.0 && second < 1.0};
 }
 
+// cm, between two sides where they are nearest, at their ends too: between the ends of both where the lines are
+// nearest there, else from an end of one to the other.
+double betweenSides(Vec3 a0,
+                    Vec3 a1,
+                    Vec3 b0,
+                    Vec3 b1) {
+    if (const AlongBoth along = nearestOfSides(a0, a1, b0, b1); along.between) {
+        return length((a0 + (a1 - a0) * along.first) - (b0 + (b1 - b0) * along.second));
+    }
+    const auto toSide = [](Vec3 place, Vec3 from, Vec3 to) {
+        const Vec3 along = to - from;
+        const double whole = dot(along, along);
+        const double share = whole > 0.0 ? std::clamp(dot(place - from, along) / whole, 0.0, 1.0) : 0.0;
+        return length(place - (from + along * share));
+    };
+    return std::min({toSide(a0, b0, b1), toSide(a1, b0, b1), toSide(b0, a0, a1), toSide(b1, a0, a1)});
+}
+
 bool meet(const Vec3& lowA,
           const Vec3& highA,
           const Vec3& lowB,
@@ -451,6 +469,72 @@ void NearCloth::measureInnerPoints(const Item& one,
     }
 }
 
+// From how far two triangles see each other: their thickness, what is seen beyond it, and the farthest they can come
+// towards each other: both go their way, or one that may stay does.
+double NearCloth::seenBy(const Item& one,
+                         const Item& other,
+                         double beyondThickness) {
+    const double towards = std::max({length(one.moves - other.moves), one.mayStay ? length(other.moves) : 0.0,
+                                     other.mayStay ? length(one.moves) : 0.0});
+    return (one.thickness + other.thickness) / 2.0 + beyondThickness + towards + one.cornersMoveApart + other.cornersMoveApart;
+}
+
+// Two triangles whose boxes meet, for pairsToProtect(): each particle of one with the other triangle and each side of
+// one with each side of the other, of those that share no particle, by the true distance between them. A particle or a
+// side that several triangles share is measured for the first of them only.
+void NearCloth::measureToProtect(const Item& one,
+                                 const Item& other,
+                                 double beyondThickness) {
+    const bool ofOneSurface = one.surface == other.surface;
+    const double seen = seenBy(one, other, beyondThickness);
+    for (const auto& [a, b] : {std::pair{&one, &other}, std::pair{&other, &one}}) {
+        for (std::size_t k = 0; k < 3; ++k) {
+            const uint32_t particle = a->corners[k];
+            const Vec3& at = a->at[k];
+            if (!(a->particlesItIsFirstOf >> k & 1U) ||
+                (ofOneSurface && (particle == b->corners[0] || particle == b->corners[1] || particle == b->corners[2])) ||
+                at.x < b->low.x - seen || at.x > b->high.x + seen || at.y < b->low.y - seen || at.y > b->high.y + seen ||
+                at.z < b->low.z - seen || at.z > b->high.z + seen) {
+                continue;  // farther from its box than they see each other
+            }
+            const std::array<double, 3> shares = nearestOnTriangle(a->at[k], b->at[0], b->at[1], b->at[2]);
+            const double distance = length(a->at[k] - (b->at[0] * shares[0] + b->at[1] * shares[1] + b->at[2] * shares[2]));
+            if (distance < seen) {
+                m_pairsToProtect.push_back({.kind = PairToProtect::Kind::ParticleAndTriangle,
+                                            .surfaceA = a->surface,
+                                            .surfaceB = b->surface,
+                                            .particles = {particle, b->corners[0], b->corners[1], b->corners[2]},
+                                            .distance = distance});
+            }
+        }
+    }
+    for (uint32_t i = 0; i < 3; ++i) {
+        const uint32_t a0 = one.corners[i], a1 = one.corners[(i + 1) % 3];
+        const Vec3& fromA = one.at[i];
+        const Vec3& toA = one.at[(i + 1) % 3];
+        const Vec3 lowA{std::min(fromA.x, toA.x) - seen, std::min(fromA.y, toA.y) - seen, std::min(fromA.z, toA.z) - seen};
+        const Vec3 highA{std::max(fromA.x, toA.x) + seen, std::max(fromA.y, toA.y) + seen, std::max(fromA.z, toA.z) + seen};
+        for (uint32_t j = 0; j < 3 && (one.sidesItIsFirstOf >> i & 1U); ++j) {
+            const uint32_t b0 = other.corners[j], b1 = other.corners[(j + 1) % 3];
+            const Vec3& fromB = other.at[j];
+            const Vec3& toB = other.at[(j + 1) % 3];
+            if (!(other.sidesItIsFirstOf >> j & 1U) || (ofOneSurface && (a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1)) ||
+                std::min(fromB.x, toB.x) > highA.x || std::max(fromB.x, toB.x) < lowA.x || std::min(fromB.y, toB.y) > highA.y ||
+                std::max(fromB.y, toB.y) < lowA.y || std::min(fromB.z, toB.z) > highA.z || std::max(fromB.z, toB.z) < lowA.z) {
+                continue;
+            }
+            const double distance = betweenSides(one.at[i], one.at[(i + 1) % 3], other.at[j], other.at[(j + 1) % 3]);
+            if (distance < seen) {
+                m_pairsToProtect.push_back({.kind = PairToProtect::Kind::SideAndSide,
+                                            .surfaceA = one.surface,
+                                            .surfaceB = other.surface,
+                                            .particles = {a0, a1, b0, b1},
+                                            .distance = distance});
+            }
+        }
+    }
+}
+
 // Two triangles whose boxes meet: each particle of one with the other triangle, and each side of one with each side
 // of the other. A particle or a side that several triangles share is measured for the first of them only. What is
 // farther from the other's box than they see each other is not measured: it cannot be a pair.
@@ -459,10 +543,7 @@ void NearCloth::measure(const Item& one,
                         double beyondThickness) {
     const bool ofOneSurface = one.surface == other.surface;
     const double thickness = (one.thickness + other.thickness) / 2.0;
-    // The farthest they can come towards each other: both go their way, or one that may stay does.
-    const double towards = std::max({length(one.moves - other.moves), one.mayStay ? length(other.moves) : 0.0,
-                                     other.mayStay ? length(one.moves) : 0.0});
-    const double seen = thickness + beyondThickness + towards + one.cornersMoveApart + other.cornersMoveApart;
+    const double seen = seenBy(one, other, beyondThickness);
     const double seenSquared = seen * seen;
     const bool shareACorner = ofOneSurface && std::ranges::any_of(one.corners, [&](uint32_t corner) {
                                   return std::ranges::find(other.corners, corner) != other.corners.end();
@@ -555,7 +636,9 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
     const auto done = [&](Stage stage) { addTime(m_milliseconds[static_cast<std::size_t>(stage)], clock); };
     const bool others = know(surfaces);
     m_pairs.clear();
+    m_pairsToProtect.clear();
     m_met.clear();
+    m_metOutsideOpenCloth = 0;
     m_measured = 0;
     m_inOpenCloth = 0;
     m_items.clear();
@@ -697,11 +780,11 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
     m_toDo.clear();
     for (std::size_t i = m_roots.size(); i-- > 0;) {
         for (std::size_t j = m_roots.size(); j-- > i;) {
-            m_toDo.push_back({m_roots[i], m_roots[j]});
+            m_toDo.push_back({m_roots[i], m_roots[j], false});
         }
     }
     while (!m_toDo.empty()) {
-        const auto [a, b] = m_toDo.back();
+        const auto [a, b, inOpenCloth] = m_toDo.back();
         m_toDo.pop_back();
         const Node& one = m_nodes[a];
         const Node& other = m_nodes[b];
@@ -716,31 +799,35 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
                     const uint32_t first = std::min(m_order[i], m_order[j]);
                     const uint32_t second = std::max(m_order[i], m_order[j]);
                     if (meet(m_boxes[first].low, m_boxes[first].high, m_boxes[second].low, m_boxes[second].high)) {
-                        m_met.push_back({first, second});
+                        m_met.push_back({first, second, inOpenCloth});
+                        m_metOutsideOpenCloth += inOpenCloth ? 0 : 1;
                     }
                 }
             }
         } else if (a == b) {
-            if (one.waysStayInPiece && liesOpen(one)) {
-                m_inOpenCloth += one.count;
-                continue;
-            }
-            m_toDo.push_back({one.right, one.right});
-            m_toDo.push_back({one.left, one.right});
-            m_toDo.push_back({one.left, one.left});
+            // Cloth that lies open holds no pair that presses. That it holds none to protect is not shown yet, so those
+            // are still looked for.
+            const bool open = inOpenCloth || (one.waysStayInPiece && liesOpen(one));
+            m_inOpenCloth += open && !inOpenCloth ? one.count : 0;
+            m_toDo.push_back({one.right, one.right, open});
+            m_toDo.push_back({one.left, one.right, open});
+            m_toDo.push_back({one.left, one.left, open});
         } else if (const Vec3 ofOne = one.box.high - one.box.low, ofOther = other.box.high - other.box.low;
                    otherIsALeaf || (!oneIsALeaf && std::max({ofOne.x, ofOne.y, ofOne.z}) >= std::max({ofOther.x, ofOther.y, ofOther.z}))) {
             // The larger of the two is halved: boxes of a like size part soonest.
-            m_toDo.push_back({one.right, b});
-            m_toDo.push_back({one.left, b});
+            m_toDo.push_back({one.right, b, inOpenCloth});
+            m_toDo.push_back({one.left, b, inOpenCloth});
         } else {
-            m_toDo.push_back({a, other.right});
-            m_toDo.push_back({a, other.left});
+            m_toDo.push_back({a, other.right, inOpenCloth});
+            m_toDo.push_back({a, other.left, inOpenCloth});
         }
     }
     done(Stage::Meeting);
-    for (const auto& [first, second] : m_met) {
-        measure(m_items[first], m_items[second], beyondThickness);
+    for (const auto& [first, second, inOpenCloth] : m_met) {
+        if (!inOpenCloth) {
+            measure(m_items[first], m_items[second], beyondThickness);
+        }
+        measureToProtect(m_items[first], m_items[second], beyondThickness);
     }
     done(Stage::Measuring);
 }
