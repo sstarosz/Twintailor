@@ -137,7 +137,7 @@ struct SolverSettings {
     double clothSeenBeyondThickness = 0.5_cm;
     // Two cloths that are this much nearer than their fabrics need, or less, are as near as they need to be: the
     // pressure between them is worked out no finer.
-    double thicknessTolerance = 1e-3_cm;
+    double thicknessTolerance = 1e-4_cm;
     // Cloth that is nearer to cloth than their fabrics need is pushed back as by a spring: as stiff as this many times
     // what holds the two places back by their weight alone. The pressure between them is then worked out anew, solve
     // after solve, until they are as far apart as they need (Augmented Lagrangian): stiffer takes fewer solves, and
@@ -146,6 +146,13 @@ struct SolverSettings {
     // While the pressure between cloths still comes out otherwise, the lengths are solved again up to this many times in
     // a part of a step. A pile needs more the more sheets it has: each solve takes the weight one sheet further down.
     int mostPressureRounds = 12;
+    // What the pressure of a contact is taken to be before the first solve of a step. Experimental: for measuring what
+    // keeping it is worth.
+    enum class PressureBegins : std::uint8_t {
+        AtNothing,
+        AsItEnded,  // in the step before, where the same two places are still near and face the same way
+    };
+    PressureBegins pressureBegins = PressureBegins::AsItEnded;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -187,6 +194,9 @@ struct Diagnostics {
     // that see each other, and those of them that are nearer than their fabrics need.
     std::size_t pairsMeasured = 0, pairsNear = 0, pairsTooNear = 0;
     double deepestInThickness = 0.0_cm;  // the most any pair is nearer than its fabrics need
+    // The most a particle moved in this step otherwise than the search before it foresaw. Up to half of
+    // SolverSettings::clothSeenBeyondThickness, no cloth can have met cloth that the search did not give.
+    double farthestFromForeseen = 0.0_cm;
     std::size_t trianglesMet = 0;        // pairs of triangles whose boxes met
     std::size_t trianglesInOpenCloth = 0;  // in parts of a panel that cannot be near themselves, and were not looked at
     std::array<double, NearCloth::stages> searchMilliseconds{};  // by NearCloth::Stage
@@ -194,6 +204,7 @@ struct Diagnostics {
     std::size_t contactsPressing = 0;   // that press as the step ends
     double clothPressesOnCloth = 0.0;   // dyn: all of them together, as the step ends
     int solvesForPressure = 0;          // solves of the lengths after which a pressure was still another
+    std::size_t contactsKnownAgain = 0;  // that began with the pressure they ended the step before with
     int partsWithPressureUnsettled = 0; // small steps that ended so, at SolverSettings::mostPressureRounds
     bool finite = true;
 
@@ -341,6 +352,10 @@ struct ClothContact {
     double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what the two places weigh together
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
     bool presses = false;                  // in the solve that runs
+    double pushes = 0.0;                   // dyn: the pressure as the step before ended with it, and then as this one does
+    // Which two places of the cloth it is between: the same from step to step until a seam shuts.
+    std::array<uint32_t, 4> places{};  // the surfaces of A and B, and NearPair's featureA and featureB
+    NearPair::Kind kind = NearPair::Kind::ParticleAndTriangle;
 };
 
 // Cloths that are near each other are solved together.
@@ -421,6 +436,7 @@ struct JoinedPanels {
     std::vector<float> pressedOn;            // as PanelMotion::pressedOn
     std::vector<std::uint8_t> squeezed;      // as PanelMotion::squeezed
     std::vector<Vec3> positionsBefore;       // swapped with the positions as a step begins
+    std::vector<Vec3> movesUntilNextSearch;  // as its speed and its weight let foresee when cloth near it was looked for
     std::vector<Vec3> positionsAsPartBegan;  // swapped with the positions as a later part of a step begins
     std::vector<Vec3> midPositions, midVelocities;
     std::vector<Vec3> airPushes;      // g cm/s²
@@ -516,7 +532,15 @@ private:
     void letOutOfHand();
     void findNearCloth(const SolverSettings& settings,
                        Diagnostics& stepInOut);
-    void makeContacts(const SolverSettings& settings);
+    struct PressureKept {
+        std::array<uint32_t, 4> places{};
+        NearPair::Kind kind = NearPair::Kind::ParticleAndTriangle;
+        Vec3 fromBToA{};
+        double pushes = 0.0;  // dyn
+    };
+    std::vector<PressureKept> m_pressuresKept;  // of the step before, in the order of their places
+    void makeContacts(const SolverSettings& settings,
+                      Diagnostics& stepInOut);
     Place placeOf(PanelId panel) const;
 };
 

@@ -18,6 +18,10 @@ struct ClothSurface {
     std::span<const uint32_t> pieceOfTriangle;           // none: all are of piece 0
     std::span<const double> thicknessOfPiece;            // cm, of each piece's fabric
     std::span<const std::array<Vec2, 3>> cornersOfTriangleInPattern;  // in its piece's flat pattern, which does not lie over itself
+    std::span<const Vec3> movesUntilNextSearch;  // of its particles, as far as is foreseen; none: it stays where it is
+    // Of its particles, over 0 where something presses on one: it may be held back, and move less than is foreseen or
+    // not at all. None: nothing presses on any.
+    std::span<const float> pressedOn;
 };
 
 // The two ways cloth meets cloth: a particle comes near a triangle, or a side of a triangle near a side of another.
@@ -55,8 +59,11 @@ public:
     // other's way: the cloth between them lies open.
     static constexpr double leastOfOpenCloth = 2.0 / std::numbers::pi;
 
-    // Every pair that is nearer than its thickness and `beyondThickness` more, of all the surfaces together. A particle
-    // with a triangle it is a corner of, and two sides that share a particle, are no pair.
+    // Every pair that is nearer than its thickness and `beyondThickness` more, of all the surfaces together, or comes
+    // so near on the way that is foreseen for its particles: cloth that falls on cloth is a pair before it arrives, and
+    // two cloths that fly on side by side are none. Cloth that something presses on may stop on that way, so what
+    // follows it is a pair with it too. A particle with a triangle it is a corner of, and two sides that
+    // share a particle, are no pair.
     // A part of a piece is left out whole, with the pairs in it, where the cloth lies open between any two places of
     // it: their straight way in the pattern stays in the piece, and they are no nearer in space than leastOfOpenCloth
     // of it. Of two places that touch, only those less than pi/2 thicknesses from each other in the pattern can be
@@ -107,6 +114,9 @@ private:
         std::array<Vec3, 3> at{};
         Vec3 low, high;  // its box, no wider than it is
         double thickness = 0.0;
+        Vec3 moves;                   // until the next search, its corners on average
+        double cornersMoveApart = 0.0;  // the most a corner moves otherwise than that
+        bool mayStay = false;           // something presses on a corner of it
         std::uint8_t particlesItIsFirstOf = 0, sidesItIsFirstOf = 0;  // a bit for each
     };
     // What of a surface does not change while its triangles stay the same. A particle and a side are measured for one
@@ -125,7 +135,7 @@ private:
     std::vector<std::vector<float>> m_rooms;
     std::vector<Known> m_known;
     std::vector<Item> m_items;
-    std::vector<Box> m_boxes;      // of each item, wider by half of what it sees
+    std::vector<Box> m_boxes;      // of each item with its way until the next search, wider by half of what it sees
     // A tree over the triangles of each piece of each surface, halved by where they lie in the piece's pattern: it is
     // the same whatever the cloth has done, and so is the order of the pairs. Only its boxes are fitted in a search.
     std::vector<uint32_t> m_order;

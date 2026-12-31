@@ -215,3 +215,48 @@ TEST_CASE("The same pile comes out the same, every time",
         CHECK(one.at(i) == other.at(i));
     }
 }
+
+TEST_CASE("A sheet that falls on a sheet stops on it, however fast it comes",
+          "[contact]") {
+    // From 30 cm it comes at 150 cm/s, which is 2.5 cm in a step: 25 times what the two fabrics need between them.
+    for (const double falls : {1.5_cm, 3.0_cm, 30.0_cm}) {
+        Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen}, {.height = 50.1_cm + falls}});
+        two.environment.ground.enabled = false;
+        two.begin();
+        const Diagnostics last = two.step(60);
+        CAPTURE(falls, last.pairsTooNear);
+        CHECK(std::abs(two.heightOf(1) - 50.1_cm) < 0.005_cm);
+        CHECK(std::abs(last.clothPressesOnCloth - weightOfASheet) < 0.02 * weightOfASheet);
+    }
+}
+
+TEST_CASE("Sheets that fall one after the other make a pile",
+          "[contact]") {
+    // Each lands on one that landed a step or two before it, and is still taken to fall.
+    constexpr int sheets = 6;
+    std::vector<Sheet> falling{{.height = 50.0_cm, .mobility = Mobility::Frozen}};
+    for (int i = 1; i < sheets; ++i) {
+        falling.push_back({.height = 50.0_cm + 1.6_cm * i});
+    }
+    Sheets pile(falling);
+    pile.environment.ground.enabled = false;
+    pile.begin();
+    const Diagnostics last = pile.step(120);
+    for (int i = 1; i < sheets; ++i) {
+        CAPTURE(i);
+        CHECK(std::abs(pile.heightOf(i) - pile.heightOf(i - 1) - 0.1_cm) < 0.005_cm);
+    }
+    const double carried = sheets * (sheets - 1) / 2.0 * weightOfASheet;
+    CHECK(std::abs(last.clothPressesOnCloth - carried) < 0.02 * carried);
+}
+
+TEST_CASE("A pile at rest needs one solve in a small step, with the pressure it had",
+          "[contact]") {
+    const SolverSettings settings;
+    Sheets pile = pileOf(5);
+    pile.step(30);
+    const Diagnostics last = pile.step(1);
+    CHECK(last.contactsKnownAgain * 10 >= last.contactsPressing * 9);  // a few come and go at the border
+    CHECK(last.lengthSolves == settings.smallSteps);
+    CHECK(last.solvesForPressure == 0);
+}

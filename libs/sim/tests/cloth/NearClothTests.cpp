@@ -637,6 +637,32 @@ TEST_CASE("Cloth that is far from all cloth has no pair", "[cloth][near]") {
     EXPECT((ofBoth == 2 * search.measured()), "and none of one sheet is measured with any of the other: the boxes hold them apart");
 }
 
+TEST_CASE("Cloth that is on its way to cloth is a pair before it arrives", "[cloth][near]") {
+    NearCloth search;
+    const std::vector<Sheet> sheets{sheet(4, 4, 2.0, flatAt(0.0)), sheet(4, 4, 2.0, flatAt(3.0))};
+    std::vector<ClothSurface> surfaces = surfacesOf(sheets);
+    search.find(surfaces, 0.5);
+    EXPECT((search.pairs().empty()), "3 cm apart, they are no pair while they stay");
+    const std::vector<Vec3> down(sheets[1].positions.size(), Vec3{0, -2.5, 0});
+    surfaces[1].movesUntilNextSearch = down;
+    search.find(surfaces, 0.5);
+    EXPECT((!search.pairs().empty()), "the upper one comes down 2.5 cm: they are pairs");
+    EXPECT((search.pairs().front().distance > 2.9), "with the distance they have now");
+    surfaces[0].movesUntilNextSearch = down;
+    search.find(surfaces, 0.5);
+    EXPECT((search.pairs().empty()), "both go down alike: no pair");
+    const std::vector<float> pressed(sheets[0].positions.size(), 1.0F);
+    surfaces[0].pressedOn = pressed;
+    search.find(surfaces, 0.5);
+    EXPECT((!search.pairs().empty()), "something presses on the lower one, which may stop it: pairs again");
+    const std::vector<Vec3> along(sheets[1].positions.size(), Vec3{2.5, 0, 0});
+    surfaces[0].pressedOn = {};
+    surfaces[0].movesUntilNextSearch = {};
+    surfaces[1].movesUntilNextSearch = along;
+    search.find(surfaces, 0.5);
+    EXPECT((search.pairs().empty()), "what passes 3 cm above is no pair");
+}
+
 TEST_CASE("Cloth that lies open is not looked at", "[cloth][near]") {
     // Fine and thick: every particle is within the thickness of the triangles beside it.
     Sheet thick = sheet(30, 30, 0.4, [](double x, double y) { return Vec3{x, 0.02 * x * x, y}; });

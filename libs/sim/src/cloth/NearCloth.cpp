@@ -361,7 +361,10 @@ void NearCloth::measure(const Item& one,
     }
     const bool ofOneSurface = one.surface == other.surface;
     const double thickness = (one.thickness + other.thickness) / 2.0;
-    const double seen = thickness + beyondThickness;
+    // The farthest they can come towards each other: both go their way, or one that may stay does.
+    const double towards = std::max({length(one.moves - other.moves), one.mayStay ? length(other.moves) : 0.0,
+                                     other.mayStay ? length(one.moves) : 0.0});
+    const double seen = thickness + beyondThickness + towards + one.cornersMoveApart + other.cornersMoveApart;
     const double seenSquared = seen * seen;
     for (const auto& [a, b] : {std::pair{&one, &other}, std::pair{&other, &one}}) {
         for (std::size_t k = 0; k < 3; ++k) {
@@ -456,9 +459,16 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
             const Vec3& q = surface.positions[b];
             const Vec3& r = surface.positions[c];
             const double thickness = thicknessOf(surface, t);
-            const Vec3 wider = Vec3{1, 1, 1} * ((thickness + beyondThickness) / 2.0);
             const Vec3 low{std::min({p.x, q.x, r.x}), std::min({p.y, q.y, r.y}), std::min({p.z, q.z, r.z})};
             const Vec3 high{std::max({p.x, q.x, r.x}), std::max({p.y, q.y, r.y}), std::max({p.z, q.z, r.z})};
+            Vec3 moves;
+            double cornersMoveApart = 0.0;
+            if (!surface.movesUntilNextSearch.empty()) {
+                const std::array<Vec3, 3> each{surface.movesUntilNextSearch[a], surface.movesUntilNextSearch[b], surface.movesUntilNextSearch[c]};
+                moves = (each[0] + each[1] + each[2]) * (1.0 / 3.0);
+                cornersMoveApart = std::max({length(each[0] - moves), length(each[1] - moves), length(each[2] - moves)});
+            }
+            const Vec3 wider = Vec3{1, 1, 1} * ((thickness + beyondThickness) / 2.0 + cornersMoveApart);
             m_items.push_back({.surface = s,
                                .triangle = t,
                                .corners = {a, b, c},
@@ -466,9 +476,14 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
                                .low = low,
                                .high = high,
                                .thickness = thickness,
+                               .moves = moves,
+                               .cornersMoveApart = cornersMoveApart,
+                               .mayStay = !surface.pressedOn.empty() &&
+                                          (surface.pressedOn[a] > 0.0F || surface.pressedOn[b] > 0.0F || surface.pressedOn[c] > 0.0F),
                                .particlesItIsFirstOf = m_known[s].particlesItIsFirstOf[t],
                                .sidesItIsFirstOf = m_known[s].sidesItIsFirstOf[t]});
-            m_boxes.push_back({low - wider, high + wider});
+            m_boxes.push_back({Vec3{std::min(low.x, low.x + moves.x), std::min(low.y, low.y + moves.y), std::min(low.z, low.z + moves.z)} - wider,
+                               Vec3{std::max(high.x, high.x + moves.x), std::max(high.y, high.y + moves.y), std::max(high.z, high.z + moves.z)} + wider});
             const std::array<double, 4>& fromPattern = m_known[s].fromPattern[t];
             m_laid.push_back({(q - p) * fromPattern[0] + (r - p) * fromPattern[2], (q - p) * fromPattern[1] + (r - p) * fromPattern[3]});
         }

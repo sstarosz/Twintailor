@@ -1382,10 +1382,8 @@ LengthSolve keepLengths(std::span<JoinedPanels> cloths,
     }
     // Those that press come first, so that an iteration goes over them alone.
     const auto pressing = std::span(contacts.begin(), std::partition(contacts.begin(), contacts.end(), [&](ClothContact& contact) {
-        const double pushes = contact.pressure - contact.stiffness * apartOf(contact, cloths);
-        contact.presses = pushes > 0.0;
         if (contact.presses) {
-            addAlongContact(cloths, contact, pushes, &StretchSolve::left);
+            addAlongContact(cloths, contact, contact.pressure - contact.stiffness * apartOf(contact, cloths), &StretchSolve::left);
         }
         return contact.presses;
     }));
@@ -1483,6 +1481,7 @@ bool pressuresChange(std::span<ClothContact> contactsInOut,
         } else {
             changed = changed || pushes > least;
         }
+        contact.presses = pushes > 0.0;
     }
     return changed;
 }
@@ -1707,8 +1706,11 @@ void moveParticles(std::span<JoinedPanels> cloths,
         for (const uint32_t which : group) {
             beginPart(cloths[which], p, parts, part, environment, settings, handAt, stepInOut, clock);
         }
-        for (ClothContact& contact : contacts) {
-            contact.pressure = 0.0;
+        if (p == 0) {
+            for (ClothContact& contact : contacts) {
+                contact.pressure = contact.pushes * part * part;
+                contact.presses = contact.pressure - contact.stiffness * apartOf(contact, cloths) > 0.0;
+            }
         }
         for (int round = 0;; ++round) {
             const LengthSolve solved = keepLengths(cloths, group, contacts, p, settings);
@@ -1745,9 +1747,10 @@ void moveParticles(std::span<JoinedPanels> cloths,
     for (const uint32_t which : group) {
         endStep(cloths[which], part, parts, stepInOut);
     }
-    for (const ClothContact& contact : contacts) {
+    for (ClothContact& contact : contacts) {
+        contact.pushes = contact.pressure / (part * part);
         if (contact.pressure > 0.0) {
-            const double push = contact.pressure / (part * part);  // dyn
+            const double push = contact.pushes;
             ++stepInOut.contactsPressing;
             stepInOut.clothPressesOnCloth += push;
             for (std::size_t i = 0; i < 4; ++i) {
@@ -2732,12 +2735,20 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         }
     }
     auto clock = std::chrono::steady_clock::now();
-    makeContacts(settings);
+    makeContacts(settings, diagnostics);
     addTime(diagnostics, StepPart::ClothOnCloth, clock);
     for (const ClothsTogether& group : m_groups) {
         moveParticles(m_cloths, std::span(m_clothsByGroup).subspan(group.firstCloth, group.cloths),
                       std::span(m_contacts).subspan(group.firstContact, group.contacts), m_scene.environment, settings,
                       m_grab ? std::optional(m_grab->target) : std::nullopt, diagnostics);
+    }
+    for (const JoinedPanels& cloth : m_cloths) {
+        double farthestSquared = 0.0;
+        for (std::size_t k = 0; k < cloth.positions.size(); ++k) {
+            const Vec3 off = cloth.positions[k] - cloth.positionsBefore[k] - cloth.movesUntilNextSearch[k];
+            farthestSquared = std::max(farthestSquared, dot(off, off));
+        }
+        diagnostics.farthestFromForeseen = std::max(diagnostics.farthestFromForeseen, std::sqrt(farthestSquared));
     }
     clock = std::chrono::steady_clock::now();
     for (JoinedPanels& cloth : m_cloths) {
@@ -2746,6 +2757,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
             const bool bends = bendAcrossNearSeams(cloth);
             if (shut || bends) {
                 findPairs(cloth);
+                m_contacts.clear();  // the triangles are others: no place is known again
             }
         }
         diagnostics.stitchesClosing += cloth.closing;
@@ -2761,12 +2773,14 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     return diagnostics;
 }
 
-// The pairs of the last search become the contacts of this step, and the cloths that have one between them a group
+// The pairs of the last search become the contacts of this step, each with the pressure it ended the step before with
+// where it is known again (SolverSettings::pressureBegins), and the cloths that have one between them a group
 // that is solved together. Which way a contact presses, and where on its triangle or its sides, stays as the search found
 // it for the whole step.
 // No contact between two places that a thread of an open seam draws together: there the cloths are to meet.
-// O(pairs + cloths), and O(open stitches x log) for the threads.
-void SimulationWorld::makeContacts(const SolverSettings& settings) {
+// O(pairs x log contacts that pressed + cloths), and O(open stitches x log) for the threads.
+void SimulationWorld::makeContacts(const SolverSettings& settings,
+                                   Diagnostics& stepInOut) {
     const auto cloths = static_cast<uint32_t>(m_cloths.size());
     m_groupOfCloth.resize(cloths);
     std::iota(m_groupOfCloth.begin(), m_groupOfCloth.end(), 0U);
@@ -2783,10 +2797,24 @@ void SimulationWorld::makeContacts(const SolverSettings& settings) {
         }
     }
     std::ranges::sort(m_threads);
+    const auto placesOf = [](const PressureKept& kept) { return std::pair(kept.places, kept.kind); };
+    m_pressuresKept.clear();
+    if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
+        for (const ClothContact& contact : m_contacts) {
+            if (contact.pushes > 0.0) {
+                m_pressuresKept.push_back({contact.places, contact.kind, contact.fromBToA, contact.pushes});
+            }
+        }
+        std::ranges::sort(m_pressuresKept, {}, placesOf);
+    }
     m_contacts.clear();
     for (const NearPair& pair : m_nearCloth.pairs()) {
         const std::size_t ofA = pair.kind == NearPair::Kind::ParticleAndTriangle ? 1 : 2;
-        ClothContact contact{.particles = pair.particles, .fromBToA = pair.fromBToA, .thicknessLessUnmoved = pair.thickness};
+        ClothContact contact{.particles = pair.particles,
+                             .fromBToA = pair.fromBToA,
+                             .thicknessLessUnmoved = pair.thickness,
+                             .places = {pair.surfaceA, pair.surfaceB, pair.featureA, pair.featureB},
+                             .kind = pair.kind};
         double easeTogether = 0.0;  // 1/g: one over what the two places weigh together
         for (std::size_t i = 0; i < 4; ++i) {
             const uint32_t surface = i < ofA ? pair.surfaceA : pair.surfaceB;
@@ -2816,6 +2844,12 @@ void SimulationWorld::makeContacts(const SolverSettings& settings) {
             continue;
         }
         contact.stiffness = settings.clothPushesBack / easeTogether;
+        const auto kept = std::ranges::lower_bound(m_pressuresKept, std::pair(contact.places, contact.kind), {}, placesOf);
+        if (kept != m_pressuresKept.end() && kept->places == contact.places && kept->kind == contact.kind &&
+            dot(kept->fromBToA, contact.fromBToA) > 0.0) {
+            contact.pushes = kept->pushes;
+            ++stepInOut.contactsKnownAgain;
+        }
         m_contacts.push_back(contact);
         if (pair.surfaceA < cloths && pair.surfaceB < cloths) {
             m_groupOfCloth[std::max(groupOf(pair.surfaceA), groupOf(pair.surfaceB))] = std::min(groupOf(pair.surfaceA), groupOf(pair.surfaceB));
@@ -2844,13 +2878,20 @@ void SimulationWorld::makeContacts(const SolverSettings& settings) {
     }
 }
 
-// Where the cloth is near other cloth or itself, as the step leaves it. It moves nothing.
+// Where the cloth is near other cloth or itself as the step leaves it, or comes near it in the next step as far as its
+// speed and its weight let foresee. It moves nothing. O(particles) and what the search takes.
 void SimulationWorld::findNearCloth(const SolverSettings& settings,
                                     Diagnostics& stepInOut) {
     auto clock = std::chrono::steady_clock::now();
     m_surfaces.clear();
-    for (const JoinedPanels& cloth : m_cloths) {
-        m_surfaces.push_back({cloth.positions, cloth.triangles, cloth.panelOfTriangle, cloth.thicknessOfPanel, cloth.cornersInPattern});
+    const Vec3 falls = m_scene.environment.gravity * (settings.deltaTime * settings.deltaTime);
+    for (JoinedPanels& cloth : m_cloths) {
+        cloth.movesUntilNextSearch.resize(cloth.positions.size());
+        for (std::size_t k = 0; k < cloth.positions.size(); ++k) {
+            cloth.movesUntilNextSearch[k] = cloth.velocities[k] * settings.deltaTime + (cloth.inverseMasses[k] > 0.0 ? falls : Vec3{});
+        }
+        m_surfaces.push_back({cloth.positions, cloth.triangles, cloth.panelOfTriangle, cloth.thicknessOfPanel, cloth.cornersInPattern,
+                              cloth.movesUntilNextSearch, cloth.pressedOn});
     }
     for (std::size_t i = 0; i < m_unmovedSurfaces.size(); ++i) {
         const uint32_t panel = m_unmovedSurfaces[i];
