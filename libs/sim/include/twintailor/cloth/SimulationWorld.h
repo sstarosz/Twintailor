@@ -1,10 +1,5 @@
 #pragma once
-// Only the physics: no playback, no document, no thread, no lock. A test makes one, applies a scene and calls step().
-//
-//   cloth::SimulationWorld world;
-//   world.apply(scene);
-//   const cloth::Diagnostics diagnostics = world.step({});
-//   const cloth::Shared<cloth::ClothSnapshot> snapshot = world.snapshot();
+// Only the physics: no playback, no document, no thread, no lock.
 
 #include <algorithm>
 #include <array>
@@ -65,11 +60,11 @@ ClothMotion arranged(const ClothRestShape& restShape);
 // A panel that has the same particles and triangles keeps its positions and velocities, moved along when its arrangement
 // changed; another starts arranged. A motion that is not draped is arranged anew.
 ClothMotion transferMotion(const ClothRestShape& before,
-                           const ClothMotion& state,
+                           const ClothMotion& motion,
                            const ClothRestShape& after);
 
 // Each panel's positions, for the functions that take them without their motion.
-std::vector<std::span<const Vec3>> positionsOf(const ClothMotion& state);
+std::vector<std::span<const Vec3>> positionsOf(const ClothMotion& motion);
 
 // A seam with stitches that wait (Sewing::Waiting).
 struct WaitingSeam {

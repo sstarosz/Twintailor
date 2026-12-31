@@ -1657,14 +1657,14 @@ ClothMotion arranged(const ClothRestShape& restShape) {
         wearOrders.push_back(panel.wearOrder);
     }
     std::vector<std::vector<Vec3>> positions = sim::arranged(meshes, arrangements, wearOrders, restShape.stitches);
-    ClothMotion state;
-    state.panels.reserve(restShape.panels.size());
+    ClothMotion motion;
+    motion.panels.reserve(restShape.panels.size());
     for (std::size_t i = 0; i < restShape.panels.size(); ++i) {
         const std::size_t particles = positions[i].size();
-        state.panels.push_back(
+        motion.panels.push_back(
             {.id = restShape.panels[i].id, .positions = std::move(positions[i]), .velocities = std::vector<Vec3>(particles)});
     }
-    return state;
+    return motion;
 }
 
 namespace {
@@ -1672,7 +1672,7 @@ namespace {
 // A panel's cloth as it was, to take a spot of the flat panel from.
 struct ClothBefore {
     const PanelRestShape* panel = nullptr;
-    const PanelMotion* state = nullptr;
+    const PanelMotion* motion = nullptr;
     std::optional<sim::Locator> locator{};  // made when first asked
 
     const sim::Locator& located() {
@@ -1702,13 +1702,13 @@ PanelMotion carriedOver(const PanelRestShape& panel,
         }
     }
     const bool moved = was && was->panel->arrangement != panel.arrangement;
-    const sim::Motion motion = moved ? sim::Motion{.before = was->panel->arrangement, .after = panel.arrangement} : sim::Motion{};
+    const sim::Motion moving = moved ? sim::Motion{.before = was->panel->arrangement, .after = panel.arrangement} : sim::Motion{};
     // A new wrap bends the panel itself, which no motion through space does: each particle goes where the new
     // arrangement puts its spot, plus how far it hung from where the old arrangement put it.
     std::vector<Vec3> arrangedBefore, arrangedNow;
-    if (moved && motion.before.wrap != motion.after.wrap) {
-        arrangedBefore = sim::arrangedPanel(motion.before, *was->panel->mesh);
-        arrangedNow = sim::arrangedPanel(motion.after, mesh);
+    if (moved && moving.before.wrap != moving.after.wrap) {
+        arrangedBefore = sim::arrangedPanel(moving.before, *was->panel->mesh);
+        arrangedNow = sim::arrangedPanel(moving.after, mesh);
     }
     std::vector<Vec3> front;  // which way the cloth before faces, worked out when first asked
     for (std::size_t i = 0; i < mesh.points.size(); ++i) {
@@ -1732,21 +1732,21 @@ PanelMotion carriedOver(const PanelRestShape& panel,
         }
         const std::optional<sim::Locator::Beyond> beyond = found.inside ? std::nullopt : std::optional(from->located().beyond(found, spot));
         const auto there = [&](const Vec3* values) { return beyond ? beyond->blend(values) : found.blend(values); };
-        Vec3 position = there(from->state->positions.data());
+        Vec3 position = there(from->motion->positions.data());
         if (spots[i].above != 0.0 && was && from == &*was) {
             if (front.empty()) {
                 const PanelMesh* const before = was->panel->mesh.get();
-                front = sim::clothNormals({&before, 1}, {}, {std::span<const Vec3>(was->state->positions)}).front();
+                front = sim::clothNormals({&before, 1}, {}, {std::span<const Vec3>(was->motion->positions)}).front();
             }
             position = position + normalized(found.blend(front.data())) * spots[i].above;
         }
-        Vec3 velocity = there(from->state->velocities.data());
+        Vec3 velocity = there(from->motion->velocities.data());
         if (moved && arrangedBefore.empty()) {
-            position = motion(position);
-            velocity = motion.turned(velocity);
+            position = moving(position);
+            velocity = moving.turned(velocity);
         } else if (moved) {
-            position = arrangedNow[i] + motion.turned(position - there(arrangedBefore.data()));
-            velocity = motion.turned(velocity);
+            position = arrangedNow[i] + moving.turned(position - there(arrangedBefore.data()));
+            velocity = moving.turned(velocity);
         }
         next.positions[i] = position;
         next.velocities[i] = velocity;
@@ -1757,17 +1757,17 @@ PanelMotion carriedOver(const PanelRestShape& panel,
 }  // namespace
 
 ClothMotion transferMotion(const ClothRestShape& before,
-                           const ClothMotion& state,
+                           const ClothMotion& motion,
                            const ClothRestShape& after) {
-    if (!state.draped()) {
+    if (!motion.draped()) {
         return arranged(after);
     }
     const auto clothOf = [&](const PanelRestShape& panel) -> std::optional<ClothBefore> {
-        const auto had = std::ranges::find(state.panels, panel.id, &PanelMotion::id);
-        if (had == state.panels.end() || had->positions.empty()) {
+        const auto had = std::ranges::find(motion.panels, panel.id, &PanelMotion::id);
+        if (had == motion.panels.end() || had->positions.empty()) {
             return std::nullopt;
         }
-        return ClothBefore{.panel = &panel, .state = &*had};
+        return ClothBefore{.panel = &panel, .motion = &*had};
     };
     std::vector<std::vector<bool>> sewn;
     for (const PanelRestShape& panel : after.panels) {
@@ -1776,14 +1776,14 @@ ClothMotion transferMotion(const ClothRestShape& before,
     for (const Stitch& stitch : after.stitches) {
         sewn[stitch.panelA][stitch.pointA] = sewn[stitch.panelB][stitch.pointB] = true;
     }
-    ClothMotion next{.panels = {}, .seconds = state.seconds};
+    ClothMotion next{.panels = {}, .seconds = motion.seconds};
     std::optional<ClothMotion> flat;  // worked out only for a panel that needs it
     for (std::size_t i = 0; i < after.panels.size(); ++i) {
         const PanelRestShape& panel = after.panels[i];
         const PanelRestShape* const same = before.find(panel.id);
         std::optional<ClothBefore> was = same ? clothOf(*same) : std::nullopt;
         if (was && was->panel->arrangement == panel.arrangement && sameParticles(*was->panel->mesh, *panel.mesh)) {
-            next.panels.push_back(*was->state);
+            next.panels.push_back(*was->motion);
             continue;
         }
         // The other pieces of its whole. A panel that was moved is carried by itself.
@@ -1810,10 +1810,10 @@ ClothMotion transferMotion(const ClothRestShape& before,
     return next;
 }
 
-std::vector<std::span<const Vec3>> positionsOf(const ClothMotion& state) {
+std::vector<std::span<const Vec3>> positionsOf(const ClothMotion& motion) {
     std::vector<std::span<const Vec3>> positions;
-    positions.reserve(state.panels.size());
-    for (const PanelMotion& panel : state.panels) {
+    positions.reserve(motion.panels.size());
+    for (const PanelMotion& panel : motion.panels) {
         positions.emplace_back(panel.positions);
     }
     return positions;
@@ -2317,8 +2317,7 @@ void SimulationWorld::prepareBends() {
     m_bendsKnowThePins = true;
 }
 
-// TODO(refactor/solver): the parts of the solver come into step(), each with its physics rating. Not yet: cloth against
-// cloth.
+// TODO(refactor/solver): cloth goes through cloth.
 // O(particles + triangles) of the panels that move. It asks for no memory and copies no particle data.
 Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (empty()) {

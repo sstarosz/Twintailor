@@ -68,21 +68,22 @@ cloth::Shared<cloth::ClothSnapshot> snapshotOf(const twintailor::ClothSnapshot& 
     if (!file.mesh || file.positions.size() != file.mesh->panels.size()) {
         return nullptr;
     }
-    cloth::ClothRestShape model{.stitches = file.mesh->stitches};
-    cloth::ClothMotion state{.seconds = file.time};
+    cloth::ClothRestShape restShape{.stitches = file.mesh->stitches};
+    cloth::ClothMotion motion{.seconds = file.time};
     for (std::size_t i = 0; i < file.mesh->panels.size(); ++i) {
         const PanelMesh& mesh = file.mesh->panels[i];
         if (!document.contains(mesh.panel) || file.positions[i].size() != mesh.points.size()) {
             return nullptr;
         }
-        model.panels.push_back(cloth::panelOf(document, std::make_shared<const PanelMesh>(mesh)));
+        restShape.panels.push_back(cloth::panelOf(document, std::make_shared<const PanelMesh>(mesh)));
         const bool moving = i < file.speeds.size() && file.speeds[i].size() == mesh.points.size();
-        state.panels.push_back({.id = mesh.panel,
-                                .positions = file.positions[i],
-                                .velocities = moving ? file.speeds[i] : std::vector<Vec3>(mesh.points.size()),
-                                .turns = i < file.turns.size() ? file.turns[i] : std::vector<double>()});
+        motion.panels.push_back({.id = mesh.panel,
+                                 .positions = file.positions[i],
+                                 .velocities = moving ? file.speeds[i] : std::vector<Vec3>(mesh.points.size()),
+                                 .turns = i < file.turns.size() ? file.turns[i] : std::vector<double>()});
     }
-    return std::make_shared<const cloth::ClothSnapshot>(std::make_shared<const cloth::ClothRestShape>(std::move(model)), std::move(state));
+    return std::make_shared<const cloth::ClothSnapshot>(std::make_shared<const cloth::ClothRestShape>(std::move(restShape)),
+                                                        std::move(motion));
 }
 
 }  // namespace
