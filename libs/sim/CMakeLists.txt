@@ -12,7 +12,6 @@ twintailor_library(sim
         src/ObjRead.cpp
         src/SpotsBefore.cpp
         src/Spread.cpp
-        src/ChangeSnapshot.cpp
         src/Step.cpp
         src/xpbd/Solver.cpp
         src/xpbd/Touching.cpp
