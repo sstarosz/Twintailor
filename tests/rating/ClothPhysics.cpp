@@ -40,16 +40,13 @@
 #include <utility>
 #include <vector>
 
-#include "Avatar.h"
 #include "Helpers.h"
 #include "Limb.h"
 #include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Body.h"
-#include "twintailor/cloth/BuildScene.h"
 #include "twintailor/cloth/SimulationWorld.h"
-#include "twintailor/session/Samples.h"
 #include "twintailor/sim/Mesh.h"
 
 using namespace twintailor;
@@ -180,9 +177,6 @@ struct Setup {
     BodySurface body;
     bool ground = false;
     bool inEmptySpace = false;  // nothing has weight and there is no air
-    // Instead of `laid` and `bent`: every panel where the document arranges it, and of this particle distance where it
-    // has none of its own.
-    std::optional<double> arrangedWithParticles;
 
     PanelId sheet(double width,
                   double height,
@@ -213,9 +207,8 @@ public:
           int steps,
           int frames = framesShown)
         : m_into(into), m_every(std::max(1, steps / frames)) {
-        m_mesh = sim::meshOf(setup.document, evaluate(setup.document),
-                             {.particleDistance = setup.arrangedWithParticles.value_or(defaultParticleDistance)});
-        if (!setup.arrangedWithParticles && m_mesh.panels.size() != setup.laid.size()) {
+        m_mesh = sim::meshOf(setup.document, evaluate(setup.document));
+        if (m_mesh.panels.size() != setup.laid.size()) {
             throw std::runtime_error(into.name + ": a panel has no m_cloth.");
         }
         cloth::ClothMotion start;
@@ -230,10 +223,9 @@ public:
             m_flat.emplace_back();
             for (const Vec2 at : m_mesh.panels[p].points) {
                 m_flat.back().push_back(at - middle),
-                    in.positions.push_back(setup.arrangedWithParticles ? Vec3{}
-                                           : setup.bent[p]             ? setup.bent[p](at - middle)
-                                                                       : setup.laid[p].middle + setup.laid[p].across * (at.x - middle.x) +
-                                                                             setup.laid[p].up * (at.y - middle.y));
+                    in.positions.push_back(setup.bent[p] ? setup.bent[p](at - middle)
+                                                         : setup.laid[p].middle + setup.laid[p].across * (at.x - middle.x) +
+                                                               setup.laid[p].up * (at.y - middle.y));
             }
             in.velocities.assign(in.positions.size(), Vec3{});
         }
@@ -290,10 +282,6 @@ public:
             for (std::size_t i = 0; i < m_mesh.panels[p].points.size(); ++i) {
                 into.pinned.push_back(into.panels[p] + i);
             }
-        }
-        if (setup.arrangedWithParticles) {
-            m_arranged = setup.document;
-            start = cloth::arranged(restShape({}));
         }
         place(std::move(start), {});
         m_into.film.push_back(now());
@@ -441,7 +429,15 @@ private:
     // The cloth as given, with these panels waiting where they are.
     void place(cloth::ClothMotion state,
                const std::vector<uint32_t>& waiting) {
-        auto shared = std::make_shared<const cloth::ClothRestShape>(restShape(waiting));
+        cloth::ClothRestShape model{.panels = {}, .stitches = m_mesh.stitches};
+        for (uint32_t p = 0; p < m_meshes.size(); ++p) {
+            model.panels.push_back({.id = m_mesh.panels[p].panel,
+                                    .mesh = m_meshes[p],
+                                    .arrangement = {},
+                                    .wearOrder = m_wearOrders[p],
+                                    .mobility = std::ranges::contains(waiting, p) ? cloth::Mobility::Excluded : cloth::Mobility::Dynamic});
+        }
+        auto shared = std::make_shared<const cloth::ClothRestShape>(std::move(model));
         m_now = std::make_shared<const cloth::ClothSnapshot>(shared, std::move(state));
         m_world.restore({shared, m_environment}, m_now);
         for (const cloth::Pin& pin : m_pins) {
@@ -452,21 +448,6 @@ private:
                 m_world.pin({m_mesh.panels[p].panel, i});
             }
         }
-    }
-    cloth::ClothRestShape restShape(const std::vector<uint32_t>& waiting) const {
-        cloth::ClothRestShape model{.panels = {}, .stitches = m_mesh.stitches};
-        for (uint32_t p = 0; p < m_meshes.size(); ++p) {
-            model.panels.push_back(m_arranged ? cloth::panelOf(*m_arranged, m_meshes[p])
-                                              : cloth::PanelRestShape{.id = m_mesh.panels[p].panel,
-                                                                      .mesh = m_meshes[p],
-                                                                      .arrangement = {},
-                                                                      .wearOrder = m_wearOrders[p],
-                                                                      .mobility = cloth::Mobility::Dynamic});
-            if (std::ranges::contains(waiting, p)) {
-                model.panels.back().mobility = cloth::Mobility::Excluded;
-            }
-        }
-        return model;
     }
     Moment now() const {
         Moment made{.time = seconds(), .points = {}, .raised = m_raised, .hand = m_held, .crossing = {}};
@@ -506,7 +487,6 @@ private:
     double m_spent = 0.0;
     long long m_iterations = 0, m_solves = 0, m_solvesAtLimit = 0;
     double m_searched = 0.0;
-    std::optional<Document> m_arranged;  // the set-up's document, where its panels are as it arranges them
     std::size_t m_pairsMeasured = 0, m_pairsNear = 0, m_pairsTooNear = 0, m_trianglesMet = 0, m_trianglesInOpenCloth = 0;
     std::array<double, cloth::NearCloth::stages> m_stages{};
     std::size_t m_count = 0, m_most = 0;
@@ -1045,7 +1025,7 @@ Case flyingTogether(double speed,
 
 // What the search for cloth near cloth costs, on cloth that is held as it is laid: no physics is asked, and it is run
 // only when it is named (--only search).
-enum class Laying : std::uint8_t { OneSheet, TwoFarApart, TwoTouching, PileOfFive, Folded, TShirt, TShirtOverTrousers };
+enum class Laying : std::uint8_t { OneSheet, TwoFarApart, TwoTouching, PileOfFive, Folded };
 Case searchCost(Laying laying,
                 double particles) {
     constexpr double thickness = 0.1, side = 40.0;
@@ -1053,10 +1033,7 @@ Case searchCost(Laying laying,
                              : laying == Laying::TwoFarApart ? "two sheets far apart"
                              : laying == Laying::TwoTouching ? "two sheets that touch"
                              : laying == Laying::PileOfFive  ? "five sheets in a pile"
-                             : laying == Laying::Folded      ? "a sheet folded over itself"
-                             : laying == Laying::TShirt      ? "the T-shirt sample on the avatar"
-                                                             : "the T-shirt and trousers sample on the avatar";
-    const bool garment = laying == Laying::TShirt || laying == Laying::TShirtOverTrousers;
+                                                             : "a sheet folded over itself";
     Case made{.test = "search",
               .group = "search",
               .title = "Cost of the search for near cloth",
@@ -1064,20 +1041,12 @@ Case searchCost(Laying laying,
               .name = std::string("search: ") + name,
               .particles = particles,
               .added = touchingAdded,
-              .says = garment ? "The sample is sewn and worn on the avatar for 4 s. Nothing is asked of the physics: the search for "
-                                "cloth near cloth is timed, and its pairs are counted, on average over the steps."
-                              : "Cloth of 40 cm by 40 cm is held as it is laid. Nothing is asked of the physics: the search for cloth near "
-                                "cloth is timed, and its pairs are counted."};
+              .says = "Cloth of 40 cm by 40 cm is held as it is laid. Nothing is asked of the physics: the search for cloth near "
+                      "cloth is timed, and its pairs are counted."};
     Setup setup;
-    if (garment) {
-        setup.document = session::samples()[laying == Laying::TShirt ? 8 : 7].build();
-        setup.arrangedWithParticles = particles;
-        setup.body = sim::loadObj(project::avatarPath()).value();
-        setup.ground = true;
-    }
     const FabricId fabric = setup.document.add(Fabric{.name = "layer", .thickness = thickness});
     const int sheets = laying == Laying::OneSheet || laying == Laying::Folded ? 1 : laying == Laying::PileOfFive ? 5 : 2;
-    for (int i = 0; !garment && i < sheets; ++i) {
+    for (int i = 0; i < sheets; ++i) {
         const double higher = laying == Laying::TwoFarApart ? 30.0 * i : thickness * i;
         setup.sheet(side, side, fabric, particles, {{0.3 * (i % 3), 100 + higher, 0.2 * (i % 2)}, {1, 0, 0}, {0, 0, -1}});
         setup.pinned.push_back(static_cast<uint32_t>(i));
@@ -1096,7 +1065,7 @@ Case searchCost(Laying laying,
             return Vec3{-(at.x - round), 100.0 + thickness, -at.y};
         };
     }
-    const int steps = garment ? 240 : 120;
+    constexpr int steps = 120;
     Bench bench(setup, made, steps);
     bench.step(steps);
     const std::string why = "a measurement of the search, not physics";
@@ -7731,8 +7700,7 @@ int main(int argc,
                 ask([=] { return flatLoop(particles); });
             }
             if (only == "search") {
-                for (const Laying laying : {Laying::OneSheet, Laying::TwoFarApart, Laying::TwoTouching, Laying::PileOfFive, Laying::Folded,
-                                            Laying::TShirt, Laying::TShirtOverTrousers}) {
+                for (const Laying laying : {Laying::OneSheet, Laying::TwoFarApart, Laying::TwoTouching, Laying::PileOfFive, Laying::Folded}) {
                     ask([=] { return searchCost(laying, particles); });
                 }
             }

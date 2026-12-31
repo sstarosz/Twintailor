@@ -1,4 +1,4 @@
-twintailor_program(cloth_physics SOURCES ClothPhysics.cpp DEPENDS twintailor::sim twintailor::session)
+twintailor_program(cloth_physics SOURCES ClothPhysics.cpp DEPENDS twintailor::sim)
 target_compile_definitions(twintailor_cloth_physics PRIVATE TWINTAILOR_PHYSICS_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/physics.html")
 
 twintailor_check("the cloth physics program runs set-ups side by side and writes its page"

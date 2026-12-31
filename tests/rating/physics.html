@@ -58,6 +58,8 @@ const check=a=>a.right===0;
 const asks=c=>{const all=counted(c),own=all.filter(a=>!check(a));return[...own,...all.filter(a=>check(a)&&a.points<80)]};
 // How a set-up ends, without the time: it is as right as its worst answer.
 const ends=c=>Math.min(100,...asks(c).map(a=>a.points));
+// A set-up that only measures has no answer with points, and so no score.
+const judged=c=>counted(c).length>0;
 const worstOf=c=>(asks(c).length?asks(c):counted(c)).toSorted((x,y)=>x.points-y.points)[0];
 const noticed=5,investigated=10; // points an answer, and all answers of a set-up, must lose
 const twin=(run,c)=>run.cases.find(o=>o.test===c.test&&o.name===c.name&&o.particles===c.particles);
@@ -283,6 +285,8 @@ const nameIn = (e, k) => (k.label || e.title) + (was && !k.before.size ? " (new)
 const cell = (e, k, s, more = "") => {
     const p = pointsAt(k, s), before = pointsAt(k, s, k.before);
     if (p === null) return "<span></span>";
+    if (!judged(k.now.get(s))) return `<button class="cell" data-e="${entryList.indexOf(e)}" data-kind="${e.kinds.indexOf(k)}" data-size="${s}" ${more}
+        title="${esc(nameIn(e, k))}, particles ${s} cm apart: it only measures, and has no score">–</button>`;
     return `<button class="cell ${grade(p)}" data-e="${entryList.indexOf(e)}" data-kind="${e.kinds.indexOf(k)}" data-size="${s}" ${more}
         title="${esc(nameIn(e, k))}, particles ${s} cm apart: ${Math.round(p)} points, ${word[grade(p)]}${before === null ? "" : ` (${Math.round(before)} in ${esc(shortName(was))})`}">${Math.round(p)}${turnAt(k, s)}</button>`;
 };
@@ -308,7 +312,7 @@ const shown = () => (state.group === "all" ? own : entryList.filter(e => e.group
 // Beside another run a number is of the set-ups both have, as in the comment on GitHub.
 const shared = (run, takes) => run.cases.filter(c => takes(c) && (!was || twin(run === was ? mine : was, c)));
 const whole = run => overall(shared(run, c => !apart(c)));
-const countOf = (entries, g) => entries.flatMap(e => e.kinds).filter(k => grade(score(k)) === g).length;
+const countOf = (entries, g) => entries.flatMap(e => e.kinds).filter(k => [...k.now.values()].some(judged) && grade(score(k)) === g).length;
 const bar = entries => `<span class="bar">${Object.keys(word).map(g => `<i class="${g}" style="flex:${countOf(entries, g)}"></i>`).join("")}</span>`;
 
 // The same to click on, with its numbers: only the tests that are right, partly right or wrong, of all groups or of one.
@@ -335,7 +339,7 @@ function status() {
         [chance, `🎲 ${chance.length} differ by chance only`, "In these a hair of difference decides which way the cloth falls. Their points say nothing about this change:"], [added, `${added.length} new`, "Not in the other run:"]]
         .filter(([list]) => list.length).map(([list, text, why]) => `<span title="${why}\n${named(list)}">${text}</span>`);
     if (gone.size) said.push(`<span title="${esc([...gone].join("\n"))}">${gone.size} taken away</span>`);
-    $("status").innerHTML = `<div class="big">${was ? `<small>${Math.round(whole(was))} → </small>` : ""}${Math.round(whole(mine))}<small> of 100</small></div>` +
+    $("status").innerHTML = `<div class="big">${was ? `<small>${Math.round(whole(was))} → </small>` : ""}${mine.cases.some(judged) ? `${Math.round(whole(mine))}<small> of 100</small>` : "<small>no score: this run only measures</small>"}</div>` +
         (was ? `<h1>${fell.length ? `Investigate ${fell.length}` : lost.length ? `Have a look at ${lost.length}` : "Safe"}<small>${said.join(" &ensp;") || "nothing changed"}</small></h1>` : "") +
         choice("all", own) +
         `<small>${esc(runs.map(r => r.name).join(", beside "))}</small>`;
@@ -344,7 +348,7 @@ function status() {
 const allIcon = `<svg viewBox="0 0 96 52">${[0, 1, 2].flatMap(y => [0, 1, 2, 3, 4].map(x => `<rect x="${13 + 15 * x}" y="${5 + 15 * y}" width="12" height="12" rx="2.5" fill="${(x + y) % 4 === 3 ? "#ff6a55" : (x * y) % 3 === 2 ? "#ece35a" : "#2f7a57"}"/>`)).join("")}</svg>`;
 function shots() {
     const groupScore = (run, g) => {
-        const points = shared(run, c => placeOf(c) === g).map(ends);
+        const points = shared(run, c => placeOf(c) === g && judged(c)).map(ends);
         return points.length ? Math.round(mean(points)) : "-";
     };
     // Beside another run each score says by how many whole points it went up or down.
@@ -394,7 +398,7 @@ const visible = new IntersectionObserver(seen => seen.filter(s => s.isIntersecti
     const e = entryList[target.dataset.e], box = target.querySelector(".pic"), c = e.kinds.toSorted((x, y) => score(x) - score(y))[0].now.values().next().value;
     if (!pictures.has(e)) pictures.set(e, (async () => {
         await filmed(c);
-        const crossed = /^most crossings/.test(worstOf(c).what);
+        const crossed = /^most crossings/.test(worstOf(c)?.what ?? "");
         const time = c.times[crossed ? c.crossing.reduce((most, now, i) => now.length > c.crossing[most].length ? i : most, 0) : lastSeen(c, where(c, "action")[2], 0.7)];
         const canvas = document.createElement("canvas"), [yaw, pitch, points] = where(c, crossed ? "whole" : "action"), size = {width: box.clientWidth, height: box.clientHeight};
         paint(canvas, size, c, {yaw, pitch, ...held(points, yaw, pitch, size)}, time);
@@ -477,7 +481,7 @@ function answers() {
     const why = a => a.why || (a.onTheWay ? "on the way, not how it ends" : "a fault it does not have");
     const row = a => `<tr${counts(a) ? "" : ' class="aside"'}><td>${esc(a.what)}<small>right: ${rightOf(a)}${a.half ? " · half the points at " + show(a.half, a.unit, a.half) + " off" : ""}${counts(a) ? "" : " · " + why(a)}</small></td>${columns.map(col => got(answerTo(col.c, a.what), col)).join("")}</tr>`;
     const part = (title, rows) => rows.length ? `<tr><th colspan="${columns.length + 1}" class="heads">${title}</th></tr>${rows.map(row).join("")}` : "";
-    const scoreOf = ({c}) => `<td><b>${Math.round(ends(c))}</b>${asks(c).length ? `<small>${esc(worstOf(c).what)}</small>` : "<small>nothing is wrong</small>"}</td>`;
+    const scoreOf = ({c}) => !judged(c) ? "<td><small>no score: nothing here is judged</small></td>" : `<td><b>${Math.round(ends(c))}</b>${asks(c).length ? `<small>${esc(worstOf(c).what)}</small>` : "<small>nothing is wrong</small>"}</td>`;
     $("answers").innerHTML = `<h3>${esc(capital(k.c.name))}</h3>
         <p>${esc(k.c.says ?? "")}${k.c.waits?.length ? ` ⏳ The solver has no ${esc(k.c.waits.join(", no "))} yet, so this cannot be right for now.` : ""}${chance ? " 🎲 The cloth can fall one way or the other here, so one size of particles says little." : ""}</p>
         <table><tr><th>Asked</th>${columns.map(({run, s}) => `<th>${was ? esc(shortName(run)) + "<br>" : ""}${s} cm</th>`).join("")}</tr>
@@ -622,7 +626,7 @@ async function films() {
     box.style.gridTemplate = `repeat(${rows(across)},minmax(0,1fr)) / repeat(${across},minmax(0,1fr))`;
     box.innerHTML = order.map(({k, s, run, c}) => {
         const said = [was && shortName(run === "now" ? mine : was), kinds.length > 1 && k.label, s + " cm"].filter(Boolean).join(" · ");
-        return `<div class="film${c && grade(ends(c)) === "no" ? " wrong" : ""}"><canvas title="Drag: turn. Shift, or right button: move. Wheel: zoom."></canvas><div class="tag">${c ? sign(ends(c)) + Math.round(ends(c)) + "&ensp;" : ""}${esc(said)}<b></b></div>${c ? "" : '<div class="none">not in this run</div>'}</div>`;
+        return `<div class="film${c && grade(ends(c)) === "no" ? " wrong" : ""}"><canvas title="Drag: turn. Shift, or right button: move. Wheel: zoom."></canvas><div class="tag">${c && judged(c) ? sign(ends(c)) + Math.round(ends(c)) + "&ensp;" : ""}${esc(said)}<b></b></div>${c ? "" : '<div class="none">not in this run</div>'}</div>`;
     }).join("") + `<svg id="gizmo" viewBox="-46 -46 92 92"${n > 1 ? ' class="small"' : ""}></svg><div class="near"><button data-f="action" title="Closer, where it happens (F)">Close up</button><button data-f="whole" title="All of the test (A)">Whole</button></div>`;
     box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => frame(b.dataset.f));
     views = order.map(({c}, i) => c && viewOf(box.querySelectorAll(".film")[i], c)).filter(Boolean);
