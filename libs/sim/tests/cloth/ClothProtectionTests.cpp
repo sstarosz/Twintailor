@@ -373,6 +373,7 @@ struct Piece {
     std::vector<std::array<uint32_t, 3>> triangles;
     Vec3 velocity;  // cm/s
     double thickness = 0.1;
+    int stopsAfterParts = 1 << 30;
 };
 
 // A square sheet of `squares` by `squares` of 2 cm, flat at a height, its first corner at `corner`.
@@ -431,7 +432,7 @@ Flown fly(std::vector<Piece> pieces,
     for (int p = 0; p < parts; ++p) {
         std::vector<SurfaceThatMoves> surfaces;
         for (std::size_t s = 0; s < pieces.size(); ++s) {
-            moves[s].assign(pieces[s].positions.size(), pieces[s].velocity * part);
+            moves[s].assign(pieces[s].positions.size(), p < pieces[s].stopsAfterParts ? pieces[s].velocity * part : Vec3{});
             surfaces.push_back({pieces[s].positions, moves[s]});
         }
         find();
@@ -524,10 +525,22 @@ TEST_CASE("Protection takes nothing from cloth that does not come nearer",
     }
     SECTION("two sheets that fly together, faster than the room between them a part") {
         const Flown flown = fly({sheetAt({0, 0, 0}, {0, 300, 0}), sheetAt({0.7, 0.1, 0.3}, {0, 300, 0})}, 40);
-        // TODO(refactor/solver): the planes stand still, so the one behind is held to the room between them each part.
-        // The step takes the ways in the frame that goes with the cloth; this is what it is for.
-        EXPECT((flown.met == nothingMet), "nothing goes through");
-        EXPECT((flown.shortened.particlesShortened > 0), "the one behind is held back, with planes that stand still");
+        EXPECT((flown.shortened.particlesShortened == 0), "no way is shortened");
+        EXPECT((std::abs(flown.pieces[0].positions[0].y - 50.0) < 1e-9), "the one behind is where its speed takes it");
+    }
+    SECTION("and the one ahead stops at once") {
+        std::vector<Piece> sheets{sheetAt({0, 0, 0}, {0, 300, 0}), sheetAt({0.7, 0.1, 0.3}, {0, 300, 0})};
+        sheets[1].stopsAfterParts = 10;
+        const Flown flown = fly(sheets, 40);
+        EXPECT((flown.met == nothingMet), "the one behind does not go through it");
+        EXPECT((std::abs(flown.pieces[1].positions[0].y - (0.1 + 300.0 * 10 / 240)) < 1e-9), "and does not push it on: it stays where it stopped");
+        EXPECT((flown.nearest > 0.009 && flown.nearest < 0.02), "it comes as near to it as is safe");
+    }
+    SECTION("a sheet that is overtaken by a faster one") {
+        const Flown flown = fly({sheetAt({0, 0, 0}, {0, 400, 0}), sheetAt({0.7, 1, 0.3}, {0, 300, 0})}, 40);
+        EXPECT((flown.met == nothingMet), "the faster does not go through it");
+        EXPECT((std::abs(flown.pieces[1].positions[0].y - (1 + 300.0 * 40 / 240)) < 1e-9), "the slower is where its speed takes it");
+        EXPECT((flown.pieces[0].positions[0].y > flown.pieces[1].positions[0].y - 0.02), "and the faster is close behind it");
     }
     SECTION("two sheets that part") {
         const Flown flown = fly({sheetAt({0, 0, 0}, {0, -300, 0}), sheetAt({0.7, 0.02, 0.3}, {0, 300, 0})}, 10);

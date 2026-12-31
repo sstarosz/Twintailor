@@ -44,6 +44,48 @@ Vec3 acrossOf(const PairToProtect& pair,
 
 }  // namespace
 
+void Protection::findWhatAllGo(std::span<const PairToProtect> pairs,
+                               std::span<const SurfaceThatMoves> surfaces) {
+    m_groupOf.resize(surfaces.size());
+    for (uint32_t s = 0; s < surfaces.size(); ++s) {
+        m_groupOf[s] = s;
+    }
+    const auto groupOf = [&](uint32_t surface) {
+        while (m_groupOf[surface] != surface) {
+            surface = m_groupOf[surface] = m_groupOf[m_groupOf[surface]];
+        }
+        return surface;
+    };
+    for (const PairToProtect& pair : pairs) {
+        if (const uint32_t one = groupOf(pair.surfaceA), other = groupOf(pair.surfaceB); one != other) {
+            m_groupOf[std::max(one, other)] = std::min(one, other);
+        }
+    }
+    // The way of a group: where its particles go on average, and as far that way as the one that goes least. So no
+    // particle is taken farther than it was to go, and one that stands still, or is held, has the others stand.
+    m_sumOfGroup.assign(surfaces.size(), Vec3{});
+    for (uint32_t s = 0; s < surfaces.size(); ++s) {
+        Vec3& sum = m_sumOfGroup[groupOf(s)];
+        for (const Vec3& move : surfaces[s].movesInOut) {
+            sum = sum + move;
+        }
+    }
+    m_leastOfGroup.assign(surfaces.size(), 1e300);
+    for (uint32_t s = 0; s < surfaces.size(); ++s) {
+        const uint32_t group = groupOf(s);
+        const double size = length(m_sumOfGroup[group]);
+        for (const Vec3& move : surfaces[s].movesInOut) {
+            m_leastOfGroup[group] = std::min(m_leastOfGroup[group], size > 0.0 ? dot(move, m_sumOfGroup[group]) / size : 0.0);
+        }
+    }
+    m_allGo.resize(surfaces.size());
+    for (uint32_t s = 0; s < surfaces.size(); ++s) {
+        const uint32_t group = groupOf(s);
+        const double size = length(m_sumOfGroup[group]), least = m_leastOfGroup[group];
+        m_allGo[s] = size > 0.0 && least > 0.0 && least < 1e300 ? m_sumOfGroup[group] * (least / size) : Vec3{};
+    }
+}
+
 MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
                                    std::span<const SurfaceThatMoves> surfaces,
                                    double neverNearerThan,
@@ -52,10 +94,14 @@ MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
     for (std::size_t s = 0; s < surfaces.size(); ++s) {
         m_wayLeft[s].assign(surfaces[s].positions.size(), 1.0);
     }
+    findWhatAllGo(pairs, surfaces);
     MovesShortened shortened;
     for (const PairToProtect& pair : pairs) {
         const SurfaceThatMoves& a = surfaces[pair.surfaceA];
         const SurfaceThatMoves& b = surfaces[pair.surfaceB];
+        const Vec3 allGo = m_allGo[pair.surfaceA];  // of B too: a pair is of one group
+        const auto goesOfA = [&](uint32_t particle) { return a.movesInOut[particle] - allGo; };
+        const auto goesOfB = [&](uint32_t particle) { return b.movesInOut[particle] - allGo; };
         const Vec3 between = fromBToAOf(pair, a.positions, b.positions);
         const double nearest = length(between);
         if (!(nearest > 0.0)) {
@@ -98,9 +144,9 @@ MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
             way.room = shareOfRoomTaken * std::max(nearestOfA - farthestOfB - safe, 0.0);
             for (std::size_t i = 0; i < pair.particles.size(); ++i) {
                 if (i < ofA) {
-                    way.aGoes = std::max(way.aGoes, -dot(a.movesInOut[pair.particles[i]], way.fromBToA));
+                    way.aGoes = std::max(way.aGoes, -dot(goesOfA(pair.particles[i]), way.fromBToA));
                 } else {
-                    way.bGoes = std::max(way.bGoes, dot(b.movesInOut[pair.particles[i]], way.fromBToA));
+                    way.bGoes = std::max(way.bGoes, dot(goesOfB(pair.particles[i]), way.fromBToA));
                 }
             }
             return way;
@@ -137,7 +183,7 @@ MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
         for (std::size_t i = 0; i < pair.particles.size(); ++i) {
             const bool isOfA = i < ofA;
             const uint32_t particle = pair.particles[i];
-            const double goes = isOfA ? -dot(a.movesInOut[particle], fromBToA) : dot(b.movesInOut[particle], fromBToA);
+            const double goes = isOfA ? -dot(goesOfA(particle), fromBToA) : dot(goesOfB(particle), fromBToA);
             const double mayGo = room * (isOfA ? aGoes : bGoes) / (aGoes + bGoes);
             if (goes > mayGo) {
                 double& wayLeft = m_wayLeft[isOfA ? pair.surfaceA : pair.surfaceB][particle];
@@ -151,8 +197,9 @@ MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
         for (std::size_t k = 0; k < m_wayLeft[s].size(); ++k) {
             if (const double wayLeft = m_wayLeft[s][k]; wayLeft < 1.0) {
                 Vec3& move = surfaces[s].movesInOut[k];
-                const double cut = length(move) * (1.0 - wayLeft);
-                move = move * wayLeft;
+                const Vec3 ofItsOwn = move - m_allGo[s];
+                const double cut = length(ofItsOwn) * (1.0 - wayLeft);
+                move = m_allGo[s] + ofItsOwn * wayLeft;
                 ++shortened.particlesShortened;
                 shortened.largestCut = std::max(shortened.largestCut, cut);
                 shortened.cutOfAll += cut;

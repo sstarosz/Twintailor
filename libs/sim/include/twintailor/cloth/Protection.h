@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <vector>
 
@@ -34,6 +35,9 @@ struct MovesShortened {
 //
 // The plane of a pair is across the line between its two nearest places. Where that shortens a way, another plane that
 // has the two on its two sides is taken if it leaves more, so that cloth may go along cloth.
+//
+// Surfaces that a pair joins are a group. What all particles of a group go alike is left to them, and only the rest of a
+// way is shortened: cloth that flies together is not held by the room between it.
 class Protection {
 public:
     // O(pairs + particles). Asks for memory only while the surfaces get more particles.
@@ -43,6 +47,13 @@ public:
                            double shareOfRoomTaken);
 
 private:
+    void findWhatAllGo(std::span<const PairToProtect> pairs,
+                       std::span<const SurfaceThatMoves> surfaces);
+
+    std::vector<uint32_t> m_groupOf;     // of each surface: a surface of its group with a lower number, or itself
+    std::vector<Vec3> m_allGo;           // of each surface: cm, the way that every particle of its group goes at least
+    std::vector<Vec3> m_sumOfGroup;      // of the ways of its particles, at the lowest surface of the group
+    std::vector<double> m_leastOfGroup;  // cm, the least that a particle of it goes along that sum
     std::vector<std::vector<double>> m_wayLeft;  // of each particle of each surface: how much of its way, 0 to 1
 };
 
