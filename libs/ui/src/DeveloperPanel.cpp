@@ -36,6 +36,8 @@ const std::array<QColor, cloth::stepParts> partColours{
     QColor{57, 197, 187},   // Ground
     QColor{160, 130, 230},  // Sewing
     QColor{233, 99, 131},   // Repair
+    QColor{120, 200, 120},  // NearCloth
+    QColor{240, 140, 90},   // ClothOnCloth
     QColor{130, 134, 142},  // Rest
 };
 

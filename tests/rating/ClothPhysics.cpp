@@ -138,6 +138,9 @@ struct Case {
     std::array<double, cloth::stepParts> partMilliseconds{};
     double farthestOffAtLimit = 0.0, farthestOffAtLimitAtEnd = 0.0;
     double lastSolveAtLimit = 0.0;  // s: the cloth's time when a solve last stopped at the limit; 0 when none did
+    // Cloth on cloth: the contacts that press after the last step, the solves a step needed more for their pressure on
+    // average, and the small steps that ended with it unsettled, over all steps.
+    double contactsPressing = 0.0, solvesForPressure = 0.0, partsWithPressureUnsettled = 0.0;
     // The search for cloth near cloth, in a step on average: its time, the pairs it measured, those that see each other
     // and those nearer than their fabrics need; and the most any pair ever was nearer than that, in mm.
     double searchMilliseconds = 0.0, pairsMeasured = 0.0, pairsNear = 0.0, pairsTooNear = 0.0, deepestInThickness = 0.0;
@@ -304,6 +307,9 @@ public:
             if (m_last.lengthSolvesAtLimit > 0) {
                 m_into.lastSolveAtLimit = m_last.seconds;
             }
+            m_into.contactsPressing = static_cast<double>(m_last.contactsPressing);
+            m_forPressure += m_last.solvesForPressure;
+            m_into.partsWithPressureUnsettled += m_last.partsWithPressureUnsettled;
             for (std::size_t part = 0; part < m_parts.size(); ++part) {
                 m_parts[part] += m_last.milliseconds[part];
             }
@@ -325,6 +331,7 @@ public:
         m_into.solvesAtLimit = 100.0 * static_cast<double>(m_solvesAtLimit) / static_cast<double>(std::max(1LL, m_solves));
         m_into.particleCount = m_last.particles;
         m_into.solvesAStep = static_cast<double>(m_solves) / m_taken;
+        m_into.solvesForPressure = static_cast<double>(m_forPressure) / m_taken;
         for (std::size_t part = 0; part < m_parts.size(); ++part) {
             m_into.partMilliseconds[part] = m_parts[part] / m_taken;
         }
@@ -508,6 +515,7 @@ private:
     std::size_t m_pairsMeasured = 0, m_pairsNear = 0, m_pairsTooNear = 0, m_trianglesMet = 0, m_trianglesInOpenCloth = 0;
     std::array<double, cloth::NearCloth::stages> m_stages{};
     std::array<double, cloth::stepParts> m_parts{};
+    long long m_forPressure = 0;
     std::size_t m_count = 0, m_most = 0;
     bool m_newestOnly = false;                 // the last frame is there only as the newest
     std::vector<std::size_t> m_firstTriangle;  // of each panel, in the case's triangles
@@ -1598,7 +1606,8 @@ Case solveCost(Baseline of,
         made.asked.push_back({std::move(what), 0, got, 1, unit, false, false, 0.0, why});
     };
     say("time of a step", made.milliseconds, "ms");
-    for (const cloth::StepPart part : {cloth::StepPart::Lengths, cloth::StepPart::Ground, cloth::StepPart::NearCloth}) {
+    for (const cloth::StepPart part :
+         {cloth::StepPart::Lengths, cloth::StepPart::Ground, cloth::StepPart::NearCloth, cloth::StepPart::ClothOnCloth}) {
         say("of that, " + std::string(cloth::nameOf(part)), made.partMilliseconds[static_cast<std::size_t>(part)], "ms");
     }
     say("times the lengths are solved in a step", made.solvesAStep, "");
@@ -1607,6 +1616,11 @@ Case solveCost(Baseline of,
     say("farthest such a solve left a particle off, ever", made.farthestOffAtLimit, "mm");
     say("and in the last step", made.farthestOffAtLimitAtEnd, "mm");
     say("when a solve last stopped at the limit", made.lastSolveAtLimit, "s");
+    say("contacts that press, at the end", made.contactsPressing, "");
+    say("of the solves in a step, those for the pressure between cloths", made.solvesForPressure, "");
+    say("small steps that ended with the pressure unsettled", made.partsWithPressureUnsettled, "");
+    say("most that any cloth was nearer to cloth than their fabrics need", made.deepestInThickness, "mm");
+    say("speed of the fastest particle at the end", bench.fastest(), "cm/s");
     return made;
 }
 

@@ -721,7 +721,9 @@ void pullsOnNodes(PatternGrid& grid,
                 }
             });
         };
-        const Symmetric3& own = cloth.stretch.holding[k];  // half of it: it is added as it is and turned
+        Symmetric3 own = cloth.stretch.holding[k];  // half of it: it is added as it is and turned
+        const Symmetric3& held = cloth.stretch.heldByContact[k];
+        own.xx += held.xx, own.xy += held.xy, own.xz += held.xz, own.yy += held.yy, own.yz += held.yz, own.zz += held.zz;
         gather(k, alongPlanes({own.xx / 2.0, own.xy / 2.0, own.xz / 2.0, own.xy / 2.0, own.yy / 2.0, own.yz / 2.0, own.xz / 2.0,
                                own.yz / 2.0, own.zz / 2.0},
                               k, k));
@@ -1254,85 +1256,235 @@ void makeGridsReady(JoinedPanels& cloth) {
 // seams join are one cloth: at a shut seam the triangles of both hang on the same particles, and the thread of an open
 // one is in the equations as any other pull.
 // It starts from the moves of the step before, and goes on until no particle is off by more than the tolerance.
-// Each iteration is O(particles + triangles).
+// Each iteration is O(particles + triangles + contacts).
 struct LengthSolve {
     int iterations = 0;
     double farthestOff = 0.0_cm;  // of any particle, when it stopped
 };
-LengthSolve keepLengths(JoinedPanels& cloth,
-                std::span<const Vec3> asPartBegan,
-                const SolverSettings& settings) {
-    StretchSolve& solve = cloth.stretch;
-    const std::size_t count = cloth.positions.size();
-    // A particle on a plane is moved to it, and from there on only along it.
-    for (HeldOnPlane& held : solve.onPlanes) {
-        Vec3& move = solve.moves[held.particle];
-        move = move + held.plane.normal * (held.plane.level - dot(held.plane.normal, cloth.positions[held.particle] + move));
-        held.left = 0.0;
-    }
-    // What is left: the pulls of the cloth as the part begins, and what a particle's weight times its fall asks for,
-    // less what the fall and the moves so far change of the pulls. A held particle's fall is the way its hand takes it.
-    for (std::size_t k = 0; k < count; ++k) {
-        solve.direction[k] = cloth.positions[k] - asPartBegan[k] + solve.moves[k];
-    }
-    changeOfPulls(solve.changed, solve.direction, cloth);
-    addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
-    for (std::size_t k = 0; k < count; ++k) {
-        solve.left[k] = solve.pulled[k] + (cloth.positions[k] - asPartBegan[k]) * cloth.masses[k] - solve.changed[k];
-    }
-    for (const HeldOnPlane& held : solve.onPlanes) {
-        solve.left[held.particle] =
-            solve.left[held.particle] - alongPlane(asPartBegan[held.particle] - held.gripsAt, held.plane.normal) * held.grip;
-    }
-    for (std::size_t k = 0; k < count; ++k) {
-        if (cloth.inverseMasses[k] <= 0.0) {
-            solve.left[k] = {};
+
+std::span<const Vec3> asPartBegan(const JoinedPanels& cloth,
+                                  int part) {
+    return part == 0 ? cloth.positionsBefore : cloth.positionsAsPartBegan;
+}
+
+// How far the two places of a contact are apart, less what their fabrics need: where the particles are with the moves
+// of the solve so far. Under 0: nearer than they need. O(1).
+double apartOf(const ClothContact& contact,
+               std::span<const JoinedPanels> cloths) {
+    double apart = -contact.thicknessLessUnmoved;
+    for (std::size_t i = 0; i < 4; ++i) {
+        if (contact.cloths[i] != ClothContact::doesNotMove) {
+            const JoinedPanels& cloth = cloths[contact.cloths[i]];
+            const uint32_t k = contact.particles[i];
+            apart += contact.shares[i] * dot(contact.fromBToA, cloth.positions[k] + cloth.stretch.moves[k]);
         }
     }
+    return apart;
+}
+
+// The cloth that presses on a particle holds it too, along the way it presses: that is in how easily the particle is
+// moved alone, for the contacts that press in this solve. O(those + particles that were or are in one).
+void aloneInContact(std::span<JoinedPanels> cloths,
+                    std::span<const uint32_t> group,
+                    std::span<const ClothContact> pressing) {
+    for (const uint32_t which : group) {
+        StretchSolve& solve = cloths[which].stretch;
+        for (const uint32_t k : solve.inContact) {
+            solve.alone[k] = inverseOf(solve.holding[k]);
+            solve.heldByContact[k] = {};
+        }
+        solve.inContact.clear();
+    }
+    for (const ClothContact& contact : pressing) {
+        const Vec3 n = contact.fromBToA;
+        for (std::size_t i = 0; i < 4; ++i) {
+            if (contact.cloths[i] == ClothContact::doesNotMove) {
+                continue;
+            }
+            StretchSolve& solve = cloths[contact.cloths[i]].stretch;
+            const uint32_t k = contact.particles[i];
+            Symmetric3& held = solve.heldByContact[k];
+            if (held.xx + held.yy + held.zz <= 0.0) {
+                solve.inContact.push_back(k);
+            }
+            const double holds = contact.stiffness * contact.shares[i] * contact.shares[i];
+            held.xx += holds * n.x * n.x, held.xy += holds * n.x * n.y, held.xz += holds * n.x * n.z;
+            held.yy += holds * n.y * n.y, held.yz += holds * n.y * n.z, held.zz += holds * n.z * n.z;
+        }
+    }
+    for (const uint32_t which : group) {
+        StretchSolve& solve = cloths[which].stretch;
+        for (const uint32_t k : solve.inContact) {
+            Symmetric3 all = solve.holding[k];
+            const Symmetric3& held = solve.heldByContact[k];
+            all.xx += held.xx, all.xy += held.xy, all.xz += held.xz, all.yy += held.yy, all.yz += held.yz, all.zz += held.zz;
+            solve.alone[k] = inverseOf(all);
+        }
+    }
+}
+
+// What a contact adds to the vectors of its particles: `by` along the way it presses, to each by its share. Nothing to
+// a particle that nothing moves. O(1).
+void addAlongContact(std::span<JoinedPanels> cloths,
+                     const ClothContact& contact,
+                     double by,
+                     std::vector<Vec3> StretchSolve::* vectors) {
+    for (std::size_t i = 0; i < 4; ++i) {
+        if (contact.cloths[i] != ClothContact::doesNotMove) {
+            JoinedPanels& cloth = cloths[contact.cloths[i]];
+            const uint32_t k = contact.particles[i];
+            if (cloth.inverseMasses[k] > 0.0) {
+                (cloth.stretch.*vectors)[k] = (cloth.stretch.*vectors)[k] + contact.fromBToA * (by * contact.shares[i]);
+            }
+        }
+    }
+}
+
+// The cloths of `group` are solved together, with the contacts between them and in them: a contact presses in this
+// solve if it does with the moves the solve starts from. Then it holds its two places apart as a spring of its
+// stiffness does, and pushes with its pressure besides. Which contacts press, how hard and which way stays as it is
+// until the solve ends: the pressure is another only between two solves (pressuresChange).
+LengthSolve keepLengths(std::span<JoinedPanels> cloths,
+                        std::span<const uint32_t> group,
+                        std::span<ClothContact> contacts,
+                        int part,
+                        const SolverSettings& settings) {
+    for (const uint32_t which : group) {
+        JoinedPanels& cloth = cloths[which];
+        const std::span<const Vec3> began = asPartBegan(cloth, part);
+        StretchSolve& solve = cloth.stretch;
+        const std::size_t count = cloth.positions.size();
+        // A particle on a plane is moved to it, and from there on only along it.
+        for (HeldOnPlane& held : solve.onPlanes) {
+            Vec3& move = solve.moves[held.particle];
+            move = move + held.plane.normal * (held.plane.level - dot(held.plane.normal, cloth.positions[held.particle] + move));
+            held.left = 0.0;
+        }
+        // What is left: the pulls of the cloth as the part begins, and what a particle's weight times its fall asks for,
+        // less what the fall and the moves so far change of the pulls. A held particle's fall is the way its hand takes it.
+        for (std::size_t k = 0; k < count; ++k) {
+            solve.direction[k] = cloth.positions[k] - began[k] + solve.moves[k];
+        }
+        changeOfPulls(solve.changed, solve.direction, cloth);
+        addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
+        for (std::size_t k = 0; k < count; ++k) {
+            solve.left[k] = solve.pulled[k] + (cloth.positions[k] - began[k]) * cloth.masses[k] - solve.changed[k];
+        }
+        for (const HeldOnPlane& held : solve.onPlanes) {
+            solve.left[held.particle] =
+                solve.left[held.particle] - alongPlane(began[held.particle] - held.gripsAt, held.plane.normal) * held.grip;
+        }
+        for (std::size_t k = 0; k < count; ++k) {
+            if (cloth.inverseMasses[k] <= 0.0) {
+                solve.left[k] = {};
+            }
+        }
+    }
+    // Those that press come first, so that an iteration goes over them alone.
+    const auto pressing = std::span(contacts.begin(), std::partition(contacts.begin(), contacts.end(), [&](ClothContact& contact) {
+        const double pushes = contact.pressure - contact.stiffness * apartOf(contact, cloths);
+        contact.presses = pushes > 0.0;
+        if (contact.presses) {
+            addAlongContact(cloths, contact, pushes, &StretchSolve::left);
+        }
+        return contact.presses;
+    }));
+    aloneInContact(cloths, group, pressing);
     const double tolerance = settings.lengthTolerance * settings.lengthTolerance;
     double before = 0.0;
     for (int iterations = 0;; ++iterations) {
-        leaveToPlanes(solve.left, solve.onPlanes);
-        if (iterations == 0 && isInBalance(cloth, tolerance)) {
+        bool inBalance = iterations == 0;
+        for (const uint32_t which : group) {
+            JoinedPanels& cloth = cloths[which];
+            leaveToPlanes(cloth.stretch.left, cloth.stretch.onPlanes);
+            inBalance = inBalance && isInBalance(cloth, tolerance);
+        }
+        if (inBalance) {
             return {};
         }
-        if (settings.lengthPreconditioner == Preconditioner::Multigrid && !solve.gridsReady) {
-            makeGridsReady(cloth);
-        }
-        precondition(cloth, settings.lengthPreconditioner);
-        keepOnPlanes(solve.preconditioned, solve.onPlanes);
         // cm²: how far what is left would still take a particle, as near as the preconditioner can tell. As if nothing but
         // its weight held it, it would be 20 to 60 times as far, and the solve would go on long after the cloth is where it
         // goes.
         double offMost = 0.0;
         double now = 0.0;
-        for (std::size_t k = 0; k < count; ++k) {
-            now += dot(solve.left[k], solve.preconditioned[k]);
-            offMost = std::max(offMost, dot(solve.preconditioned[k], solve.preconditioned[k]));
+        for (const uint32_t which : group) {
+            JoinedPanels& cloth = cloths[which];
+            StretchSolve& solve = cloth.stretch;
+            if (settings.lengthPreconditioner == Preconditioner::Multigrid && !solve.gridsReady) {
+                makeGridsReady(cloth);
+            }
+            precondition(cloth, settings.lengthPreconditioner);
+            keepOnPlanes(solve.preconditioned, solve.onPlanes);
+            for (std::size_t k = 0; k < solve.left.size(); ++k) {
+                now += dot(solve.left[k], solve.preconditioned[k]);
+                offMost = std::max(offMost, dot(solve.preconditioned[k], solve.preconditioned[k]));
+            }
         }
         if (offMost <= tolerance || iterations >= settings.mostLengthIterations || now <= 0.0) {
             return {iterations, std::sqrt(offMost)};
         }
         const double turn = iterations == 0 ? 0.0 : now / before;
-        for (std::size_t k = 0; k < count; ++k) {
-            solve.direction[k] = solve.preconditioned[k] + solve.direction[k] * turn;
-        }
         before = now;
-        changeOfPulls(solve.changed, solve.direction, cloth);
-        addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
+        for (const uint32_t which : group) {
+            JoinedPanels& cloth = cloths[which];
+            StretchSolve& solve = cloth.stretch;
+            for (std::size_t k = 0; k < solve.left.size(); ++k) {
+                solve.direction[k] = solve.preconditioned[k] + solve.direction[k] * turn;
+            }
+            changeOfPulls(solve.changed, solve.direction, cloth);
+            addChangeOfGrips(solve.changed, solve.direction, solve.onPlanes);
+        }
+        for (const ClothContact& contact : pressing) {
+            double apart = 0.0;
+            for (std::size_t i = 0; i < 4; ++i) {
+                if (contact.cloths[i] != ClothContact::doesNotMove) {
+                    apart += contact.shares[i] * dot(contact.fromBToA, cloths[contact.cloths[i]].stretch.direction[contact.particles[i]]);
+                }
+            }
+            addAlongContact(cloths, contact, contact.stiffness * apart, &StretchSolve::changed);
+        }
         double along = 0.0;
-        for (std::size_t k = 0; k < count; ++k) {
-            along += dot(solve.direction[k], solve.changed[k]);
+        for (const uint32_t which : group) {
+            const StretchSolve& solve = cloths[which].stretch;
+            for (std::size_t k = 0; k < solve.left.size(); ++k) {
+                along += dot(solve.direction[k], solve.changed[k]);
+            }
         }
         if (along <= 0.0) {
             return {iterations, std::sqrt(offMost)};
         }
         const double far = before / along;
-        for (std::size_t k = 0; k < count; ++k) {
-            solve.moves[k] = solve.moves[k] + solve.direction[k] * far;
-            solve.left[k] = solve.left[k] - solve.changed[k] * far;
+        for (const uint32_t which : group) {
+            StretchSolve& solve = cloths[which].stretch;
+            for (std::size_t k = 0; k < solve.left.size(); ++k) {
+                solve.moves[k] = solve.moves[k] + solve.direction[k] * far;
+                solve.left[k] = solve.left[k] - solve.changed[k] * far;
+            }
         }
     }
+}
+
+// Between two solves. A contact that pressed in the last solve held its two places as a spring does, so it may have
+// pulled where it should let go: its pressure becomes what it pushed with, and nothing where it pulled. One that did not
+// press had no part in the solve, so what it would push with now is no pressure yet: it presses in the next solve.
+// Whether a pressure is another by more than moves the two places by `tolerance`, or a contact presses that did not, or
+// pulled: then the lengths are solved again. O(contacts).
+bool pressuresChange(std::span<ClothContact> contactsInOut,
+                     std::span<const JoinedPanels> cloths,
+                     double tolerance) {
+    bool changed = false;
+    for (ClothContact& contact : contactsInOut) {
+        const double pushes = contact.pressure - contact.stiffness * apartOf(contact, cloths);
+        const double least = contact.stiffness * tolerance;
+        if (contact.presses) {
+            const double next = std::max(0.0, pushes);
+            changed = changed || std::abs(next - contact.pressure) > least || pushes < -least;
+            contact.pressure = next;
+        } else {
+            changed = changed || pushes > least;
+        }
+    }
+    return changed;
 }
 
 // What the solve of the lengths moves a particle by, its speed gains too. O(particles).
@@ -1396,117 +1548,113 @@ void addTime(Diagnostics& stepInOut,
 }
 
 // The particle a hand has taken, and where the hand is at the end of the step.
-struct LedByHand {
-    uint32_t particle = 0;
-    Vec3 to;
+// What of the floor and the avatar a cloth can reach in a step.
+struct Reach {
+    double mostFall = 0.0_cm;
+    bool floor = false, planes = false;
 };
-
-// Moves the particles of a cloth as their speed, their weight and the air take them in deltaTime, and keeps the cloth's
-// lengths, with the particles that reach the floor held on it. It reads where they were (`cloth.positionsBefore`) and
-// writes where they are: nothing is copied.
-// Weight and air by the midpoint rule: what works on them is looked at where they are half a part on, which is exact
-// to a thousandth of a fall. In each part of the step (SolverSettings::smallSteps) it goes
-//   over the triangles twice for the air, where the particles are and where they are half a part on, once for
-//                                   how they are strained and once for how they pull (fillPulls),
-//   over the pairs of particles once in each iteration of the cloth's lengths (keepLengths),
-//   over the particles three times: to half a part on, to the end, and by what the solve moves them; with the floor
-//                                   in reach twice more, for what it holds, and the lengths are solved again each
-//                                   time that changes (SolverSettings::mostPlaneRounds).
-void moveParticles(JoinedPanels& cloth,
-                   const Environment& environment,
-                   const SolverSettings& settings,
-                   const std::optional<LedByHand>& led,
-                   Diagnostics& stepInOut) {
-    const double deltaTime = settings.deltaTime;
-    const std::size_t count = cloth.positions.size();
-    const int parts = partsOfAStep(cloth.fastestSpeed, cloth.lightestFabric, environment, settings);
-    const double part = deltaTime / parts;
-    const Vec3 gravity = environment.gravity;
-    const double floorLevel = environment.ground.height + environment.ground.clearance;
+Reach reachOf(const JoinedPanels& cloth,
+              const Environment& environment,
+              double deltaTime) {
     // No particle comes further in a step than twice the way of the fastest one that also falls freely.
-    const double mostFall = 2.0 * (cloth.fastestSpeed + length(gravity) * deltaTime) * deltaTime;
-    const bool floorInReach = environment.ground.enabled && cloth.lowestHeight - mostFall < floorLevel;
-    const bool planesInReach =
-        floorInReach || std::ranges::any_of(environment.colliders, [](const Collider& each) { return each.enabled && each.geometry; });
+    const double mostFall = 2.0 * (cloth.fastestSpeed + length(environment.gravity) * deltaTime) * deltaTime;
+    const bool floor =
+        environment.ground.enabled && cloth.lowestHeight - mostFall < environment.ground.height + environment.ground.clearance;
+    return {mostFall, floor,
+            floor || std::ranges::any_of(environment.colliders, [](const Collider& each) { return each.enabled && each.geometry; })};
+}
+
+// A part of a step begins for a cloth: its particles go as their speed, their weight and the air take them in `seconds`,
+// by the midpoint rule: what works on them is looked at where they are half a part on, which is exact to a thousandth of
+// a fall. Then the planes they may not go through are found, and the pulls of the cloth where it is as the part begins.
+// It goes over the triangles twice for the air, once for how they are strained and once for how they pull (fillPulls),
+// and over the particles twice.
+void beginPart(JoinedPanels& cloth,
+               int p,
+               int parts,
+               double seconds,
+               const Environment& environment,
+               const SolverSettings& settings,
+               const std::optional<Vec3>& handAt,
+               Diagnostics& stepInOut,
+               std::chrono::steady_clock::time_point& clock) {
+    const std::size_t count = cloth.positions.size();
+    const Vec3 gravity = environment.gravity;
+    if (p > 0) {
+        std::swap(cloth.positions, cloth.positionsAsPartBegan);  // no copy
+    }
+    const std::span<const Vec3> from = asPartBegan(cloth, p);
+    gatherAirPushes(cloth.airPushes, from, cloth.velocities, cloth.triangles, environment.air);
+    for (std::size_t k = 0; k < count; ++k) {
+        cloth.midVelocities[k] =
+            cloth.velocities[k] +
+            accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], cloth.velocities[k], seconds / 2.0) * (seconds / 2.0);
+        cloth.midPositions[k] = from[k] + cloth.velocities[k] * (seconds / 2.0);
+    }
+    gatherAirPushes(cloth.airPushes, cloth.midPositions, cloth.midVelocities, cloth.triangles, environment.air);
+    for (std::size_t k = 0; k < count; ++k) {
+        cloth.positions[k] = from[k] + cloth.midVelocities[k] * seconds;
+        cloth.velocities[k] = cloth.velocities[k] +
+                              accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], cloth.midVelocities[k], seconds) * seconds;
+    }
+    const bool led = cloth.inHand && handAt;
+    if (led) {
+        // The hand goes its way evenly through the step, as far in each part as in any other: all of it in the
+        // first part would be a jerk at several times its speed, which throws the cloth.
+        const Vec3 began = cloth.positionsBefore[*cloth.inHand];
+        cloth.positions[*cloth.inHand] = began + (*handAt - began) * (static_cast<double>(p + 1) / parts);
+    }
+    addTime(stepInOut, StepPart::WeightAndAir, clock);
+    if (const Reach reach = reachOf(cloth, environment, settings.deltaTime); reach.planes) {
+        const bool someAreUnder = findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.leavesBy, environment, reach.floor,
+                                                    reach.mostFall, settings.planeTolerance);
+        cloth.someAreUnder = p == 0 ? someAreUnder : cloth.someAreUnder;
+        heldFollowPlanes(cloth.stretch.onPlanes, cloth.stretch.nearestPlanes);
+        if (led) {
+            cloth.positions[*cloth.inHand] = keptOutByPlane(cloth.positions[*cloth.inHand], cloth.stretch.nearestPlanes[*cloth.inHand]);
+        }
+    } else {
+        cloth.stretch.onPlanes.clear();
+        cloth.someAreUnder = false;
+    }
+    addTime(stepInOut, StepPart::Ground, clock);
+    // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its
+    // pulls are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would
+    // fall to, the cloth beside a held particle is strained by the whole fall, far from anything the equations are
+    // right for.
+    // TODO(refactor/solver): the threads are not damped yet. Damped as the bends are, the solve of a large cloth
+    // needs 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
+    drawThreads(cloth, from, settings, seconds);
+    strainTriangles(cloth, from, seconds);
+    bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
+    fillPulls(cloth, seconds);
+    particlesAlone(cloth.stretch, cloth.masses);
+    addTime(stepInOut, StepPart::Lengths, clock);
+}
+
+// After a solve: whether the floor, the avatar or their friction hold the cloth otherwise than the solve took them to.
+bool planesChange(JoinedPanels& cloth,
+                  const Environment& environment,
+                  const SolverSettings& settings) {
+    std::vector<HeldOnPlane>& held = cloth.stretch.onPlanes;
+    const bool letGo = planesLetGo(held, cloth.stretch.alone, settings.planeTolerance);
+    const bool gripped = gripsChange(held, cloth.positions, cloth.stretch.moves, cloth.inverseMasses, cloth.frictions, cloth.drawn,
+                                     settings.gripGives, settings.planeTolerance);
+    const bool more = reachOf(cloth, environment, settings.deltaTime).planes &&
+                      planesHoldMore(held, cloth.stretch.nearestPlanes, cloth.positions, cloth.stretch.moves, cloth.inverseMasses,
+                                     settings.planeTolerance);
+    return letGo || gripped || more;
+}
+
+// What a step leaves to be read of a cloth. O(particles).
+void endStep(JoinedPanels& cloth,
+             double seconds,
+             int parts,
+             Diagnostics& stepInOut) {
+    const std::size_t count = cloth.positions.size();
     double fastestSquared = 0.0;
     double largestSquared = 0.0;
     double sum = 0.0;  // not finite if a position is not
-    auto clock = std::chrono::steady_clock::now();
-    cloth.stretch.gridsReady = false;
-    for (int p = 0; p < parts; ++p) {
-        if (p > 0) {
-            std::swap(cloth.positions, cloth.positionsAsPartBegan);  // no copy
-        }
-        const std::span<const Vec3> from = p == 0 ? cloth.positionsBefore : cloth.positionsAsPartBegan;
-        gatherAirPushes(cloth.airPushes, from, cloth.velocities, cloth.triangles, environment.air);
-        for (std::size_t k = 0; k < count; ++k) {
-            cloth.midVelocities[k] =
-                cloth.velocities[k] +
-                accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], cloth.velocities[k], part / 2.0) * (part / 2.0);
-            cloth.midPositions[k] = from[k] + cloth.velocities[k] * (part / 2.0);
-        }
-        gatherAirPushes(cloth.airPushes, cloth.midPositions, cloth.midVelocities, cloth.triangles, environment.air);
-        for (std::size_t k = 0; k < count; ++k) {
-            cloth.positions[k] = from[k] + cloth.midVelocities[k] * part;
-            cloth.velocities[k] = cloth.velocities[k] +
-                                  accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], cloth.midVelocities[k], part) * part;
-        }
-        if (led) {
-            // The hand goes its way evenly through the step, as far in each part as in any other: all of it in the
-            // first part would be a jerk at several times its speed, which throws the cloth.
-            const Vec3 began = cloth.positionsBefore[led->particle];
-            cloth.positions[led->particle] = began + (led->to - began) * (static_cast<double>(p + 1) / parts);
-        }
-        addTime(stepInOut, StepPart::WeightAndAir, clock);
-        if (planesInReach) {
-            const bool someAreUnder = findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.leavesBy, environment, floorInReach,
-                                                        mostFall, settings.planeTolerance);
-            cloth.someAreUnder = p == 0 ? someAreUnder : cloth.someAreUnder;
-            heldFollowPlanes(cloth.stretch.onPlanes, cloth.stretch.nearestPlanes);
-            if (led) {
-                cloth.positions[led->particle] = keptOutByPlane(cloth.positions[led->particle], cloth.stretch.nearestPlanes[led->particle]);
-            }
-        } else {
-            cloth.stretch.onPlanes.clear();
-            cloth.someAreUnder = false;
-        }
-        addTime(stepInOut, StepPart::Ground, clock);
-        // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its
-        // pulls are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would
-        // fall to, the cloth beside a held particle is strained by the whole fall, far from anything the equations are
-        // right for.
-        // TODO(refactor/solver): the threads are not damped yet. Damped as the bends are, the solve of a large cloth
-        // needs 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
-        drawThreads(cloth, from, settings, part);
-        strainTriangles(cloth, from, part);
-        bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
-        fillPulls(cloth, part);
-        particlesAlone(cloth.stretch, cloth.masses);
-        for (int round = 0; round < settings.mostPlaneRounds; ++round) {
-            const LengthSolve solved = keepLengths(cloth, from, settings);
-            ++stepInOut.lengthSolves;
-            stepInOut.lengthIterations += solved.iterations;
-            if (solved.iterations >= settings.mostLengthIterations) {
-                ++stepInOut.lengthSolvesAtLimit;
-                stepInOut.farthestOffAtLimit = std::max(stepInOut.farthestOffAtLimit, solved.farthestOff);
-            }
-            addTime(stepInOut, StepPart::Lengths, clock);
-            std::vector<HeldOnPlane>& held = cloth.stretch.onPlanes;
-            const bool letGo = planesLetGo(held, cloth.stretch.alone, settings.planeTolerance);
-            const bool gripped = gripsChange(held, cloth.positions, cloth.stretch.moves, cloth.inverseMasses, cloth.frictions, cloth.drawn,
-                                             settings.gripGives, settings.planeTolerance);
-            const bool more = planesInReach && planesHoldMore(held, cloth.stretch.nearestPlanes, cloth.positions, cloth.stretch.moves,
-                                                              cloth.inverseMasses, settings.planeTolerance);
-            const bool others = letGo || gripped || more;
-            addTime(stepInOut, StepPart::Ground, clock);
-            if (!others) {
-                break;
-            }
-        }
-        moveBySolve(cloth, cloth.stretch.moves, part);
-        gripsFollow(cloth.stretch.onPlanes, cloth.positions, settings.gripGives);
-        addTime(stepInOut, StepPart::Lengths, clock);
-    }
     double lowestHeight = std::numeric_limits<double>::infinity();
     for (std::size_t k = 0; k < count; ++k) {
         const Vec3 position = cloth.positions[k];
@@ -1520,7 +1668,7 @@ void moveParticles(JoinedPanels& cloth,
     std::ranges::fill(cloth.squeezed, std::uint8_t{0});
     for (const HeldOnPlane& held : cloth.stretch.onPlanes) {
         // What is left along the normal is the push times part²; 1 Pa is 10 dyn/cm².
-        const double push = held.pressing() / (part * part);
+        const double push = held.pressing() / (seconds * seconds);
         cloth.pressedOn[held.particle] = static_cast<float>(push / cloth.areas[held.particle] * 0.1);
         cloth.squeezed[held.particle] = held.plane.squeezed ? 1 : 0;
         stepInOut.squeezed += held.plane.squeezed ? 1 : 0;
@@ -1532,6 +1680,86 @@ void moveParticles(JoinedPanels& cloth,
     stepInOut.smallSteps = std::max(stepInOut.smallSteps, parts);
     stepInOut.largestMove = std::max(stepInOut.largestMove, std::sqrt(largestSquared));
     stepInOut.finite = stepInOut.finite && std::isfinite(sum);
+}
+
+// Moves the particles of the cloths of a group in deltaTime, and keeps their lengths, with the particles that reach
+// the floor held on it and the cloth that is on cloth held off it. It reads where they were (`positionsBefore`) and
+// writes where they are: nothing is copied. All cloths of a group take the step in the same parts
+// (SolverSettings::smallSteps), as many as the one that needs the most.
+// In each part the lengths are solved, and solved again each time the floor, the avatar or the pressure between two
+// cloths come out otherwise than the solve took them to be (SolverSettings::mostPlaneRounds, mostPressureRounds). The
+// pressure between cloths starts at nothing in each part.
+void moveParticles(std::span<JoinedPanels> cloths,
+                   std::span<const uint32_t> group,
+                   std::span<ClothContact> contacts,
+                   const Environment& environment,
+                   const SolverSettings& settings,
+                   const std::optional<Vec3>& handAt,
+                   Diagnostics& stepInOut) {
+    int parts = 1;
+    for (const uint32_t which : group) {
+        parts = std::max(parts, partsOfAStep(cloths[which].fastestSpeed, cloths[which].lightestFabric, environment, settings));
+        cloths[which].stretch.gridsReady = false;
+    }
+    const double part = settings.deltaTime / parts;
+    auto clock = std::chrono::steady_clock::now();
+    for (int p = 0; p < parts; ++p) {
+        for (const uint32_t which : group) {
+            beginPart(cloths[which], p, parts, part, environment, settings, handAt, stepInOut, clock);
+        }
+        for (ClothContact& contact : contacts) {
+            contact.pressure = 0.0;
+        }
+        for (int round = 0;; ++round) {
+            const LengthSolve solved = keepLengths(cloths, group, contacts, p, settings);
+            ++stepInOut.lengthSolves;
+            stepInOut.lengthIterations += solved.iterations;
+            if (solved.iterations >= settings.mostLengthIterations) {
+                ++stepInOut.lengthSolvesAtLimit;
+                stepInOut.farthestOffAtLimit = std::max(stepInOut.farthestOffAtLimit, solved.farthestOff);
+            }
+            addTime(stepInOut, StepPart::Lengths, clock);
+            bool others = false;
+            for (const uint32_t which : group) {
+                others = planesChange(cloths[which], environment, settings) || others;
+            }
+            addTime(stepInOut, StepPart::Ground, clock);
+            const bool pressed = pressuresChange(contacts, cloths, settings.thicknessTolerance);
+            stepInOut.solvesForPressure += pressed ? 1 : 0;
+            addTime(stepInOut, StepPart::ClothOnCloth, clock);
+            if (!others && !pressed) {
+                break;
+            }
+            if (round + 1 >= (pressed ? settings.mostPressureRounds : settings.mostPlaneRounds)) {
+                stepInOut.partsWithPressureUnsettled += pressed ? 1 : 0;
+                break;
+            }
+        }
+        for (const uint32_t which : group) {
+            JoinedPanels& cloth = cloths[which];
+            moveBySolve(cloth, cloth.stretch.moves, part);
+            gripsFollow(cloth.stretch.onPlanes, cloth.positions, settings.gripGives);
+        }
+        addTime(stepInOut, StepPart::Lengths, clock);
+    }
+    for (const uint32_t which : group) {
+        endStep(cloths[which], part, parts, stepInOut);
+    }
+    for (const ClothContact& contact : contacts) {
+        if (contact.pressure > 0.0) {
+            const double push = contact.pressure / (part * part);  // dyn
+            ++stepInOut.contactsPressing;
+            stepInOut.clothPressesOnCloth += push;
+            for (std::size_t i = 0; i < 4; ++i) {
+                if (contact.cloths[i] != ClothContact::doesNotMove) {
+                    JoinedPanels& cloth = cloths[contact.cloths[i]];
+                    const uint32_t k = contact.particles[i];
+                    cloth.pressedOn[k] += static_cast<float>(push * std::abs(contact.shares[i]) / cloth.areas[k] * 0.1);
+                }
+            }
+        }
+    }
+    addTime(stepInOut, StepPart::ClothOnCloth, clock);
 }
 
 // Whether a thread between two particles has anything to pull. O(1).
@@ -1685,6 +1913,8 @@ void leaveOutParticles(JoinedPanels& cloth) {
             cloth.midPositions, cloth.midVelocities, cloth.airPushes, cloth.stretch.moves, cloth.stretch.pulled, cloth.stretch.holding,
             cloth.stretch.alone, cloth.stretch.left, cloth.stretch.preconditioned, cloth.stretch.direction, cloth.stretch.changed,
             cloth.stretch.nearestPlanes);
+    cloth.stretch.inContact.clear();
+    cloth.stretch.heldByContact.assign(kept, {});
     std::ranges::fill(cloth.shareOfPoint, 0.0);
     for (uint32_t& particle : cloth.particleOfPoint) {
         particle = newNumber[particle];
@@ -1784,7 +2014,8 @@ std::string_view nameOf(StepPart part) {
     case StepPart::Ground: return "Floor and avatar";
     case StepPart::Sewing: return "Seams: sides that met become one";
     case StepPart::Repair: return "Repair: cloth out of the floor and the avatar";
-    case StepPart::NearCloth: return "Cloth near cloth: found only";
+    case StepPart::NearCloth: return "Cloth near cloth: found";
+    case StepPart::ClothOnCloth: return "Cloth on cloth: its pressure";
     case StepPart::Rest: return "Rest of the step";
     }
     return {};
@@ -2345,6 +2576,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         cloth.stretch.pulled.resize(count);
         cloth.stretch.holding.resize(count);
         cloth.stretch.alone.resize(count);
+        cloth.stretch.heldByContact.assign(count, {});
         cloth.stretch.nearestPlanes.resize(count);
         cloth.stretch.onPlanes.reserve(count);
         cloth.stretch.strained.resize(cloth.triangles.size());
@@ -2481,6 +2713,9 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     }
     const auto began = std::chrono::steady_clock::now();
     Diagnostics diagnostics{.stitchesWaiting = m_waitingBesideCloths, .stitchesShut = m_stitches};
+    if (m_surfaces.empty()) {
+        findNearCloth(settings, diagnostics);  // cloth that is new: what it is near is not known yet
+    }
     for (JoinedPanels& cloth : m_cloths) {
         if (cloth.someAreUnder) {
             auto clock = std::chrono::steady_clock::now();
@@ -2492,13 +2727,20 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         }
         std::swap(cloth.positions, cloth.positionsBefore);  // no copy: where the particles are becomes where they were
         // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
-        std::optional<LedByHand> led;
         if (cloth.inHand && m_grab) {
-            led = LedByHand{*cloth.inHand, m_grab->target};
             cloth.velocities[*cloth.inHand] = {};
         }
-        moveParticles(cloth, m_scene.environment, settings, led, diagnostics);
-        auto clock = std::chrono::steady_clock::now();
+    }
+    auto clock = std::chrono::steady_clock::now();
+    makeContacts(settings);
+    addTime(diagnostics, StepPart::ClothOnCloth, clock);
+    for (const ClothsTogether& group : m_groups) {
+        moveParticles(m_cloths, std::span(m_clothsByGroup).subspan(group.firstCloth, group.cloths),
+                      std::span(m_contacts).subspan(group.firstContact, group.contacts), m_scene.environment, settings,
+                      m_grab ? std::optional(m_grab->target) : std::nullopt, diagnostics);
+    }
+    clock = std::chrono::steady_clock::now();
+    for (JoinedPanels& cloth : m_cloths) {
         if (!cloth.openStitches.empty()) {
             const bool shut = shutStitchesThatMet(cloth, settings.seamMeets);
             const bool bends = bendAcrossNearSeams(cloth);
@@ -2506,10 +2748,10 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
                 findPairs(cloth);
             }
         }
-        addTime(diagnostics, StepPart::Sewing, clock);
         diagnostics.stitchesClosing += cloth.closing;
         diagnostics.stitchesWaiting += cloth.openStitches.size() - cloth.closing;
     }
+    addTime(diagnostics, StepPart::Sewing, clock);
     diagnostics.stitchesShut -= diagnostics.stitchesClosing + diagnostics.stitchesWaiting;
     findNearCloth(settings, diagnostics);
     m_seconds += settings.deltaTime;
@@ -2519,8 +2761,90 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     return diagnostics;
 }
 
+// The pairs of the last search become the contacts of this step, and the cloths that have one between them a group
+// that is solved together. Which way a contact presses, and where on its triangle or its sides, stays as the search found
+// it for the whole step.
+// No contact between two places that a thread of an open seam draws together: there the cloths are to meet.
+// O(pairs + cloths), and O(open stitches x log) for the threads.
+void SimulationWorld::makeContacts(const SolverSettings& settings) {
+    const auto cloths = static_cast<uint32_t>(m_cloths.size());
+    m_groupOfCloth.resize(cloths);
+    std::iota(m_groupOfCloth.begin(), m_groupOfCloth.end(), 0U);
+    const auto groupOf = [&](uint32_t cloth) {
+        while (m_groupOfCloth[cloth] != cloth) {
+            cloth = m_groupOfCloth[cloth] = m_groupOfCloth[m_groupOfCloth[cloth]];
+        }
+        return cloth;
+    };
+    m_threads.clear();
+    for (uint32_t which = 0; which < cloths; ++which) {
+        for (const OpenStitch& stitch : m_cloths[which].openStitches) {
+            m_threads.push_back({which, std::min(stitch.a, stitch.b), std::max(stitch.a, stitch.b)});
+        }
+    }
+    std::ranges::sort(m_threads);
+    m_contacts.clear();
+    for (const NearPair& pair : m_nearCloth.pairs()) {
+        const std::size_t ofA = pair.kind == NearPair::Kind::ParticleAndTriangle ? 1 : 2;
+        ClothContact contact{.particles = pair.particles, .fromBToA = pair.fromBToA, .thicknessLessUnmoved = pair.thickness};
+        double easeTogether = 0.0;  // 1/g: one over what the two places weigh together
+        for (std::size_t i = 0; i < 4; ++i) {
+            const uint32_t surface = i < ofA ? pair.surfaceA : pair.surfaceB;
+            contact.shares[i] = i < ofA ? pair.shares[i] : -pair.shares[i];
+            if (surface < cloths) {
+                contact.cloths[i] = surface;
+                easeTogether += contact.shares[i] * contact.shares[i] * m_cloths[surface].inverseMasses[pair.particles[i]];
+            } else {
+                contact.cloths[i] = ClothContact::doesNotMove;
+                const Vec3 at = m_unmoved.panels[m_unmovedSurfaces[surface - cloths]].positions[pair.particles[i]];
+                contact.thicknessLessUnmoved -= contact.shares[i] * dot(pair.fromBToA, at);
+            }
+        }
+        if (easeTogether <= 0.0) {
+            continue;  // nothing moves either
+        }
+        bool sewn = false;
+        if (pair.surfaceA == pair.surfaceB && pair.surfaceA < cloths && !m_cloths[pair.surfaceA].openStitches.empty()) {
+            for (std::size_t a = 0; a < ofA && !sewn; ++a) {
+                for (std::size_t b = ofA; b < 4 && !sewn; ++b) {
+                    sewn = std::ranges::binary_search(m_threads, std::array{pair.surfaceA, std::min(pair.particles[a], pair.particles[b]),
+                                                                            std::max(pair.particles[a], pair.particles[b])});
+                }
+            }
+        }
+        if (sewn) {
+            continue;
+        }
+        contact.stiffness = settings.clothPushesBack / easeTogether;
+        m_contacts.push_back(contact);
+        if (pair.surfaceA < cloths && pair.surfaceB < cloths) {
+            m_groupOfCloth[std::max(groupOf(pair.surfaceA), groupOf(pair.surfaceB))] = std::min(groupOf(pair.surfaceA), groupOf(pair.surfaceB));
+        }
+    }
+    // A group is named by its lowest cloth, so the groups and the cloths in them are in the cloths' order.
+    const auto groupOfContact = [&](const ClothContact& contact) {
+        return groupOf(*std::ranges::find_if(contact.cloths, [](uint32_t cloth) { return cloth != ClothContact::doesNotMove; }));
+    };
+    std::ranges::stable_sort(m_contacts, {}, groupOfContact);
+    m_clothsByGroup.resize(cloths);
+    std::iota(m_clothsByGroup.begin(), m_clothsByGroup.end(), 0U);
+    std::ranges::stable_sort(m_clothsByGroup, {}, groupOf);
+    m_groups.clear();
+    uint32_t contact = 0;
+    for (uint32_t first = 0; first < cloths;) {
+        const uint32_t group = groupOf(m_clothsByGroup[first]);
+        ClothsTogether together{.firstCloth = first, .firstContact = contact};
+        for (; first < cloths && groupOf(m_clothsByGroup[first]) == group; ++first) {
+            ++together.cloths;
+        }
+        for (; contact < m_contacts.size() && groupOfContact(m_contacts[contact]) == group; ++contact) {
+            ++together.contacts;
+        }
+        m_groups.push_back(together);
+    }
+}
+
 // Where the cloth is near other cloth or itself, as the step leaves it. It moves nothing.
-// TODO(refactor/solver): nothing is done with the pairs yet: cloth goes through cloth.
 void SimulationWorld::findNearCloth(const SolverSettings& settings,
                                     Diagnostics& stepInOut) {
     auto clock = std::chrono::steady_clock::now();

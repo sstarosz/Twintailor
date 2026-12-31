@@ -135,8 +135,17 @@ struct SolverSettings {
     double seamMeets = 0.05_cm;
     // Cloth is seen by other cloth from this far beyond what their fabrics need between them.
     double clothSeenBeyondThickness = 0.5_cm;
-    // Two cloths that are this much nearer than their fabrics need, or less, are as near as they need to be.
-    double thicknessTolerance = 1e-4_cm;
+    // Two cloths that are this much nearer than their fabrics need, or less, are as near as they need to be: the
+    // pressure between them is worked out no finer.
+    double thicknessTolerance = 1e-3_cm;
+    // Cloth that is nearer to cloth than their fabrics need is pushed back as by a spring: as stiff as this many times
+    // what holds the two places back by their weight alone. The pressure between them is then worked out anew, solve
+    // after solve, until they are as far apart as they need (Augmented Lagrangian): stiffer takes fewer solves, and
+    // makes each of them longer.
+    double clothPushesBack = 8.0;
+    // While the pressure between cloths still comes out otherwise, the lengths are solved again up to this many times in
+    // a part of a step. A pile needs more the more sheets it has: each solve takes the weight one sheet further down.
+    int mostPressureRounds = 12;
     friend bool operator==(const SolverSettings&,
                            const SolverSettings&) = default;
 };
@@ -148,10 +157,11 @@ enum class StepPart : std::uint8_t {
     Ground,        // the particles stay above the floor and outside the avatar
     Sewing,        // the sides of a seam that met become one cloth
     Repair,        // not physics: cloth that is under the floor or inside the avatar is brought out
-    NearCloth,     // the cloth that is near other cloth or itself is found; nothing is done with it yet
+    NearCloth,     // the cloth that is near other cloth or itself is found
+    ClothOnCloth,  // what presses cloth on cloth is worked out; keeping them apart is in Lengths, with all else that is solved
     Rest,          // the hand, and what is between the others
 };
-inline constexpr std::size_t stepParts = 7;
+inline constexpr std::size_t stepParts = 8;
 std::string_view nameOf(StepPart part);  // in words, for a person
 
 struct Diagnostics {
@@ -180,6 +190,11 @@ struct Diagnostics {
     std::size_t trianglesMet = 0;        // pairs of triangles whose boxes met
     std::size_t trianglesInOpenCloth = 0;  // in parts of a panel that cannot be near themselves, and were not looked at
     std::array<double, NearCloth::stages> searchMilliseconds{};  // by NearCloth::Stage
+    // Cloth on cloth, of the pairs the step began with (ClothContact).
+    std::size_t contactsPressing = 0;   // that press as the step ends
+    double clothPressesOnCloth = 0.0;   // dyn: all of them together, as the step ends
+    int solvesForPressure = 0;          // solves of the lengths after which a pressure was still another
+    int partsWithPressureUnsettled = 0; // small steps that ended so, at SolverSettings::mostPressureRounds
     bool finite = true;
 
     double whole() const { return std::accumulate(milliseconds.begin(), milliseconds.end(), 0.0); }
@@ -299,6 +314,10 @@ struct StretchSolve {
     std::vector<Vec3> pulled;         // of each particle: the cloth's pull on it as the part began, times the part's length², in g cm
     std::vector<Symmetric3> holding;  // of each particle, in g: what holds it each way as if its neighbours stood still
     std::vector<Symmetric3> alone;    // how easily it is moved then: one over that
+    // Of each particle, in g: what the cloth that presses on it in the solve that runs holds it by, along the way it
+    // presses. It is in `alone` and in the grids. Nothing but for the particles of `inContact`.
+    std::vector<Symmetric3> heldByContact;
+    std::vector<uint32_t> inContact;
     std::vector<Vec3> left, preconditioned, direction, changed;
     std::vector<PatternGrid> grids;  // from the finest, twice the particle distance, to one with few nodes
     NodesTogether coarsest;          // the last of them
@@ -308,6 +327,26 @@ struct StretchSolve {
     // the start of a solve, and the solve does not have to find that out again.
     std::vector<HeldOnPlane> onPlanes;
     std::vector<Plane> nearestPlanes;  // of each particle, as the part of the step begins
+};
+
+// Cloth that is near cloth (NearPair), for a step: the two places keep what their fabrics need between them, and are
+// pushed apart by no more than that takes. The same for cloth on itself, on another panel and on another garment.
+struct ClothContact {
+    static constexpr uint32_t doesNotMove = 0xffffffff;
+    std::array<uint32_t, 4> cloths{};     // of each particle: in SimulationWorld's cloths, or doesNotMove
+    std::array<uint32_t, 4> particles{};  // as NearPair's
+    std::array<double, 4> shares{};       // as NearPair's, those of B under 0
+    Vec3 fromBToA{};
+    double thicknessLessUnmoved = 0.0_cm;  // what the fabrics need, less where the particles that do not move are along fromBToA
+    double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what the two places weigh together
+    double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
+    bool presses = false;                  // in the solve that runs
+};
+
+// Cloths that are near each other are solved together.
+struct ClothsTogether {
+    uint32_t firstCloth = 0, cloths = 0;      // in SimulationWorld::m_clothsByGroup
+    uint32_t firstContact = 0, contacts = 0;  // in SimulationWorld::m_contacts
 };
 
 // A stitch whose two particles have not met: a thread between them, which is drawn in.
@@ -461,6 +500,10 @@ private:
     std::vector<Pin> m_pins;
     // Its surfaces are the cloths, and after them the panels that do not move but are there, in their order.
     NearCloth m_nearCloth;
+    std::vector<ClothContact> m_contacts;  // of this step, one group after the other
+    std::vector<ClothsTogether> m_groups;
+    std::vector<uint32_t> m_clothsByGroup, m_groupOfCloth;
+    std::vector<std::array<uint32_t, 3>> m_threads;  // cloth and the two particles of each open stitch, sorted
     std::vector<ClothSurface> m_surfaces;
     std::vector<uint32_t> m_unmovedSurfaces;  // panels of the rest shape
     std::vector<std::vector<std::array<Vec2, 3>>> m_unmovedCornersInPattern;  // of each of those, of its triangles
@@ -473,6 +516,7 @@ private:
     void letOutOfHand();
     void findNearCloth(const SolverSettings& settings,
                        Diagnostics& stepInOut);
+    void makeContacts(const SolverSettings& settings);
     Place placeOf(PanelId panel) const;
 };
 
