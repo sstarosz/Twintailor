@@ -188,6 +188,7 @@ double turnSeenFirst(const SideAtRest& rest,
 // there are none it goes on as the cloth is turned already, and flat cloth goes to the back: its fronts come together, as
 // in a tuck that is sewn from inside. Returns between how many stitches the cloth is still to fold. O(sides to fold).
 std::size_t beginFolds(JoinedPanels& cloth,
+                       std::span<const Vec3> positions,
                        double seconds,
                        const SolverSettings& settings) {
     std::size_t toBegin = 0;
@@ -227,7 +228,10 @@ std::size_t beginFolds(JoinedPanels& cloth,
         }
         ++toBegin;
         stitch.flatFor += seconds;
-        if (!stitch.areNeighbours) {
+        // Cloth that is squeezed farther than that already folds, in several places: it is turned to and fro, and so as
+        // little as flat cloth from the one point to the other. Its thread would hang slack, and the seam stay open for good.
+        const bool foldsAlready = length(positions[stitch.b] - positions[stitch.a]) < stitch.clothBetween * settings.squeezedToFold;
+        if (!stitch.areNeighbours && !foldsAlready) {
             const double squeezed = std::max(0.0, stitch.flatFor - settings.bendsAloneFor) * settings.squeezesToFold;
             stitch.drawnFlatTo = stitch.clothBetween * std::max(settings.squeezedToFold, 1.0 - squeezed);
         }
@@ -1771,7 +1775,7 @@ void beginPart(JoinedPanels& cloth,
     // needs 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
     strainTriangles(cloth, from, seconds);
     bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
-    const std::size_t toBegin = beginFolds(cloth, seconds, settings);
+    const std::size_t toBegin = beginFolds(cloth, from, seconds, settings);
     stepInOut.foldsToBegin = p == parts - 1 ? stepInOut.foldsToBegin + toBegin : 0;
     drawThreads(cloth, from, settings, seconds);
     fillPulls(cloth, seconds);

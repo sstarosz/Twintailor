@@ -338,6 +338,12 @@ TEST_CASE("a seam does not shut through cloth that lies between its two edges") 
     REQUIRE(atRest.shortened.particlesPushed == 0);
     REQUIRE(atRest.shortened.particlesShortened == 0);
     REQUIRE(atRest.largestMove < 0.001_cm);
+    // It is still a seam that wants to shut, and does once that cloth is taken away.
+    REQUIRE(atRest.stitchesClosing == cloth.restShape.stitches.size());
+    cloth.restShape.panels.pop_back();
+    cloth.world.apply(cloth.scene());
+    cloth.pinTheTop();
+    REQUIRE(cloth.stepUntilShut(60).stitchesClosing == 0);
 }
 
 TEST_CASE("cloth between two edges that begin nearer than a seam needs to shut is not sewn through") {
