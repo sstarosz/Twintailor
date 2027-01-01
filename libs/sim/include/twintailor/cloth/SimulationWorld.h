@@ -156,10 +156,11 @@ struct SolverSettings {
     // pressure between them is worked out no finer.
     double thicknessTolerance = 1e-4_cm;
     // Cloth that is nearer to cloth than their fabrics need is pushed back as by a spring: as stiff as this many times
-    // what holds the two places back by their weight alone. The pressure between them is then worked out anew, solve
-    // after solve, until they are as far apart as they need (Augmented Lagrangian): stiffer takes fewer solves, and
-    // makes each of them longer.
-    double clothPushesBack = 8.0;
+    // what holds the two places back, which is their weight and the cloth and threads around them. The pressure between
+    // them is then worked out anew, solve after solve, until they are as far apart as they need (Augmented Lagrangian).
+    // Stiffer takes fewer solves and makes each of them longer. By their weight alone it is far too soft where a seam
+    // pulls; and at 8 a tight fold is so stiff that the solves do not end, and it trembles.
+    double clothPushesBack = 1.0;
     // While the pressure between cloths still comes out otherwise, the lengths are solved again up to this many times in
     // a part of a step. A pile needs more the more sheets it has: each solve takes the weight one sheet further down.
     int mostPressureRounds = 12;
@@ -176,8 +177,9 @@ struct SolverSettings {
     // Of the room that two places still have between them, this much may be gone in a part of a step. Under 1: all of
     // it would have them touch.
     double shareOfRoomTaken = 0.9;
-    // A pair of places that stays apart is asked again when another pair shortens a way of it, up to this many times in
-    // a part of a step. After that every pair gets its plane, which holds whatever the others do.
+    // How often in a part of a step the pairs that would meet push each other apart, and how often after that a pair of
+    // places that stays apart is asked again when another pair shortens a way of it. Then every pair gets its plane, which
+    // holds whatever the others do.
     int mostProtectionRounds = 8;
     // Where a part of a step would take a particle farther from where the search foresaw it than the search allows for,
     // cloth near cloth is looked for again, from where the part began and with the ways of the part as what is
@@ -231,7 +233,7 @@ struct Diagnostics {
     std::size_t pairsMeasured = 0, pairsNear = 0, pairsTooNear = 0;
     std::size_t pairsToProtect = 0;  // NearCloth::pairsToProtect: what may not go through each other
     // What kept cloth from going through cloth, in all parts of the step together (Protection); the largest of any part.
-    MovesShortened shortened;
+    MovesShortened shortened{};
     double deepestInThickness = 0.0_cm;  // the most any pair is nearer than its fabrics need
     // The most that a part of the step was to take a particle from where the search foresaw it at the end of that part.
     // Up to SolverSettings::shareOfRoomTaken of half of clothSeenBeyondThickness, no cloth can meet cloth that the search
@@ -299,18 +301,6 @@ struct PatternGrid {
     std::vector<Symmetric3> easeOfNode;  // how easily the cloth that moves with a node is moved, each way
     std::vector<Vec3> ofNode;            // what the solve gathers at the nodes
     PullsOnNodes pulls;
-};
-
-// What a particle may not go through, where the particle is: it stays where dot(normal, its position) is `level` or
-// more. The floor is one plane for all particles. The avatar's skin gives each particle near it the plane that lies on
-// the skin where the particle is nearest to it (Divide and Truncate, with planes: the avatar stands still, so all the
-// room between it and the cloth is the cloth's). With nothing near, the level is far away.
-struct Plane {
-    Vec3 normal{0, 1, 0};  // 1 long, to the side the particle stays on
-    double level = -std::numeric_limits<double>::infinity();
-    // Between two parts of the skin that leave the cloth less room than it keeps from both: the plane is in the middle
-    // of the room, and the particle may leave it to neither side.
-    bool squeezed = false;
 };
 
 // A particle that a plane holds: it stays on the plane. A plane pushes and never pulls,
@@ -394,7 +384,7 @@ struct ClothContact {
     std::array<double, NearPair::mostParticles> shares{};       // as NearPair's, those of B under 0
     Vec3 fromBToA{};
     double thicknessLessUnmoved = 0.0_cm;  // what the fabrics need, less where the particles that do not move are along fromBToA
-    double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what the two places weigh together
+    double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what holds the two places back
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
     bool presses = false;                  // in the solve that runs
     double pushes = 0.0;                   // dyn: the pressure as the step before ended with it, and then as this one does

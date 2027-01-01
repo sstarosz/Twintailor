@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -11,12 +12,27 @@
 
 namespace twintailor::cloth {
 
+// What a particle may not go through, where the particle is: it stays where dot(normal, its position) is `level` or
+// more. The floor is one plane for all particles. The avatar's skin gives each particle near it the plane that lies on
+// the skin where the particle is nearest to it (Divide and Truncate, with planes: the avatar stands still, so all the
+// room between it and the cloth is the cloth's). With nothing near, the level is far away.
+struct Plane {
+    Vec3 normal{0, 1, 0};  // 1 long, to the side the particle stays on
+    double level = -std::numeric_limits<double>::infinity();
+    // Between two parts of the skin that leave the cloth less room than it keeps from both: the plane is in the middle
+    // of the room, and the particle may leave it to neither side.
+    bool squeezed = false;
+};
+
 // A surface with the way its particles are to go from where they are.
 struct SurfaceThatMoves {
     std::span<const Vec3> positions;
     std::span<Vec3> movesInOut;  // cm
     // cm, how far each particle is from where it was when the pairs were found; none: all are where they were.
     std::span<const double> farFromSearched;
+    // 1/g, one over what each particle weighs: as easily it is pushed (Protection). 0, or none of them: it is not.
+    std::span<const double> inverseMasses{};
+    std::span<const Plane> planes{};  // of each particle: no push takes it through its own; none: there are none
 };
 
 struct ParticleShortened {
@@ -24,6 +40,7 @@ struct ParticleShortened {
 };
 
 struct MovesShortened {
+    std::size_t particlesPushed = 0;     // by other cloth, before any way was shortened
     std::size_t pairsThatHold = 0;       // that left a particle less way than it was to go
     std::size_t particlesShortened = 0;
     double largestCut = 0.0;             // cm, the most that was taken from the way of a particle
@@ -43,10 +60,17 @@ bool goFreely(PairToProtect::Kind kind,
               const std::array<Vec3, 4>& ends,
               double apart);
 
-// Keeps cloth from going through cloth, with no force: the ways of the particles are shortened so that no two places of
-// `pairs` come nearer than is safe, however fast they go. (Chen, Hsu, Ayman, Macklin: Divide and Truncate, 2026, its
-// planes.) The pairs must be all that can meet on these ways, and no two of them may be through each other already.
-// Safe is the smaller of `neverNearerThan` and a tenth of what the fabrics of a pair need between them.
+// Keeps cloth from going through cloth, so that no two places of `pairs` come nearer than is safe, however fast they go.
+// The pairs must be all that can meet on these ways, and no two of them may be through each other already. Safe is the
+// smaller of `neverNearerThan` and a tenth of what the fabrics of a pair need between them. A pair that begins nearer
+// than is safe is not pushed farther apart, and comes no nearer.
+//
+// First the two of a pair that would meet push each other, along the line between their nearest places, as two things do
+// that hit and do not spring back: what one gets the other loses, by what each weighs, so together they keep their
+// momentum. Each push goes on and off until all pairs have what they need, up to `mostRounds` times (Gauss-Seidel).
+//
+// Where that is not enough the ways of the particles are shortened, with no force and nothing given back: that always
+// holds. (Chen, Hsu, Ayman, Macklin: Divide and Truncate, 2026, its planes.)
 //
 // A pair that stays apart on the ways as they are shortens nothing: so cloth that the pressure stops as far apart as its
 // fabrics need is left alone, however fast it came and however it ripples. It is asked again when another pair shortens
@@ -55,8 +79,7 @@ bool goFreely(PairToProtect::Kind kind,
 // A pair that does not gets a plane between its two: each particle of one is at a height over it, those of the other
 // under it. Each side gets of `shareOfRoomTaken` of the room between them, under 1, as it comes nearer, and a particle
 // that would pass the height of its side has its whole way shortened, by the most that any of its pairs asks. From
-// then on that pair stays apart however much more its particles are shortened. A pair that begins nearer than is safe
-// is not pushed, and comes no nearer.
+// then on that pair stays apart however much more its particles are shortened.
 //
 // A pair that was farther apart when it was found than its particles have gone since, and go now, is not looked at.
 //
@@ -72,13 +95,34 @@ public:
                            double neverNearerThan,
                            double shareOfRoomTaken,
                            int mostRounds);
-    // Of the last call, by surface and particle.
+    // Whose way is another, pushed or shortened, in the last call: by surface and particle.
     const std::vector<ParticleShortened>& particlesShortened() const { return m_shortened; }
 
 private:
     void findWhatAllGo(std::span<const PairToProtect> pairs,
                        std::span<const SurfaceThatMoves> surfaces);
 
+    // Two places that push each other.
+    struct Push {
+        uint32_t pair = 0;
+        Vec3 fromBToA;
+        std::array<double, 4> shares{};  // of each particle in its place; those of B under 0
+        double least = 0.0;              // cm, how far apart along that line the two are to end
+        double ease = 0.0;               // 1/g, of both together
+        double push = 0.0;               // g cm
+    };
+    std::size_t pushApart(std::span<const PairToProtect> pairs,
+                          std::span<const SurfaceThatMoves> surfaces,
+                          double neverNearerThan,
+                          double shareOfRoomTaken,
+                          int mostRounds);
+    void findReach(std::span<const SurfaceThatMoves> surfaces);
+    bool canMeet(const PairToProtect& pair,
+                 double neverNearerThan) const;
+
+    std::vector<Push> m_pushes;
+    std::vector<std::uint8_t> m_pushing;       // of each pair: 1 if it is in m_pushes
+    std::vector<std::vector<std::uint8_t>> m_isPushed;  // of each particle of each surface
     std::vector<uint32_t> m_groupOf;     // of each surface: a surface of its group with a lower number, or itself
     std::vector<Vec3> m_allGo;           // of each surface: cm, the way that every particle of its group goes at least
     std::vector<Vec3> m_sumOfGroup;      // of the ways of its particles, at the lowest surface of the group

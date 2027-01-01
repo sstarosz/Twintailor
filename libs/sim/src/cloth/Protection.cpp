@@ -15,12 +15,12 @@ struct Places {
     std::size_t ofA = 1;
 };
 
-// From the nearest place of B to that of A.
-Vec3 fromBToA(const Places& places) {
+// The two places of a pair that are nearest to each other: how much of each particle is in them, those of B under 0.
+std::array<double, 4> nearestPlaces(const Places& places) {
     const std::array<Vec3, 4>& at = places.at;
     if (places.ofA == 1) {
         const std::array<double, 3> shares = nearestOnTriangle(at[0], at[1], at[2], at[3]);
-        return at[0] - (at[1] * shares[0] + at[2] * shares[1] + at[3] * shares[2]);
+        return {1.0, -shares[0], -shares[1], -shares[2]};
     }
     // Two sides: where they are nearest, at their ends too. (Ericson, Real-Time Collision Detection, 5.1.9.)
     const Vec3 alongA = at[1] - at[0], alongB = at[3] - at[2], apart = at[0] - at[2];
@@ -34,8 +34,16 @@ Vec3 fromBToA(const Places& places) {
         second = std::clamp(second, 0.0, 1.0);
         first = aa > 0.0 ? std::clamp((ab * second - ofApart) / aa, 0.0, 1.0) : 0.0;
     }
-    return (at[0] + alongA * first) - (at[2] + alongB * second);
+    return {1.0 - first, first, second - 1.0, -second};
 }
+
+Vec3 between(const Places& places,
+             const std::array<double, 4>& shares) {
+    return places.at[0] * shares[0] + places.at[1] * shares[1] + places.at[2] * shares[2] + places.at[3] * shares[3];
+}
+
+// From the nearest place of B to that of A.
+Vec3 fromBToA(const Places& places) { return between(places, nearestPlaces(places)); }
 
 // Across the face of the triangle, or across both sides: nothing where the sides run the same way.
 Vec3 across(const Places& places) {
@@ -53,6 +61,20 @@ double apartAlong(const Places& places,
         (i < places.ofA ? lowestOfA : highestOfB) = i < places.ofA ? std::min(lowestOfA, height) : std::max(highestOfB, height);
     }
     return lowestOfA - highestOfB;
+}
+
+// The corner of A that is lowest along a way, and that of B that is highest, as places (nearestPlaces).
+std::array<double, 4> farthestThrough(const Places& places,
+                                      Vec3 way) {
+    std::size_t lowestOfA = 0, highestOfB = places.ofA;
+    for (std::size_t i = 0; i < places.at.size(); ++i) {
+        std::size_t& farthest = i < places.ofA ? lowestOfA : highestOfB;
+        const double further = dot(places.at[i] - places.at[farthest], way);
+        farthest = (i < places.ofA ? -further : further) > 0.0 ? i : farthest;
+    }
+    std::array<double, 4> shares{};
+    shares[lowestOfA] = 1.0, shares[highestOfB] = -1.0;
+    return shares;
 }
 
 // Whether the two of a pair stay apart as each particle goes straight from where it begins to where it ends: there is a
@@ -151,8 +173,8 @@ Kept keptWithLeastShortened(const Places& begins,
                             const std::array<Vec3, 4>& goes,
                             double safe,
                             double shareOfRoomTaken) {
-    const Vec3 between = fromBToA(begins);
-    Kept kept = keptAlong(begins, goes, between, safe, shareOfRoomTaken);
+    const Vec3 nearest = fromBToA(begins);
+    Kept kept = keptAlong(begins, goes, nearest, safe, shareOfRoomTaken);
     if (kept.left >= 1.0) {
         return kept;
     }
@@ -164,7 +186,7 @@ Kept keptWithLeastShortened(const Places& begins,
     const Vec3 against = aGoes - bGoes;
     const double speed = dot(against, against);
     const bool ofSides = begins.ofA == 2;
-    for (const Vec3 along : {across(begins), speed > 0.0 ? between - against * (dot(between, against) / speed) : Vec3{},
+    for (const Vec3 along : {across(begins), speed > 0.0 ? nearest - against * (dot(nearest, against) / speed) : Vec3{},
                              ofSides ? cross(begins.at[1] - begins.at[0], against) : Vec3{},
                              ofSides ? cross(begins.at[3] - begins.at[2], against) : Vec3{}}) {
         if (const Kept other = keptAlong(begins, goes, along, safe, shareOfRoomTaken); other.left > kept.left) {
@@ -251,7 +273,138 @@ void Protection::findWhatAllGo(std::span<const PairToProtect> pairs,
 void Protection::makeRoom(std::size_t pairs,
                           std::size_t particles) {
     m_planeIsSet.reserve(pairs);
+    m_pushing.reserve(pairs);
+    m_pushes.reserve(pairs);
     m_shortened.reserve(particles);
+}
+
+// However its way is shortened, a particle ends no farther from where it was searched than it is now and its way is long.
+void Protection::findReach(std::span<const SurfaceThatMoves> surfaces) {
+    m_reach.resize(surfaces.size());
+    for (std::size_t s = 0; s < surfaces.size(); ++s) {
+        m_reach[s].resize(surfaces[s].positions.size());
+        for (std::size_t k = 0; k < m_reach[s].size(); ++k) {
+            m_reach[s][k] = length(surfaces[s].movesInOut[k]) + (surfaces[s].farFromSearched.empty() ? 0.0 : surfaces[s].farFromSearched[k]);
+        }
+    }
+}
+
+// The nearest places of two primitives come no nearer than their particles go.
+bool Protection::canMeet(const PairToProtect& pair,
+                         double neverNearerThan) const {
+    const std::size_t ofA = pair.kind == PairToProtect::Kind::ParticleAndTriangle ? 1 : 2;
+    double reachOfA = 0.0, reachOfB = 0.0;
+    for (std::size_t i = 0; i < pair.particles.size(); ++i) {
+        (i < ofA ? reachOfA : reachOfB) = std::max(i < ofA ? reachOfA : reachOfB, m_reach[i < ofA ? pair.surfaceA : pair.surfaceB][pair.particles[i]]);
+    }
+    return pair.distance - reachOfA - reachOfB < std::min(neverNearerThan, 0.1 * pair.thickness);
+}
+
+// Returns how many particles go another way for it.
+std::size_t Protection::pushApart(std::span<const PairToProtect> pairs,
+                                  std::span<const SurfaceThatMoves> surfaces,
+                                  double neverNearerThan,
+                                  double shareOfRoomTaken,
+                                  int mostRounds) {
+    constexpr double settled = 1e-3;  // of what is safe: a push that moves its two places by less is the same still
+    m_pushes.clear();
+    m_pushing.assign(pairs.size(), 0);
+    m_isPushed.resize(surfaces.size());
+    for (std::size_t s = 0; s < surfaces.size(); ++s) {
+        m_isPushed[s].assign(surfaces[s].positions.size(), 0);
+    }
+    std::size_t particlesPushed = 0;
+    // Until its two places are as far apart as they need to be, or push no more. Whether that was still another push.
+    const auto goesOn = [&](Push& push) {
+        const PairToProtect& pair = pairs[push.pair];
+        const std::size_t ofA = pair.kind == PairToProtect::Kind::ParticleAndTriangle ? 1 : 2;
+        double apart = 0.0;
+        for (std::size_t i = 0; i < pair.particles.size(); ++i) {
+            const SurfaceThatMoves& surface = surfaces[i < ofA ? pair.surfaceA : pair.surfaceB];
+            const uint32_t k = pair.particles[i];
+            apart += push.shares[i] * dot(push.fromBToA, surface.positions[k] + surface.movesInOut[k]);
+        }
+        const double next = std::max(0.0, push.push + (push.least - apart) / push.ease);
+        const double more = next - push.push;
+        if (std::abs(more) * push.ease <= settled * std::min(neverNearerThan, 0.1 * pair.thickness)) {
+            return false;
+        }
+        push.push = next;
+        for (std::size_t i = 0; i < pair.particles.size(); ++i) {
+            const uint32_t which = i < ofA ? pair.surfaceA : pair.surfaceB;
+            const SurfaceThatMoves& surface = surfaces[which];
+            const uint32_t k = pair.particles[i];
+            if (surface.inverseMasses.empty() || surface.inverseMasses[k] * push.shares[i] == 0.0) {
+                continue;
+            }
+            Vec3& way = surface.movesInOut[k];
+            Vec3 by = push.fromBToA * (more * push.shares[i] * surface.inverseMasses[k]);
+            if (!surface.planes.empty()) {
+                const Plane& plane = surface.planes[k];
+                const double rises = dot(plane.normal, by), height = dot(plane.normal, surface.positions[k] + way);
+                const double least = std::min(plane.level, height);
+                if (plane.squeezed) {
+                    by = by - plane.normal * rises;
+                } else if (height + rises < least) {
+                    by = by + plane.normal * (least - height - rises);
+                }
+            }
+            m_reach[which][k] += length(by);
+            way = way + by;
+            particlesPushed += m_isPushed[which][k] ? 0 : 1;
+            m_isPushed[which][k] = 1;
+        }
+        return true;
+    };
+    for (int round = 0; round < mostRounds; ++round) {
+        bool others = false;
+        for (Push& push : m_pushes) {
+            others = goesOn(push) || others;
+        }
+        for (uint32_t p = 0; p < pairs.size(); ++p) {
+            const PairToProtect& pair = pairs[p];
+            if (!canMeet(pair, neverNearerThan)) {
+                continue;
+            }
+            Places begins{.at = {}, .ofA = pair.kind == PairToProtect::Kind::ParticleAndTriangle ? std::size_t{1} : std::size_t{2}};
+            Places ends = begins;
+            std::array<Vec3, 4> goes;
+            std::array<double, 4> inverseMasses{};
+            for (std::size_t i = 0; i < pair.particles.size(); ++i) {
+                const SurfaceThatMoves& surface = surfaces[i < begins.ofA ? pair.surfaceA : pair.surfaceB];
+                const uint32_t k = pair.particles[i];
+                begins.at[i] = surface.positions[k];
+                ends.at[i] = begins.at[i] + surface.movesInOut[k];
+                goes[i] = surface.movesInOut[k] - m_allGo[pair.surfaceA];
+                inverseMasses[i] = surface.inverseMasses.empty() ? 0.0 : surface.inverseMasses[k];
+            }
+            const double safe = std::min(neverNearerThan, 0.1 * pair.thickness);
+            if (staysApart(begins, ends, safe)) {
+                continue;
+            }
+            const Kept kept = keptWithLeastShortened(begins, goes, safe, shareOfRoomTaken);
+            if (kept.left >= 1.0 || !(length(kept.fromBToA) > 0.0) || m_pushes.size() == m_pushes.capacity()) {
+                continue;
+            }
+            // Where the two turned on their way, others of their places come through first: then the corners that do.
+            Push push{.pair = p, .fromBToA = kept.fromBToA, .shares = m_pushing[p] ? farthestThrough(ends, kept.fromBToA) : nearestPlaces(begins)};
+            for (std::size_t i = 0; i < push.shares.size(); ++i) {
+                push.ease += push.shares[i] * push.shares[i] * inverseMasses[i];
+            }
+            if (!(push.ease > 0.0)) {
+                continue;  // nothing pushes either
+            }
+            const double apart = m_pushing[p] ? apartAlong(begins, push.fromBToA) : dot(push.fromBToA, between(begins, push.shares));
+            push.least = apart - shareOfRoomTaken * std::max(apart - safe, 0.0);
+            m_pushing[p] = 1;
+            m_pushes.push_back(push);
+            others = goesOn(m_pushes.back()) || others;
+        }
+        if (!others) {
+            break;
+        }
+    }
+    return particlesPushed;
 }
 
 MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
@@ -263,27 +416,16 @@ MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
     for (std::size_t s = 0; s < surfaces.size(); ++s) {
         m_wayLeft[s].assign(surfaces[s].positions.size(), 1.0);
     }
-    findWhatAllGo(pairs, surfaces);
     m_shortened.clear();
     m_planeIsSet.assign(pairs.size(), 0);
-    MovesShortened shortened;
-    // However its way is shortened, a particle ends no farther from where it was searched than it is now and its way is
-    // long; and the nearest places of two primitives come no nearer than their particles go.
-    m_reach.resize(surfaces.size());
-    for (std::size_t s = 0; s < surfaces.size(); ++s) {
-        m_reach[s].resize(surfaces[s].positions.size());
-        for (std::size_t k = 0; k < m_reach[s].size(); ++k) {
-            m_reach[s][k] = length(surfaces[s].movesInOut[k]) + (surfaces[s].farFromSearched.empty() ? 0.0 : surfaces[s].farFromSearched[k]);
-        }
+    findReach(surfaces);
+    findWhatAllGo(pairs, surfaces);
+    MovesShortened shortened{.particlesPushed = pushApart(pairs, surfaces, neverNearerThan, shareOfRoomTaken, mostRounds)};
+    if (shortened.particlesPushed > 0) {
+        findWhatAllGo(pairs, surfaces);
     }
     for (std::size_t p = 0; p < pairs.size(); ++p) {
-        const PairToProtect& pair = pairs[p];
-        const std::size_t ofA = pair.kind == PairToProtect::Kind::ParticleAndTriangle ? 1 : 2;
-        double reachOfA = 0.0, reachOfB = 0.0;
-        for (std::size_t i = 0; i < pair.particles.size(); ++i) {
-            (i < ofA ? reachOfA : reachOfB) = std::max(i < ofA ? reachOfA : reachOfB, m_reach[i < ofA ? pair.surfaceA : pair.surfaceB][pair.particles[i]]);
-        }
-        m_planeIsSet[p] = pair.distance - reachOfA - reachOfB >= std::min(neverNearerThan, 0.1 * pair.thickness) ? 1 : 0;
+        m_planeIsSet[p] = canMeet(pairs[p], neverNearerThan) ? 0 : 1;
         shortened.pairsLookedAt += m_planeIsSet[p] ? 0 : 1;
     }
     for (int round = 0; round < mostRounds; ++round) {
@@ -337,12 +479,15 @@ MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
     }
     for (std::size_t s = 0; s < surfaces.size(); ++s) {
         for (std::size_t k = 0; k < m_wayLeft[s].size(); ++k) {
-            if (const double wayLeft = m_wayLeft[s][k]; wayLeft < 1.0) {
+            const double wayLeft = m_wayLeft[s][k];
+            if (wayLeft < 1.0 || m_isPushed[s][k] != 0) {
+                m_shortened.push_back({static_cast<uint32_t>(s), static_cast<uint32_t>(k)});
+            }
+            if (wayLeft < 1.0) {
                 Vec3& move = surfaces[s].movesInOut[k];
                 const Vec3 ofItsOwn = move - m_allGo[s];
                 const double cut = length(ofItsOwn) * (1.0 - wayLeft);
                 move = m_allGo[s] + ofItsOwn * wayLeft;
-                m_shortened.push_back({static_cast<uint32_t>(s), static_cast<uint32_t>(k)});
                 ++shortened.particlesShortened;
                 shortened.largestCut = std::max(shortened.largestCut, cut);
                 shortened.cutOfAll += cut;

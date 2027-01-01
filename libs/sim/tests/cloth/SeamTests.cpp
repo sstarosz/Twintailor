@@ -315,8 +315,7 @@ TEST_CASE("a point sewn to others of its own piece is shut where the cloth is no
 }
 
 TEST_CASE("a seam does not shut through cloth that lies between its two edges") {
-    // A third piece lies flat across the gap of 2 cm, halfway, wider than the seam is long, and is held. The thread pulls
-    // far harder than cloth presses on cloth: only that cloth may not go through cloth keeps the edges on their sides.
+    // A third piece lies flat across the gap of 2 cm, halfway, wider than the seam is long, and is held.
     constexpr double heightBetween = -1_cm;
     TwoPieces cloth(2_cm);
     const PanelId between = cloth.layFlat(16_cm, heightBetween, {});
@@ -332,6 +331,13 @@ TEST_CASE("a seam does not shut through cloth that lies between its two edges") 
     }
     // And the thread has drawn the edges as near as the cloth between lets them.
     REQUIRE(cloth.widestStitch() < 0.5_cm);
+    // It carries them by its pressure, each as far from it as the two fabrics are thick, and there they rest.
+    const double thickness = Fabric{}.thickness;
+    REQUIRE(std::abs(cloth.widestStitch() - 2.0 * thickness) < 0.01_cm);
+    const Diagnostics atRest = cloth.world.step({});
+    REQUIRE(atRest.shortened.particlesPushed == 0);
+    REQUIRE(atRest.shortened.particlesShortened == 0);
+    REQUIRE(atRest.largestMove < 0.001_cm);
 }
 
 TEST_CASE("cloth between two edges that begin nearer than a seam needs to shut is not sewn through") {
@@ -419,6 +425,7 @@ TEST_CASE("sewing pushes the cloth nowhere: its middle by weight stays") {
 namespace {
 
 // A waistband, 12 cm by 3 cm, and a strip of cotton that is longer, its upper edge gathered onto the band's lower one.
+enum class AirAround : std::uint8_t { Still, None };
 struct Waistband {
     Document document;
     ClothRestShape restShape;  // the band first
@@ -426,7 +433,8 @@ struct Waistband {
 
     Waistband(const Fabric& ofBand,
               double stripLength,
-              double particleDistance) {
+              double particleDistance,
+              AirAround air = AirAround::Still) {
         const PanelId band =
             document.add(Panel{.name = "band", .particleDistance = particleDistance, .fabric = document.add(ofBand)});
         const PanelId strip =
@@ -452,9 +460,29 @@ struct Waistband {
         Environment environment;
         environment.ground.enabled = false;
         environment.gravity = {};
+        if (air == AirAround::None) {
+            environment.air.density = 0.0;
+        }
         Scene scene{std::make_shared<const ClothRestShape>(restShape), environment};
         const auto from = std::make_shared<const ClothSnapshot>(scene.restShape, start);
         world.restore(std::move(scene), from);
+    }
+
+    // Both fabrics weigh the same: each triangle counts by its area as cut, a third of it at each corner.
+    Vec3 middleByWeight() const {
+        const ClothMotion now = world.snapshot()->motion;
+        Vec3 sum;
+        double area = 0.0;
+        for (std::size_t p = 0; p < restShape.panels.size(); ++p) {
+            const PanelMesh& mesh = *restShape.panels[p].mesh;
+            for (const auto& [a, b, c] : mesh.triangles) {
+                const double its = std::abs(cross(mesh.points[b] - mesh.points[a], mesh.points[c] - mesh.points[a])) / 2.0;
+                const std::vector<Vec3>& at = now.panels[p].positions;
+                sum = sum + (at[a] + at[b] + at[c]) * (its / 3.0);
+                area += its;
+            }
+        }
+        return sum * (1.0 / area);
     }
 
     struct SewnEdge {
@@ -489,6 +517,24 @@ TEST_CASE("a strip that is gathered onto a waistband that hardly gives leaves it
             REQUIRE(std::abs(edge.asCut - 12_cm) < 1e-6);
             REQUIRE(std::abs(edge.length / edge.asCut - 1.0) < 0.01);
         }
+    }
+}
+
+TEST_CASE("sewing moves no cloth as a whole: nothing outside it pulls") {
+    // No weight, no air, no floor, nothing held: the middle of all of it by weight stays where it is (Newton's third law).
+    for (const double stretch : {0.0, 0.01}) {
+        CAPTURE(stretch);
+        Fabric ofBand;
+        if (stretch > 0.0) {
+            ofBand.stretchWarp = ofBand.stretchWeft = ofBand.stretchBias = stretch;
+        }
+        Waistband cloth(ofBand, 18_cm, 1_cm, AirAround::None);
+        const Vec3 before = cloth.middleByWeight();
+        for (int step = 0; step < 60; ++step) {
+            cloth.world.step({});
+        }
+        REQUIRE(cloth.sewnEdgeOfBand().length > 11_cm);
+        REQUIRE(length(cloth.middleByWeight() - before) < 0.05_cm);
     }
 }
 

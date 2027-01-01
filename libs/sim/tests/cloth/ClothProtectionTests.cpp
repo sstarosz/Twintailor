@@ -404,9 +404,9 @@ Moved particleAndFold(double height,
 // Cloth that flies with nothing but protection between it: no weight, no lengths, no pressure. Each piece goes on at its
 // speed whatever stopped it the part before, so what holds it apart is protection alone.
 struct Piece {
-    std::vector<Vec3> positions;
-    std::vector<std::array<uint32_t, 3>> triangles;
-    Vec3 velocity;  // cm/s
+    std::vector<Vec3> positions{};
+    std::vector<std::array<uint32_t, 3>> triangles{};
+    Vec3 velocity{};  // cm/s
     double thickness = 0.1;
     int stopsAfterParts = 1 << 30;
 };
@@ -474,6 +474,7 @@ Flown fly(std::vector<Piece> pieces,
         if (guard == Guard::Protected) {
             const MovesShortened here = protection.shorten(search.pairsToProtect(), surfaces, 0.01, 0.9, 8);
             flown.shortened.pairsThatHold += here.pairsThatHold;
+            flown.shortened.particlesPushed += here.particlesPushed;
             flown.shortened.particlesShortened += here.particlesShortened;
             flown.shortened.cutOfAll += here.cutOfAll;
             flown.shortened.largestCut = std::max(flown.shortened.largestCut, here.largestCut);
@@ -599,6 +600,7 @@ Stepped stepAndCheck(Sheets& sheets,
         stepped.last = sheets.world.step(settings);
         stepped.parts += stepped.last.smallSteps;
         stepped.shortened.pairsThatHold += stepped.last.shortened.pairsThatHold;
+        stepped.shortened.particlesPushed += stepped.last.shortened.particlesPushed;
         stepped.shortened.particlesShortened += stepped.last.shortened.particlesShortened;
         stepped.shortened.cutOfAll += stepped.last.shortened.cutOfAll;
         stepped.shortened.pairsThatTouch += stepped.last.shortened.pairsThatTouch;
@@ -729,7 +731,7 @@ TEST_CASE("In the step, cloth that its pressure keeps apart is left alone",
         EXPECT((stepped.met == nothingMet), "nothing goes through");
         const auto looked = std::ranges::count(stepped.path.places, SimulationWorld::Moved::ByAPart, &Path::Place::by) - 1;
         EXPECT((stepped.parts == 40 && looked == 40), "in any of the four parts of a step");
-        EXPECT((stepped.shortened.particlesShortened == 0), "no way is shortened");
+        EXPECT((stepped.shortened.particlesShortened == 0 && stepped.shortened.particlesPushed == 0), "no way is changed");
         EXPECT((length(two.momentum() - before) < 1e-6 * length(before)), "and together they keep the speed they had");
     }
     SECTION("a pile of five sheets at rest") {
@@ -745,7 +747,7 @@ TEST_CASE("In the step, cloth that its pressure keeps apart is left alone",
         for (int i = 0; i < 30; ++i) {
             const Diagnostics step = sheets.step(1);
             searches += step.searchesInParts;
-            shortened += step.shortened.particlesShortened;
+            shortened += step.shortened.particlesShortened + step.shortened.particlesPushed;
             lookedAt += i > 0 ? step.shortened.pairsLookedAt : 0;
         }
         EXPECT((shortened == 0), "no way is shortened");
@@ -758,7 +760,8 @@ TEST_CASE("In the step, cloth that its pressure keeps apart is left alone",
         two.begin();
         std::size_t shortened = 0;
         for (int i = 0; i < 40; ++i) {
-            shortened += two.step(1).shortened.particlesShortened;
+            const MovesShortened step = two.step(1).shortened;
+            shortened += step.particlesShortened + step.particlesPushed;
         }
         EXPECT((shortened == 0), "no way is shortened");
     }
@@ -766,19 +769,67 @@ TEST_CASE("In the step, cloth that its pressure keeps apart is left alone",
 
 TEST_CASE("In the step, cloth whose pressure is far too weak still does not go through cloth",
           "[protection]") {
-    // The pressure pushes back with an eight millionth of what it is set to: as good as nothing.
+    // The pressure pushes back with a millionth of what it is set to: as good as nothing.
     SolverSettings settings;
     settings.clothPushesBack = 1e-6;
     for (const Vec3 velocity : {Vec3{0, -150.0, 0}, Vec3{0, -1000.0, 0}, Vec3{300.0, -300.0, 0}}) {
         CAPTURE(velocity.x, velocity.y);
         Sheets two = thrown(velocity);
+        const Vec3 before = two.momentum();
         const Stepped stepped = stepAndCheck(two, 10, settings);
         EXPECT((stepped.met == nothingMet), "nothing goes through, touches or lies in one plane");
-        EXPECT((stepped.shortened.particlesShortened > 0), "ways were shortened for it");
+        EXPECT((stepped.shortened.particlesPushed > 0), "the sheets had to be pushed for it");
         EXPECT((two.heightOf(1) > two.heightOf(0)), "the upper sheet is still the upper one");
+        // All of it where the pushes are enough; what they leave is taken from the ways, and lost.
+        const double kept = stepped.shortened.particlesShortened == 0 ? 0.001 : 0.25;
+        EXPECT((length(two.momentum() - before) < kept * length(before)), "and what the one loses the other has");
     }
-    // What it costs: with no pressure to carry it over, the speed of the sheet that comes is lost. Of the momentum of
-    // these three, 99.8 %, 100 % and all of both ways is gone after 30 steps.
+}
+
+TEST_CASE("What cloth pushes at cloth so that it does not go through turns and moves nothing as a whole",
+          "[protection]") {
+    // Two sheets fly at each other, one three times as heavy, and one that turns as it comes.
+    const std::vector<Piece> sheets{sheetAt({0, 0, 0}, {}), sheetAt({0.7, 0.4, 0.3}, {})};
+    const std::array<double, 2> masses{3.0, 1.0};  // g, of each particle
+    std::array<std::vector<Vec3>, 2> moves;
+    std::array<std::vector<double>, 2> inverseMasses;
+    std::array<std::vector<std::array<Vec2, 3>>, 2> inPattern;
+    for (std::size_t s = 0; s < 2; ++s) {
+        for (const Vec3 at : sheets[s].positions) {
+            moves[s].push_back(s == 0 ? Vec3{0, 0.3, 0} : Vec3{0.2, -0.8 - 0.05 * at.x, 0.1});
+            inverseMasses[s].push_back(1.0 / masses[s]);
+        }
+        for (const auto& [a, b, c] : sheets[s].triangles) {
+            const auto flat = [&](uint32_t k) { return Vec2{sheets[s].positions[k].x, sheets[s].positions[k].z}; };
+            inPattern[s].push_back({flat(a), flat(b), flat(c)});
+        }
+    }
+    const auto momentum = [&] {
+        std::array<Vec3, 2> both;  // and about the origin
+        for (std::size_t s = 0; s < 2; ++s) {
+            for (std::size_t k = 0; k < moves[s].size(); ++k) {
+                both[0] = both[0] + moves[s][k] * masses[s];
+                both[1] = both[1] + cross(sheets[s].positions[k], moves[s][k]) * masses[s];
+            }
+        }
+        return both;
+    };
+    std::vector<ClothSurface> surfaces;
+    std::vector<SurfaceThatMoves> moving;
+    for (std::size_t s = 0; s < 2; ++s) {
+        surfaces.push_back({sheets[s].positions, sheets[s].triangles, {}, {&sheets[s].thickness, 1}, inPattern[s], moves[s]});
+        moving.push_back({.positions = sheets[s].positions, .movesInOut = moves[s], .farFromSearched = {}, .inverseMasses = inverseMasses[s]});
+    }
+    NearCloth search;
+    search.find(surfaces, 0.5);
+    Protection protection;
+    protection.makeRoom(search.pairsToProtect().size(), moves[0].size() + moves[1].size());
+    const std::array<Vec3, 2> before = momentum();
+    const MovesShortened did = protection.shorten(search.pairsToProtect(), moving, 0.01, 0.9, 200);
+    const std::array<Vec3, 2> after = momentum();
+    EXPECT((did.particlesPushed > 0 && did.particlesShortened == 0), "the pushes are enough");
+    EXPECT((length(after[0] - before[0]) < 1e-9 * length(before[0])), "together they move as they did");
+    EXPECT((length(after[1] - before[1]) < 0.05 * length(before[1])), "and turn nearly as they did");
 }
 
 TEST_CASE("Cloth that was held back before it reached other cloth does not press on it",
