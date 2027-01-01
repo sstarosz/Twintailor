@@ -352,9 +352,9 @@ TEST_CASE("What pressed goes on in one contact, on the cloth it pressed on",
     SECTION("over a border to the next triangle, and not to one that is no neighbour") {
         const std::vector<ClothContact> before{onTriangle({10, 11, 12}, 5.0)};
         std::vector<ClothContact> next{onTriangle({11, 12, 13}, 0.0)}, far{onTriangle({40, 41, 42}, 0.0)};
-        CHECK(pressOnAsBefore(before, next) == 1);
+        CHECK(PressureFromBefore{}.pressOn(before, next) == 1);
         CHECK(next[0].pushes == 5.0);
-        CHECK(pressOnAsBefore(before, far) == 0);
+        CHECK(PressureFromBefore{}.pressOn(before, far) == 0);
         CHECK(far[0].pushes == 0.0);
     }
     SECTION("to one contact: the one on the same triangle, whichever comes first") {
@@ -364,7 +364,7 @@ TEST_CASE("What pressed goes on in one contact, on the cloth it pressed on",
             if (sameFirst) {
                 std::swap(now[0], now[1]);
             }
-            CHECK(pressOnAsBefore(before, now) == 1);
+            CHECK(PressureFromBefore{}.pressOn(before, now) == 1);
             CHECK(now[sameFirst ? 0 : 1].pushes == 5.0);
             CHECK(now[sameFirst ? 1 : 0].pushes == 0.0);
         }
@@ -376,7 +376,7 @@ TEST_CASE("What pressed goes on in one contact, on the cloth it pressed on",
             if (!upperFirst) {
                 std::swap(now[0], now[1]);
             }
-            CHECK(pressOnAsBefore(before, now) == 2);
+            CHECK(PressureFromBefore{}.pressOn(before, now) == 2);
             CHECK(now[upperFirst ? 0 : 1].pushes == 5.0);
             CHECK(now[upperFirst ? 1 : 0].pushes == 9.0);
         }
@@ -384,7 +384,7 @@ TEST_CASE("What pressed goes on in one contact, on the cloth it pressed on",
     SECTION("not to the other side of the cloth") {
         const std::vector<ClothContact> before{onTriangle({10, 11, 12}, 5.0)};
         std::vector<ClothContact> now{onTriangle({10, 11, 12}, 0.0, {0, -1, 0})};
-        CHECK(pressOnAsBefore(before, now) == 0);
+        CHECK(PressureFromBefore{}.pressOn(before, now) == 0);
         CHECK(now[0].pushes == 0.0);
     }
     SECTION("two sides go on only as the same two sides") {
@@ -393,7 +393,7 @@ TEST_CASE("What pressed goes on in one contact, on the cloth it pressed on",
         };
         const std::vector<ClothContact> before{sides(33, 4.0)};
         std::vector<ClothContact> now{sides(34, 0.0), sides(33, 0.0)};
-        CHECK(pressOnAsBefore(before, now) == 1);
+        CHECK(PressureFromBefore{}.pressOn(before, now) == 1);
         CHECK(now[0].pushes == 0.0);
         CHECK(now[1].pushes == 4.0);
     }

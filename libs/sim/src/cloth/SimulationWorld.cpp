@@ -1068,7 +1068,7 @@ double wayOutAlong(Vec3 from,
 // along the way the cloth faces there.
 // How many particles it moved. O(particles), and O(triangles) while cloth is under.
 std::size_t bringOut(std::span<Vec3> positionsInOut,
-                     std::vector<Vec3>& leavesByOut,
+                     BroughtOut& broughtOutInOut,
                      std::span<const double> inverseMasses,
                      std::span<const std::array<uint32_t, 3>> triangles,
                      const Environment& environment,
@@ -1077,8 +1077,9 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
     constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
     constexpr double longest = 100.0_cm;  // no body is thicker
     const std::size_t count = positionsInOut.size();
-    std::vector<Plane> nearest(count);
-    std::vector<uint32_t> pieceOf(count, none);  // of a particle that is under: the lowest particle of its piece
+    auto& [leavesBy, nearest, pieceOf, faces, byFront, byBack] = broughtOutInOut;
+    nearest.assign(count, {});
+    pieceOf.assign(count, none);
     std::size_t under = 0;
     for (std::size_t k = 0; k < count; ++k) {
         if (inverseMasses[k] <= 0.0) {
@@ -1090,11 +1091,11 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
             ++under;
         }
     }
-    leavesByOut.clear();
+    leavesBy.clear();
     if (under == 0) {
         return 0;
     }
-    leavesByOut.resize(count);
+    leavesBy.resize(count);
     const auto pieceNow = [&](uint32_t k) {
         while (pieceOf[k] != k) {
             pieceOf[k] = pieceOf[pieceOf[k]];
@@ -1102,7 +1103,7 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
         }
         return k;
     };
-    std::vector<Vec3> faces(count);  // the way the cloth faces at a particle that is under
+    faces.assign(count, {});
     for (const std::array<uint32_t, 3>& t : triangles) {
         const Vec3 facing = cross(positionsInOut[t[1]] - positionsInOut[t[0]], positionsInOut[t[2]] - positionsInOut[t[0]]);
         for (std::size_t side = 0; side < 3; ++side) {
@@ -1119,9 +1120,8 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
             }
         }
     }
-    // Of each piece, at its lowest particle: the ways of all its particles out by the front and out by the back.
-    std::vector<double> byFront(count, 0.0);
-    std::vector<double> byBack(count, 0.0);
+    byFront.assign(count, 0.0);
+    byBack.assign(count, 0.0);
     for (std::size_t k = 0; k < count; ++k) {
         if (pieceOf[k] == none) {
             continue;
@@ -1137,11 +1137,11 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
             continue;
         }
         const uint32_t piece = pieceNow(static_cast<uint32_t>(k));
-        const Vec3 leavesBy = byFront[piece] <= byBack[piece] ? faces[k] : faces[k] * -1.0;
-        if (dot(nearest[k].normal, leavesBy) < 0.0) {
-            leavesByOut[k] = leavesBy;
+        const Vec3 out = byFront[piece] <= byBack[piece] ? faces[k] : faces[k] * -1.0;
+        if (dot(nearest[k].normal, out) < 0.0) {
+            leavesBy[k] = out;
             positionsInOut[k] =
-                positionsInOut[k] + leavesBy * std::min(wayOutAlong(positionsInOut[k], leavesBy, environment, tolerance, longest), way);
+                positionsInOut[k] + out * std::min(wayOutAlong(positionsInOut[k], out, environment, tolerance, longest), way);
         } else {
             const double depth = nearest[k].level - dot(nearest[k].normal, positionsInOut[k]);
             positionsInOut[k] = positionsInOut[k] + nearest[k].normal * std::min(depth, way);
@@ -1653,7 +1653,7 @@ void beginPart(JoinedPanels& cloth,
     }
     addTime(stepInOut, StepPart::WeightAndAir, clock);
     if (const Reach reach = reachOf(cloth, environment, settings.deltaTime); reach.planes) {
-        const bool someAreUnder = findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.leavesBy, environment, reach.floor,
+        const bool someAreUnder = findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.broughtOut.leavesBy, environment, reach.floor,
                                                     reach.mostFall, settings.planeTolerance);
         cloth.someAreUnder = p == 0 ? someAreUnder : cloth.someAreUnder;
         heldFollowPlanes(cloth.stretch.onPlanes, cloth.stretch.nearestPlanes);
@@ -2693,6 +2693,12 @@ void SimulationWorld::prepare(ClothMotion motion) {
         cloth.stretch.nearestPlanes.resize(count);
         cloth.stretch.onPlanes.reserve(count);
         cloth.stretch.strained.resize(cloth.triangles.size());
+        cloth.broughtOut.leavesBy.reserve(count);
+        cloth.broughtOut.nearest.reserve(count);
+        cloth.broughtOut.pieceOf.reserve(count);
+        cloth.broughtOut.faces.reserve(count);
+        cloth.broughtOut.byFront.reserve(count);
+        cloth.broughtOut.byBack.reserve(count);
         std::vector<const PanelMesh*> meshes;
         meshes.reserve(cloth.panels.size());
         for (const JoinedPanel& panel : cloth.panels) {
@@ -2839,11 +2845,11 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     for (JoinedPanels& cloth : m_cloths) {
         if (bringsOut(cloth)) {
             auto clock = std::chrono::steady_clock::now();
-            diagnostics.broughtOut += bringOut(cloth.positions, cloth.leavesBy, cloth.inverseMasses, cloth.triangles, m_scene.environment,
+            diagnostics.broughtOut += bringOut(cloth.positions, cloth.broughtOut, cloth.inverseMasses, cloth.triangles, m_scene.environment,
                                                settings.comesOutAt * settings.deltaTime, settings.planeTolerance);
             addTime(diagnostics, StepPart::Repair, clock);
         } else {
-            cloth.leavesBy.clear();
+            cloth.broughtOut.leavesBy.clear();
         }
     }
     if (m_watcher && someAreBroughtOut) {
@@ -2998,9 +3004,8 @@ std::array<uint32_t, 3> triangleOfB(const ClothContact& contact) {
 
 }  // namespace
 
-std::size_t pressOnAsBefore(std::span<const ClothContact> before,
-                            std::span<ClothContact> nowInOut) {
-    // The places of a contact as one number: contacts of other places may have the same, and are told apart after.
+std::size_t PressureFromBefore::pressOn(std::span<const ClothContact> before,
+                                        std::span<ClothContact> nowInOut) {
     const auto numberOf = [](const ClothContact& contact) {
         std::uint64_t number = static_cast<std::uint64_t>(contact.kind);
         for (const uint32_t place : contact.places) {
@@ -3009,19 +3014,13 @@ std::size_t pressOnAsBefore(std::span<const ClothContact> before,
         }
         return number;
     };
-    struct Kept {
-        std::uint64_t number = 0;
-        uint32_t contact = 0;  // in `before`: those of one number in their order
-        bool given = false;
-        auto operator<=>(const Kept&) const = default;
-    };
-    std::vector<Kept> kept;
+    m_pressed.clear();
     for (uint32_t i = 0; i < before.size(); ++i) {
         if (before[i].pushes > 0.0) {
-            kept.push_back({numberOf(before[i]), i});
+            m_pressed.push_back({numberOf(before[i]), i});
         }
     }
-    std::ranges::sort(kept);
+    std::ranges::sort(m_pressed);
     std::size_t goOn = 0;
     // First every contact has what it had on the triangle it is still on, then what has come over the next triangle.
     for (const bool onTheSameTriangle : {true, false}) {
@@ -3031,7 +3030,7 @@ std::size_t pressOnAsBefore(std::span<const ClothContact> before,
                 continue;
             }
             const std::array<uint32_t, 3> triangle = triangleOfB(contact);
-            for (Kept& each : std::ranges::equal_range(kept, numberOf(contact), {}, &Kept::number)) {
+            for (Pressed& each : std::ranges::equal_range(m_pressed, numberOf(contact), {}, &Pressed::number)) {
                 const ClothContact& was = before[each.contact];
                 if (each.given || was.places != contact.places || was.kind != contact.kind || dot(was.fromBToA, contact.fromBToA) <= 0.0) {
                     continue;
@@ -3131,29 +3130,37 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
         }
     }
     if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
-        stepInOut.contactsKnownAgain = pressOnAsBefore(m_contactsBefore, m_contacts);
+        stepInOut.contactsKnownAgain = m_pressureFromBefore.pressOn(m_contactsBefore, m_contacts);
     }
     // A group is named by its lowest cloth, so the groups and the cloths in them are in the cloths' order.
     const auto groupOfContact = [&](const ClothContact& contact) {
         return groupOf(*std::ranges::find_if(contact.cloths, [](uint32_t cloth) { return cloth != ClothContact::doesNotMove; }));
     };
-    std::ranges::stable_sort(m_contacts, {}, groupOfContact);
+    m_nextContactOfGroup.assign(cloths, 0);
+    for (const ClothContact& contact : m_contacts) {
+        ++m_nextContactOfGroup[groupOfContact(contact)];
+    }
     m_clothsByGroup.resize(cloths);
     std::iota(m_clothsByGroup.begin(), m_clothsByGroup.end(), 0U);
-    std::ranges::stable_sort(m_clothsByGroup, {}, groupOf);
+    std::ranges::sort(m_clothsByGroup, {}, [&](uint32_t cloth) { return std::pair{groupOf(cloth), cloth}; });
     m_groups.clear();
-    uint32_t contact = 0;
+    uint32_t contactsBefore = 0;
     for (uint32_t first = 0; first < cloths;) {
         const uint32_t group = groupOf(m_clothsByGroup[first]);
-        ClothsTogether together{.firstCloth = first, .firstContact = contact};
+        ClothsTogether together{.firstCloth = first, .firstContact = contactsBefore, .contacts = m_nextContactOfGroup[group]};
         for (; first < cloths && groupOf(m_clothsByGroup[first]) == group; ++first) {
             ++together.cloths;
         }
-        for (; contact < m_contacts.size() && groupOfContact(m_contacts[contact]) == group; ++contact) {
-            ++together.contacts;
-        }
+        m_nextContactOfGroup[group] = contactsBefore;
+        contactsBefore += together.contacts;
         m_groups.push_back(together);
     }
+    // Put in order where those of the step before were: nobody asks for these any more.
+    m_contactsBefore.resize(m_contacts.size());
+    for (const ClothContact& contact : m_contacts) {
+        m_contactsBefore[m_nextContactOfGroup[groupOfContact(contact)]++] = contact;
+    }
+    std::swap(m_contacts, m_contactsBefore);
 }
 
 // Where the cloth is near other cloth or itself as the step leaves it, or comes near it in the next step as far as its
@@ -3464,6 +3471,7 @@ void SimulationWorld::makeRoomForNearCloth() {
     const std::size_t pairs = m_nearCloth.pairs().capacity();
     m_contacts.reserve(pairs);
     m_contactsBefore.reserve(pairs);
+    m_pressureFromBefore.makeRoom(pairs);
     m_pairSaysTheSame.reserve(pairs);
     m_nearestOnTriangles.reserve(pairs);
     const std::size_t toProtect = m_nearCloth.pairsToProtect().capacity();

@@ -402,9 +402,23 @@ struct ClothContact {
 // Each contact of a step begins with the pressure (ClothContact::pushes) that the same two places ended the step before
 // with, pressing the same way. A particle or an inner point presses on whichever triangle is nearest, so its pressure goes
 // with it over the cloth: to the triangle it was on, or else to one that has a particle of that triangle. Not to another
-// layer, and to one contact only. Returns how many go on. O((before + now) x log before).
-std::size_t pressOnAsBefore(std::span<const ClothContact> before,
-                            std::span<ClothContact> nowInOut);
+// layer, and to one contact only.
+class PressureFromBefore {
+public:
+    // Returns how many go on. O((before + now) x log before). Asks for no memory for as many as there was room made for.
+    std::size_t pressOn(std::span<const ClothContact> before,
+                        std::span<ClothContact> nowInOut);
+    void makeRoom(std::size_t contacts) { m_pressed.reserve(contacts); }
+
+private:
+    struct Pressed {
+        std::uint64_t number = 0;  // its places as one: contacts of other places may have the same, and are told apart after
+        uint32_t contact = 0;      // in `before`: those of one number in their order
+        bool given = false;
+        auto operator<=>(const Pressed&) const = default;
+    };
+    std::vector<Pressed> m_pressed;
+};
 
 // Cloths that are near each other are solved together.
 struct ClothsTogether {
@@ -457,6 +471,17 @@ struct JoinedPanel {
     StretchStiffness stretchStiffness;
     BendStiffness bendStiffness;
     double dampingTime = 0.0_s;
+};
+
+// Of each particle, for the repair of cloth that is under the floor or inside the avatar.
+struct BroughtOut {
+    // Of each that is taken out another way than its nearest: that way, 1 long. Nothing for the others, and empty while
+    // no cloth is under.
+    std::vector<Vec3> leavesBy;
+    std::vector<Plane> nearest;
+    std::vector<uint32_t> pieceOf;        // of one that is under: the lowest particle of its piece
+    std::vector<Vec3> faces;              // the way the cloth faces at one that is under
+    std::vector<double> byFront, byBack;  // at the lowest particle of a piece: the ways of all of it out by its front and its back
 };
 
 // Panels that seams join are one cloth: a pull goes through a seam as through any cloth, so they are solved together.
@@ -526,9 +551,7 @@ struct JoinedPanels {
     // Whether any particle was under the floor or inside the avatar when it was last looked at: only then the repair
     // looks at the cloth.
     bool someAreUnder = true;
-    // Of each particle that the repair takes out another way than its nearest: that way, 1 long. Nothing for the others,
-    // and empty while no cloth is under.
-    std::vector<Vec3> leavesBy;
+    BroughtOut broughtOut;
 };
 
 class SimulationWorld {
@@ -603,6 +626,8 @@ private:
     std::vector<ClothContact> m_contacts;  // of this step, one group after the other
     std::vector<ClothsTogether> m_groups;
     std::vector<uint32_t> m_clothsByGroup, m_groupOfCloth;
+    std::vector<uint32_t> m_nextContactOfGroup;  // while the contacts are put in order, by the cloth a group is named by
+    PressureFromBefore m_pressureFromBefore;
     std::vector<std::array<uint32_t, 3>> m_threads;  // cloth and the two particles of each open stitch, sorted
     std::vector<ClothSurface> m_surfaces;
     std::vector<uint32_t> m_unmovedSurfaces;  // panels of the rest shape
@@ -646,7 +671,7 @@ private:
                             int parts,
                             const SolverSettings& settings,
                             Diagnostics& stepInOut);
-    std::vector<ClothContact> m_contactsBefore;  // of the step before
+    std::vector<ClothContact> m_contactsBefore;  // of the step before, until the new ones have their pressure
     // A particle near a triangle.
     struct NearestOnTriangle {
         uint32_t pair = 0;

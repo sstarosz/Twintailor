@@ -14,6 +14,7 @@
 #include "Expect.h"
 #include "Limb.h"
 #include "Memory.h"
+#include "Sheets.h"
 #include "twintailor/cloth/SimulationWorld.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
@@ -246,7 +247,7 @@ TEST_CASE("a seam between pieces that nothing moves waits, and closes when one o
 TEST_CASE("a seam that starts through an arm comes round it") {
     TwoPieces cloth(0_cm);
     constexpr double radius = 4.0_cm;
-    const sim::Body arm = sim::bodyFrom(tests::limb({-10, 0, 0}, {10, 0, 0}, radius, radius, 48));
+    const sim::Body arm = sim::bodyFrom(twintailor::tests::limb({-10, 0, 0}, {10, 0, 0}, radius, radius, 48));
     cloth.environment.colliders = {Collider{.geometry = arm.field}};
     // The held piece is in front of the arm, the free one behind it, and the way from edge to edge goes through its middle.
     ClothMotion start = cloth.start;
@@ -436,6 +437,55 @@ TEST_CASE("a step asks for no memory, while seams close and when they are shut")
     const long after = asked;
     REQUIRE(last.stitchesShut == cloth.restShape.stitches.size());
     REQUIRE(after == before);
+}
+
+TEST_CASE("a step asks for no memory while cloth lies on cloth, on the floor or under it") {
+    using cloth::tests::Sheet;
+    const auto sheet = [](double height, Mobility mobility = Mobility::Dynamic, double aside = 0.0_cm) {
+        return Sheet{.height = height, .mobility = mobility, .side = 10.0_cm, .moved = {aside, 0.0_cm}};
+    };
+    const auto frozen = Mobility::Frozen;
+    enum class Floor : std::uint8_t { None, There };
+    struct Lying {
+        const char* what;
+        std::vector<Sheet> sheets;
+        Floor floor = Floor::None;
+        bool keepsPressure = true;
+    };
+    const std::vector<Lying> all{
+        {"one sheet on a frozen one", {sheet(50.0_cm, frozen), sheet(53.0_cm)}},
+        {"the same, each step from no pressure", {sheet(50.0_cm, frozen), sheet(53.0_cm)}, Floor::None, false},
+        {"two that move on a frozen one", {sheet(50.0_cm, frozen), sheet(51.0_cm), sheet(52.0_cm)}},
+        {"two piles apart, each with sheets of both halves of the list",
+         {sheet(50.0_cm, frozen), sheet(50.0_cm, frozen, 40.0_cm), sheet(51.0_cm), sheet(51.0_cm, Mobility::Dynamic, 40.0_cm),
+          sheet(52.0_cm), sheet(52.0_cm, Mobility::Dynamic, 40.0_cm)}},
+        {"on the floor", {sheet(1.0_cm), sheet(2.0_cm)}, Floor::There},
+    };
+    for (const Lying& lying : all) {
+        CAPTURE(lying.what);
+        cloth::tests::Sheets sheets(lying.sheets);
+        sheets.environment.ground.enabled = lying.floor == Floor::There;
+        sheets.environment.air.density = 0.0;
+        sheets.begin();
+        SolverSettings settings;
+        settings.pressureBegins = lying.keepsPressure ? settings.pressureBegins : SolverSettings::PressureBegins::AtNothing;
+        sheets.step(55, settings);
+        const long before = asked;
+        const Diagnostics last = sheets.step(12, settings);
+        const long after = asked;
+        CHECK(last.pairsNear > 0);
+        CHECK(after == before);
+    }
+    CAPTURE("under the floor, brought out a little each step");
+    cloth::tests::Sheets under({sheet(-20.0_cm)});
+    under.environment.ground.enabled = true;
+    under.begin();
+    under.step(1);
+    const long before = asked;
+    const Diagnostics last = under.step(5);
+    const long after = asked;
+    CHECK(last.broughtOut > 0);
+    CHECK(after == before);
 }
 
 TEST_CASE("a fabric with less stretch on the bias than its threads alone make there does not fly apart") {
