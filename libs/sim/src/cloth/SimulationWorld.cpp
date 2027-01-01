@@ -1584,6 +1584,7 @@ LengthSolve keepLengths(std::span<JoinedPanels> cloths,
                         std::span<const uint32_t> group,
                         std::span<ClothContact> contacts,
                         int part,
+                        int mostIterations,
                         const SolverSettings& settings) {
     for (const uint32_t which : group) {
         JoinedPanels& cloth = cloths[which];
@@ -1682,7 +1683,7 @@ LengthSolve keepLengths(std::span<JoinedPanels> cloths,
                 offMost = std::max(offMost, dot(solve.preconditioned[k], solve.preconditioned[k]));
             }
         }
-        if (offMost <= tolerance || iterations >= settings.mostLengthIterations || now <= 0.0) {
+        if (offMost <= tolerance || iterations >= mostIterations || now <= 0.0) {
             return {iterations, std::sqrt(offMost)};
         }
         const double turn = iterations == 0 ? 0.0 : now / before;
@@ -2202,7 +2203,8 @@ double thinnerBetweenSkins(const ClothContact& contact,
 }
 
 // The lengths are solved, and solved again each time the floor, the avatar or the pressure between two cloths come out
-// otherwise than the solve took them to be (SolverSettings::mostPlaneRounds, mostPressureRounds).
+// otherwise than the solve took them to be (SolverSettings::mostPlaneRounds, mostPressureRounds). Where cloth presses
+// on cloth, in short solves until they do not, and then to the end.
 void solvePart(std::span<JoinedPanels> cloths,
                std::span<const uint32_t> group,
                std::span<ClothContact> contacts,
@@ -2211,14 +2213,16 @@ void solvePart(std::span<JoinedPanels> cloths,
                const SolverSettings& settings,
                Diagnostics& stepInOut,
                std::chrono::steady_clock::time_point& clock) {
+    bool clothPresses = std::ranges::any_of(contacts, &ClothContact::presses);
+    bool toTheEnd = !clothPresses;
+    int iterations = 0;
     for (int round = 0;; ++round) {
-        const LengthSolve solved = keepLengths(cloths, group, contacts, p, settings);
+        const int most =
+            toTheEnd ? settings.mostLengthIterations : std::min(settings.mostIterationsWhileHeldOtherwise, settings.mostLengthIterations);
+        const LengthSolve solved = keepLengths(cloths, group, contacts, p, most, settings);
+        iterations += solved.iterations;
         ++stepInOut.lengthSolves;
         stepInOut.lengthIterations += solved.iterations;
-        if (solved.iterations >= settings.mostLengthIterations) {
-            ++stepInOut.lengthSolvesAtLimit;
-            stepInOut.farthestOffAtLimit = std::max(stepInOut.farthestOffAtLimit, solved.farthestOff);
-        }
         addTime(stepInOut, StepPart::Lengths, clock);
         bool others = false;
         for (const uint32_t which : group) {
@@ -2229,13 +2233,17 @@ void solvePart(std::span<JoinedPanels> cloths,
         others = clothGripsChange(contacts, cloths, p, settings.gripGives, settings.planeTolerance) || others;
         stepInOut.solvesForPressure += pressed ? 1 : 0;
         addTime(stepInOut, StepPart::ClothOnCloth, clock);
-        if (!others && !pressed) {
-            break;
-        }
-        if (round + 1 >= (pressed ? settings.mostPressureRounds : settings.mostPlaneRounds)) {
+        clothPresses = clothPresses || pressed;
+        const bool sameAgain = !others && !pressed;
+        const bool finished = solved.farthestOff <= settings.lengthTolerance;
+        if ((sameAgain && (finished || toTheEnd)) || iterations >= settings.mostIterationsInAPart ||
+            round + 1 >= (clothPresses ? settings.mostPressureRounds : settings.mostPlaneRounds)) {
             stepInOut.partsWithPressureUnsettled += pressed ? 1 : 0;
+            stepInOut.lengthSolvesAtLimit += finished ? 0 : 1;
+            stepInOut.farthestOffAtLimit = std::max(stepInOut.farthestOffAtLimit, finished ? 0.0_cm : solved.farthestOff);
             break;
         }
+        toTheEnd = sameAgain || !clothPresses;
     }
 }
 

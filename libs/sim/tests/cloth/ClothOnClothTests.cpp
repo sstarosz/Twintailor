@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <vector>
@@ -185,10 +186,10 @@ TEST_CASE("A pile of ten sheets does not begin to move by itself",
     CHECK(last.largestMove < 2e-3_cm);
 }
 
-TEST_CASE("Sheets that fall on each other somewhat aside come to rest, and take one solve in a small step then",
-          "[contact]") {
-    // A few of their thousands of places end a step a hair apart. Those lost all their pressure: the sheets sank by that
-    // and were pushed up again, step after step, and every solve ended at its limit.
+namespace {
+
+// Five sheets in the air over each other, each turned and moved aside otherwise.
+Sheets sheetsThatFall() {
     std::vector<Sheet> falling;
     for (int i = 0; i < 5; ++i) {
         falling.push_back({.height = 0.5_cm + 1.0_cm * i,
@@ -201,6 +202,16 @@ TEST_CASE("Sheets that fall on each other somewhat aside come to rest, and take 
     }
     Sheets pile(falling);
     pile.begin();
+    return pile;
+}
+
+}  // namespace
+
+TEST_CASE("Sheets that fall on each other somewhat aside come to rest, and take one solve in a small step then",
+          "[contact]") {
+    // A few of their thousands of places end a step a hair apart. Those lost all their pressure: the sheets sank by that
+    // and were pushed up again, step after step, and every solve ended at its limit.
+    Sheets pile = sheetsThatFall();
     pile.step(50);
     for (int step = 0; step < 5; ++step) {
         const Diagnostics now = pile.step(1);
@@ -209,6 +220,39 @@ TEST_CASE("Sheets that fall on each other somewhat aside come to rest, and take 
         CHECK(now.lengthSolves <= 2 * now.smallSteps);
         CHECK(now.largestMove < 1e-3_cm);
     }
+}
+
+namespace {
+
+// Those sheets fall and land, solved in two ways: how many iterations each takes, and how far apart any particle of the
+// highest sheet ends.
+struct TwoWays {
+    int one = 0, other = 0;
+    double apart = 0.0_cm;
+};
+TwoWays landed(const SolverSettings& oneWay,
+               const SolverSettings& otherWay) {
+    TwoWays both;
+    Sheets one = sheetsThatFall(), other = sheetsThatFall();
+    for (int step = 0; step < 30; ++step) {
+        both.one += one.step(1, oneWay).lengthIterations;
+        both.other += other.step(1, otherWay).lengthIterations;
+    }
+    const std::vector<Vec3> ends = one.at(4), endsOther = other.at(4);
+    for (std::size_t k = 0; k < ends.size(); ++k) {
+        both.apart = std::max(both.apart, length(ends[k] - endsOther[k]));
+    }
+    return both;
+}
+
+}  // namespace
+
+TEST_CASE("While what presses on cloth still changes its solves are short",
+          "[contact]") {
+    const TwoWays both = landed({}, {.mostIterationsWhileHeldOtherwise = 50, .mostIterationsInAPart = std::numeric_limits<int>::max()});
+    CAPTURE(both.one, both.other, both.apart);
+    CHECK(both.one < 0.8 * both.other);
+    CHECK(both.apart < 0.01_cm);
 }
 
 TEST_CASE("Sheets that lie on each other stay where they lie",

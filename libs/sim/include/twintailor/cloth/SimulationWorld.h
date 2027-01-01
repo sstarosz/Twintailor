@@ -117,6 +117,13 @@ struct SolverSettings {
     // step, or for this many iterations.
     double lengthTolerance = 3e-6_cm;
     int mostLengthIterations = 50;
+    // Where cloth presses on cloth, what holds it is another after each solve, and a solve worked out to the end is thrown
+    // away. So while that changes a solve ends after this many iterations; once it does not, the cloth is solved to the
+    // end. Ended sooner, cloth that lands skids. Cloth that only the floor or the avatar holds is solved to the end each
+    // time: in short solves it slides down a slope otherwise than friction lets it.
+    int mostIterationsWhileHeldOtherwise = 20;
+    // After this many iterations in a part of a step the cloth is left as it is, whatever still changes.
+    int mostIterationsInAPart = 200;
     Preconditioner lengthPreconditioner = Preconditioner::Multigrid;
     // How the cloth pulls is worked out for the way its threads go as a part of a step begins. Cloth that turns in the
     // part comes out longer than it is for that, and would lose speed as it is pulled back: over the edge of a table it
@@ -250,7 +257,7 @@ struct Diagnostics {
     int lengthSolves = 0;
     int looksAgain = 0;           // at cloth that turned in a part (SolverSettings::lengthsTurnWithin)
     int lengthIterations = 0;     // of all those solves together
-    int lengthSolvesAtLimit = 0;  // that stopped at SolverSettings::mostLengthIterations, short of the tolerance
+    int lengthSolvesAtLimit = 0;  // the last of a part of a step, that stopped short of SolverSettings::lengthTolerance
     // The farthest that any of those left a particle from where the equations put it, as near as the preconditioner
     // can tell. SolverSettings::lengthTolerance is what a solve that ends by itself leaves.
     double farthestOffAtLimit = 0.0_cm;
