@@ -1122,18 +1122,131 @@ TEST_CASE("A tuck in flat cloth folds and shuts across a seam that is sewn alrea
     }
 }
 
-// Known to fail: the start of a fold is for two points of one panel. The thread pulls fully from the first step on, and
-// the cloth folds in several places at once.
-TEST_CASE("A tuck in flat cloth folds and shuts where the seam runs along its fold",
+// Two sheets sewn edge to edge, and a tuck with that seam along its fold.
+struct SeamInTuck {
+    const char* what;
+    uint32_t before = 2, beyond = 2;  // cm, from the tuck's stitches to the seam, in the first sheet and in the second
+    double fold = 0.0;                // degrees, of the seam
+    double toTheBack = 0.0_cm;        // how far the cloth at the seam stands out as it begins
+    bool frontsOpposite = false;      // the second lies on its front
+    double apart = 0.0_cm;            // the two edges, as they begin
+    double stiffness = 5.0;           // µN·m, of the second sheet; the first has 5
+    double weight = 200.0;            // g/m²
+    double particleDistance = 1.0_cm;
+};
+
+struct TuckOverSeam {
+    Sheets sheets;
+    uint32_t ofFirst = 0, ofSecond = 0, atSeam = 0;  // halfway along the tuck
+
+    double seamStandsOut() const {
+        const std::vector<Vec3> first = sheets.at(0);
+        return first[atSeam].y - (first[ofFirst].y + sheets.at(1)[ofSecond].y) / 2.0;
+    }
+};
+
+TuckOverSeam tuckOverSeam(const SeamInTuck& each) {
+    Sheet one = flatSheet(), other = flatSheet({0, 12.0_cm + each.apart});
+    other.stiffness = each.stiffness;
+    for (Sheet* const sheet : {&one, &other}) {
+        sheet->weight = each.weight;
+        sheet->particleDistance = each.particleDistance;
+    }
+    const auto perCm = static_cast<uint32_t>(std::lround(1.0_cm / each.particleDistance));
+    const uint32_t last = 12 * perCm, inARow = last + 1;
+    TuckOverSeam made{.sheets = Sheets({one, other}, Laid::Exactly)};
+    Sheets& sheets = made.sheets;
+    sheets.environment.ground.enabled = false;
+    sheets.environment.gravity = {};
+    const auto inSecond = [&](uint32_t rowsFromSeam, uint32_t column) {
+        return (each.frontsOpposite ? last - rowsFromSeam : rowsFromSeam) * inARow + column;
+    };
+    if (each.frontsOpposite) {
+        std::vector<Vec3>& second = sheets.start.panels[1].positions;
+        for (uint32_t row = 0; row < inARow / 2; ++row) {
+            std::swap_ranges(second.begin() + row * inARow, second.begin() + (row + 1) * inARow, second.begin() + (last - row) * inARow);
+        }
+    }
+    for (uint32_t column = 0; column < inARow; ++column) {
+        sheets.restShape.stitches.push_back(
+            {.panelA = 0, .pointA = last * inARow + column, .panelB = 1, .pointB = inSecond(0, column), .seam = {}, .fold = each.fold});
+    }
+    for (uint32_t column = 3 * perCm; column <= 8 * perCm; ++column) {
+        sheets.restShape.stitches.push_back({.panelA = 0,
+                                             .pointA = (last - each.before * perCm) * inARow + column,
+                                             .panelB = 1,
+                                             .pointB = inSecond(each.beyond * perCm, column),
+                                             .seam = {}});
+    }
+    for (std::size_t sheet = 0; sheet < 2; ++sheet) {
+        for (Vec3& at : sheets.start.panels[sheet].positions) {
+            at.y += each.toTheBack * std::max(0.0, 1.0 - std::abs(at.z - 12.0_cm) / 3.0_cm);
+        }
+    }
+    made.atSeam = last * inARow + 5 * perCm;
+    made.ofFirst = made.atSeam - each.before * perCm * inARow;
+    made.ofSecond = inSecond(each.beyond * perCm, 5 * perCm);
+    return made;
+}
+
+TEST_CASE("A tuck in flat cloth folds and shuts where a seam runs along its fold",
+          "[protection][flat]") {
+    const SeamInTuck each = GENERATE(
+        SeamInTuck{.what = "in the middle"}, SeamInTuck{.what = "a wide one", .before = 3, .beyond = 3},
+        SeamInTuck{.what = "beside the middle", .before = 1, .beyond = 3},
+        SeamInTuck{.what = "a seam that folds to the back", .before = 3, .beyond = 3, .fold = 60.0, .toTheBack = -0.3_cm},
+        SeamInTuck{.what = "a seam that folds to the front", .before = 3, .beyond = 3, .fold = -60.0, .toTheBack = 0.3_cm},
+        SeamInTuck{.what = "fronts opposite, to the back", .fold = 60.0, .frontsOpposite = true},
+        SeamInTuck{.what = "fronts opposite, to the front", .fold = -60.0, .frontsOpposite = true},
+        SeamInTuck{.what = "a seam that is still open", .apart = 2.0_cm}, SeamInTuck{.what = "on stiffer cloth", .stiffness = 50.0},
+        SeamInTuck{.what = "heavy", .before = 3, .beyond = 3, .weight = 1000.0},
+        SeamInTuck{.what = "small triangles", .particleDistance = 0.5_cm});
+    CAPTURE(each.what);
+    TuckOverSeam tuck = tuckOverSeam(each);
+    tuck.sheets.begin();
+    const Stepped stepped = stepAndCheck(tuck.sheets, each.weight > 200.0 ? 50 : 35);
+    EXPECT((stepped.last.stitchesClosing == 0), "it is shut, and so is the seam");
+    EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+    EXPECT((tuck.seamStandsOut() * (each.fold < 0.0 ? -1.0 : 1.0) > 0.5_cm), "it stands out the way its seam folds, else to the back");
+}
+
+// Known to fail: all of the fold is in the soft cloth, which folds in several places and is caught in its own layers.
+TEST_CASE("A tuck folds and shuts where a seam joins limp cloth to cloth a hundred times as stiff",
           "[protection][flat][!shouldfail]") {
-    Sheets two = sewnEdgeToEdge();
-    for (uint32_t column = 3; column < 9; ++column) {
-        two.restShape.stitches.push_back({.panelA = 0, .pointA = at(10, column), .panelB = 1, .pointB = at(2, column), .seam = {}});
+    TuckOverSeam tuck = tuckOverSeam({.what = "", .stiffness = 500.0});
+    tuck.sheets.begin();
+    REQUIRE(stepAndCheck(tuck.sheets, 40).last.stitchesClosing == 0);
+}
+
+TEST_CASE("Two sheets that lie on each other are sewn at two edges as they lie: their cloth is folded at a seam already",
+          "[protection][flat]") {
+    Sheet over = flatSheet();
+    over.height += 1.0_cm;
+    Sheets two({flatSheet(), over}, Laid::Exactly);
+    two.environment.ground.enabled = false;
+    two.environment.gravity = {};
+    std::vector<Vec3>& upper = two.start.panels[1].positions;  // its back to the other's back
+    for (uint32_t row = 0; row < rowOfSheet; ++row) {
+        std::reverse(upper.begin() + row * rowOfSheet, upper.begin() + (row + 1) * rowOfSheet);
+    }
+    const std::array<SeamId, 2> seams{SeamId{1}, SeamId{2}};
+    for (const std::size_t edge : {0, 1}) {
+        for (uint32_t row = 0; row < rowOfSheet; ++row) {
+            two.restShape.stitches.push_back({.panelA = 0,
+                                              .pointA = at(row, edge == 0 ? 0 : 12),
+                                              .panelB = 1,
+                                              .pointB = at(row, edge == 0 ? 12 : 0),
+                                              .seam = seams[edge]});
+        }
     }
     two.begin();
-    const Stepped stepped = stepAndCheck(two, 25);
-    REQUIRE((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0));
-    REQUIRE(stepped.last.stitchesClosing == 0);
+    for (int step = 0; step < 20; ++step) {
+        CAPTURE(step);
+        const Stepped stepped = stepAndCheck(two, 1);
+        REQUIRE(stepped.last.foldsToBegin == 0);
+        REQUIRE(stepped.met.crossings == 0);
+    }
+    REQUIRE(two.world.step({}).stitchesClosing == 0);
 }
 
 TEST_CASE("A long edge is gathered onto a shorter one",

@@ -153,6 +153,13 @@ BendResponse responseAtSeam(const OutlineTriangle& one,
                             SidesRun run);
 BendResponse responseAtSeamBesideAWall(const OutlineTriangle& one);
 
+// How hard the fabric is to bend round a line that runs square to `across`, which is 1 long as warp and weft are: the
+// moment on each cm of the line for a curve of 1 / cm.
+double stiffnessAcross(const BendStiffness& fabric,
+                       Vec2 across,
+                       Vec2 warp,
+                       Vec2 weft);
+
 // How far the two triangles are turned against each other about their side, in rad: 0 when they lie flat, positive
 // when their fronts come together. Flat too where a triangle has no area.
 inline double turnOf(Vec3 a,

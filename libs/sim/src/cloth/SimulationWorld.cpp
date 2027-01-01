@@ -192,24 +192,26 @@ std::size_t beginFolds(JoinedPanels& cloth,
                        const SolverSettings& settings) {
     std::size_t toBegin = 0;
     for (OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
-        const std::span<const uint32_t> sides = std::span(cloth.sidesToFold).subspan(stitch.firstToFold, stitch.sidesToFold);
-        const auto turnsWith = [&](uint32_t side) {  // for each radian from the one point to the other
-            const BendResponse& response = cloth.bendsAtRest.responses[side];
-            const Vec2 way = stitch.throughCloth;
-            return (response[0] * way.x * way.x + response[1] * way.y * way.y + response[2] * way.x * way.y) / stitch.clothBetween;
+        stitch.drawnFlatTo = 0.0_cm;
+        if (stitch.throughSeamSide != OpenStitch::none && !cloth.seamSides[stitch.throughSeamSide].bends) {
+            continue;
+        }
+        const std::span<const SideToFold> sides = std::span(cloth.sidesToFold).subspan(stitch.firstToFold, stitch.sidesToFold);
+        const auto turnsWith = [&](const SideToFold& each) {  // for each radian from the one point to the other
+            const BendResponse& response = cloth.bendsAtRest.responses[each.side];
+            return response[0] * each.curve[0] + response[1] * each.curve[1] + response[2] * each.curve[2];
         };
         double creased = 0.0;
         double turned = 0.0;
         double all = 0.0;
-        for (const uint32_t side : sides) {
-            const double turns = turnsWith(side);
-            const double asCut = cloth.bendsAtRest.sides[side].turn;
+        for (const SideToFold& each : sides) {
+            const double turns = turnsWith(each);
+            const double asCut = cloth.bendsAtRest.sides[each.side].turn;
             creased += asCut * turns;
-            turned += (cloth.turns[side] + asCut) * turns;
+            turned += (cloth.turns[each.side] + asCut) * turns;
             all += turns * turns;
         }
         turned = all > 0.0 ? turned / all : 0.0;
-        stitch.drawnFlatTo = 0.0_cm;
         if (stitch.foldsTo == 0.0) {
             stitch.foldsTo = std::copysign(1.0, creased != 0.0 ? creased : std::abs(turned) > settings.foldLeans ? turned : 1.0);
         }
@@ -218,9 +220,9 @@ std::size_t beginFolds(JoinedPanels& cloth,
         }
         // Its creases turn it by a part of that already.
         const double stillToTurn = std::copysign(std::max(0.0, settings.foldAsCut - std::abs(creased) / all), stitch.foldsTo);
-        for (const uint32_t side : sides) {
-            if (cloth.bendsAtRest.sides[side].turn == 0.0) {
-                cloth.stretch.bent[side].turn = cloth.turns[side] - stillToTurn * turnsWith(side);
+        for (const SideToFold& each : sides) {
+            if (cloth.bendsAtRest.sides[each.side].turn == 0.0) {
+                cloth.stretch.bent[each.side].turn = cloth.turns[each.side] - stillToTurn * turnsWith(each);
             }
         }
         ++toBegin;
@@ -1845,32 +1847,169 @@ bool pulls(const JoinedPanels& cloth,
     return cloth.inverseMasses[stitch.a] > 0.0 || cloth.inverseMasses[stitch.b] > 0.0;
 }
 
-// The sides of a panel that lie between the two points a stitch joins: in the circle that has both on its rim, or
-// that reaches the next particles around where that is larger. It is asked before any particle became another's.
-// O(sides of the panel + open stitches).
+// A panel's pattern laid flat beside another's, where a seam joins them.
+struct LaidBeside {
+    Vec2 middle, along, inwards;                // of the side of the seam: in the other's pattern, 1 long
+    Vec2 itsMiddle, itsAlong, itsInwards;       // in its own
+    double halfLength = 0.0_cm;
+
+    Vec2 lay(Vec2 point) const {
+        const Vec2 off = point - itsMiddle;
+        return middle + along * dot(off, itsAlong) - inwards * dot(off, itsInwards);
+    }
+    Vec2 wayInIts(Vec2 way) const { return itsAlong * dot(way, along) - itsInwards * dot(way, inwards); }
+};
+
+LaidBeside layBeside(const JoinedPanels& cloth,
+                     const SeamSide::Half& there,
+                     const SeamSide::Half& its) {
+    const auto inPattern = [&](const SeamSide::Half& half, uint32_t point) {
+        return half.at.mesh->points[point - cloth.panels[cloth.panelOfTriangle[half.triangle]].firstPoint];
+    };
+    const auto unit = [](Vec2 each) { return each * (1.0 / length(each)); };
+    const auto inwardsOf = [&](const SeamSide::Half& half, Vec2 along) {
+        const Vec2 square{-along.y, along.x};
+        return dot(square, inPattern(half, half.farCorner) - inPattern(half, half.a)) < 0.0 ? square * -1.0 : square;
+    };
+    LaidBeside laid;
+    const Vec2 a = inPattern(there, there.a), b = inPattern(there, there.b);
+    const Vec2 itsA = inPattern(its, its.a), itsB = inPattern(its, its.b);
+    laid.middle = (a + b) * 0.5, laid.along = unit(b - a), laid.inwards = inwardsOf(there, laid.along);
+    laid.itsMiddle = (itsA + itsB) * 0.5, laid.itsAlong = unit(itsB - itsA), laid.itsInwards = inwardsOf(its, laid.itsAlong);
+    laid.halfLength = length(b - a) / 2.0;
+    return laid;
+}
+
+// The cloth on the straight way from the one point of a stitch to the other: of one panel, or of two (or of one that is
+// sewn to itself) where the way goes through a seam between them.
+struct ClothBetween {
+    uint32_t from = 0, to = 0;  // in JoinedPanels::panels
+    Vec2 begins, way;           // in the pattern of `from`
+    uint32_t throughSeamSide = OpenStitch::none;
+    LaidBeside beside;  // the pattern of `to`, where it goes through a seam
+    double share = 1.0;  // of the way, that lies in `from`
+};
+
+// The shortest way. A seam that the stitch is of itself is not one it folds about. O(sides of seams).
+std::optional<ClothBetween> clothBetween(const JoinedPanels& cloth,
+                                         const ClothRestShape& restShape,
+                                         const Stitch& stitch) {
+    const auto placeOf = [&](uint32_t panel) {
+        return static_cast<uint32_t>(std::ranges::find(cloth.panels, panel, &JoinedPanel::panel) - cloth.panels.begin());
+    };
+    const uint32_t from = placeOf(stitch.panelA), to = placeOf(stitch.panelB);
+    const Vec2 begins = restShape.panels[stitch.panelA].mesh->points[stitch.pointA];
+    const Vec2 ends = restShape.panels[stitch.panelB].mesh->points[stitch.pointB];
+    std::optional<ClothBetween> shortest;
+    if (from == to && length(ends - begins) > 0.0) {
+        shortest = {.from = from, .to = to, .begins = begins, .way = ends - begins, .beside = {}};
+    }
+    for (uint32_t s = 0; s < cloth.seamSides.size(); ++s) {
+        const SeamSide& seamSide = cloth.seamSides[s];
+        if (seamSide.left.triangle == TriangleBendAtRest::noSide || seamSide.right.triangle == TriangleBendAtRest::noSide ||
+            (stitch.seam != SeamId{} && seamSide.seam == stitch.seam)) {
+            continue;
+        }
+        for (const auto& [here, beyond] : {std::pair{&seamSide.left, &seamSide.right}, std::pair{&seamSide.right, &seamSide.left}}) {
+            if (cloth.panelOfTriangle[here->triangle] != from || cloth.panelOfTriangle[beyond->triangle] != to) {
+                continue;
+            }
+            const LaidBeside beside = layBeside(cloth, *here, *beyond);
+            const Vec2 way = beside.lay(ends) - begins;
+            const double before = dot(begins - beside.middle, beside.inwards), after = before + dot(way, beside.inwards);
+            if (before <= 0.0 || after >= 0.0 || (shortest && length(way) >= length(shortest->way))) {
+                continue;
+            }
+            const double share = before / (before - after);
+            constexpr double rounding = 1e-6_cm;
+            if (std::abs(dot(begins + way * share - beside.middle, beside.along)) <= beside.halfLength + rounding) {
+                shortest = {.from = from, .to = to, .begins = begins, .way = way, .throughSeamSide = s, .beside = beside, .share = share};
+            }
+        }
+    }
+    return shortest;
+}
+
+// The sides of the cloth that lie between the two points a stitch joins: in the circle that has both on its rim, or that
+// reaches the next particles around where that is larger. It is asked before any particle became another's.
+// O(sides of the panels + open stitches).
 void findSidesToFold(JoinedPanels& cloth,
-                     uint32_t index,
-                     const PanelMesh& mesh,
+                     const ClothRestShape& restShape,
                      const Stitch& stitch) {
-    const JoinedPanel& panel = cloth.panels[index];
-    const uint32_t a = panel.firstPoint + stitch.pointA, b = panel.firstPoint + stitch.pointB;
-    const auto open = std::ranges::find_if(cloth.openStitches, [&](const OpenStitch& each) { return each.a == a && each.b == b; });
-    const Vec2 from = mesh.points[stitch.pointA], way = mesh.points[stitch.pointB] - from;
-    if (open == cloth.openStitches.end() || length(way) == 0.0) {
+    const std::optional<ClothBetween> between = clothBetween(cloth, restShape, stitch);
+    if (!between) {
         return;
     }
-    const auto [warp, weft] = threadsOfPattern(mesh);
-    open->clothBetween = length(way);
-    open->areNeighbours = length(way) < 1.5 * mesh.particleDistance;
-    open->throughCloth = Vec2{dot(way, warp), dot(way, weft)} * (1.0 / length(way));
-    const double around = std::max(length(way) / 2.0, 1.5 * mesh.particleDistance);
+    const uint32_t a = cloth.panels[between->from].firstPoint + stitch.pointA;
+    const uint32_t b = cloth.panels[between->to].firstPoint + stitch.pointB;
+    const auto open = std::ranges::find_if(cloth.openStitches, [&](const OpenStitch& each) { return each.a == a && each.b == b; });
+    if (open == cloth.openStitches.end()) {
+        return;
+    }
+    const bool throughSeam = between->throughSeamSide != OpenStitch::none;
+    const auto meshOf = [&](uint32_t panel) -> const PanelMesh& { return *restShape.panels[cloth.panels[panel].panel].mesh; };
+    const double far = length(between->way);
+    const double particles = std::max(meshOf(between->from).particleDistance, meshOf(between->to).particleDistance);
+    open->clothBetween = far;
+    open->areNeighbours = far < 1.5 * particles;
+    open->throughSeamSide = between->throughSeamSide;
     open->firstToFold = static_cast<uint32_t>(cloth.sidesToFold.size());
-    for (uint32_t s = panel.firstSide; s < panel.firstSide + panel.sides; ++s) {
-        if (cloth.seamSideOf[s] == JoinedPanels::notOfASeam) {
-            const SideAtRest& side = cloth.bendsAtRest.sides[s];
-            const Vec2 middle = (mesh.points[side.a - panel.firstPoint] + mesh.points[side.b - panel.firstPoint]) * 0.5;
-            if (length(middle - (from + way * 0.5)) <= around) {
-                cloth.sidesToFold.push_back(s);
+    const auto isBetween = [&](Vec2 middle) {
+        return length(middle - (between->begins + between->way * 0.5)) <= std::max(far / 2.0, 1.5 * particles);
+    };
+    // Bent alike, both fabrics carry the same moment, so the softer one curves more, as at any seam (responseAtSeam).
+    struct Goes {
+        Vec2 way;  // 1 long, as the warp and the weft go
+        double stiffness;
+    };
+    const auto goesIn = [&](uint32_t panel, Vec2 way) {
+        const PanelMesh& mesh = meshOf(panel);
+        const auto [warp, weft] = threadsOfPattern(mesh);
+        const Vec2 unit = way * (1.0 / length(way));
+        return Goes{{dot(unit, warp), dot(unit, weft)}, stiffnessAcross(bendStiffnessOf(mesh), unit, warp, weft)};
+    };
+    const Goes here = goesIn(between->from, between->way);
+    const Goes beyond = throughSeam ? goesIn(between->to, between->beside.wayInIts(between->way)) : here;
+    const auto curveOf = [&](const Goes& goes, double by) {
+        return std::array{goes.way.x * goes.way.x * by, goes.way.y * goes.way.y * by, goes.way.x * goes.way.y * by};
+    };
+    const double hardest = here.stiffness * (1.0 - between->share) + beyond.stiffness * between->share;
+    const double curvesHere = hardest > 0.0 ? beyond.stiffness / hardest / far : 1.0 / far;
+    const double curvesBeyond = hardest > 0.0 ? here.stiffness / hardest / far : 1.0 / far;
+    const auto takeSides = [&](uint32_t index, const std::array<double, 3>& curve, const auto& laid) {
+        const JoinedPanel& panel = cloth.panels[index];
+        const PanelMesh& mesh = meshOf(index);
+        for (uint32_t s = panel.firstSide; s < panel.firstSide + panel.sides; ++s) {
+            if (cloth.seamSideOf[s] == JoinedPanels::notOfASeam) {
+                const SideAtRest& side = cloth.bendsAtRest.sides[s];
+                const Vec2 middle = (mesh.points[side.a - panel.firstPoint] + mesh.points[side.b - panel.firstPoint]) * 0.5;
+                if (isBetween(laid(middle))) {
+                    cloth.sidesToFold.push_back({s, curve});
+                }
+            }
+        }
+    };
+    takeSides(between->from, curveOf(here, curvesHere), std::identity{});
+    if (throughSeam) {
+        // A turn has its sign by the front of the cloth at the stitch's first point.
+        const SeamSide& through = cloth.seamSides[between->throughSeamSide];
+        const double facesAsHere = through.run == SidesRun::AlongEachOther ? -1.0 : 1.0;
+        takeSides(between->to, curveOf(beyond, facesAsHere * curvesBeyond), [&](Vec2 each) { return between->beside.lay(each); });
+        for (const SeamSide& each : cloth.seamSides) {
+            if (each.left.triangle == TriangleBendAtRest::noSide || each.right.triangle == TriangleBendAtRest::noSide ||
+                each.seam != through.seam) {
+                continue;
+            }
+            const uint32_t left = cloth.panelOfTriangle[each.left.triangle], right = cloth.panelOfTriangle[each.right.triangle];
+            const bool leftIsHere = left == between->from && right == between->to &&
+                                    (left != right || dot(layBeside(cloth, each.left, each.right).inwards, between->beside.inwards) > 0.0);
+            if (!leftIsHere && !(right == between->from && left == between->to)) {
+                continue;
+            }
+            const LaidBeside beside = leftIsHere ? layBeside(cloth, each.left, each.right) : layBeside(cloth, each.right, each.left);
+            if (isBetween(beside.middle)) {
+                cloth.sidesToFold.push_back({each.side, leftIsHere ? curveOf(here, curvesHere)
+                                                                   : curveOf(beyond, facesAsHere * curvesBeyond)});
             }
         }
     }
@@ -1947,6 +2086,7 @@ void joinAcross(JoinedPanels& cloth,
                                           .left = cloth.particleOfPoint[side.left.farCorner],
                                           .right = cloth.particleOfPoint[side.right.farCorner],
                                           .turn = side.turn};
+    cloth.bendsAtRest.responses[side.side] = responseAtSeam(side.left.at, side.right.at, side.run);
     for (const SeamSide::Half* const half : {&side.left, &side.right}) {
         if (half->triangle != TriangleBendAtRest::noSide) {
             cloth.bendsAtRest.triangles[half->triangle].sides[half->at.side] = side.side;
@@ -2457,6 +2597,7 @@ struct FoundSeamSide {
     std::array<uint32_t, 2> panels{};
     std::array<OutlineTriangle, 2> at;
     std::array<uint32_t, 2> a{}, b{}, farCorner{};  // points of each panel
+    SeamId seam;
     SidesRun run = SidesRun::AgainstEachOther;
     double turn = 0.0_rad;
 };
@@ -2511,6 +2652,7 @@ std::vector<FoundSeamSide> seamSidesOf(const ClothRestShape& restShape) {
                              .a = {corner(left, 0), rightA},
                              .b = {corner(left, 1), rightB},
                              .farCorner = {corner(left, 2), corner(right, 2)},
+                             .seam = stitch.seam,
                              .run = corner(right, 0) == rightA ? SidesRun::AlongEachOther : SidesRun::AgainstEachOther,
                              .turn = radians((stitch.fold + next.fold) / 2.0)});
         }
@@ -2651,6 +2793,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         }
         JoinedPanels& cloth = m_cloths[which];
         SeamSide side;
+        side.seam = found.seam;
         side.run = found.run;
         side.turn = found.turn;
         for (std::size_t i = 0; i < 2; ++i) {
@@ -2727,8 +2870,8 @@ void SimulationWorld::prepare(ClothMotion motion) {
     }
     prepareBends();
     for (const Stitch& stitch : m_scene.restShape->stitches) {
-        if (stitch.panelA == stitch.panelB && m_places[stitch.panelA].cloth != Place::none) {
-            findSidesToFold(m_cloths[m_places[stitch.panelA].cloth], m_places[stitch.panelA].index, *panels[stitch.panelA].mesh, stitch);
+        if (m_places[stitch.panelA].cloth != Place::none && m_places[stitch.panelB].cloth != Place::none) {
+            findSidesToFold(m_cloths[m_places[stitch.panelA].cloth], *m_scene.restShape, stitch);
         }
     }
     // The turns of the drape, and of cloth that has none yet as it is seen now.

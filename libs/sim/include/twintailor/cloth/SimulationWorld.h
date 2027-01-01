@@ -430,17 +430,24 @@ struct ClothsTogether {
     uint32_t firstContact = 0, contacts = 0;  // in SimulationWorld::m_contacts
 };
 
+// A side that turns where the cloth between two points folds: by its BendResponse times `curve` for each radian of it.
+struct SideToFold {
+    uint32_t side = 0;
+    std::array<double, 3> curve{};  // 1 / cm, of the warp, of the weft, and the twist
+};
+
 // A stitch whose two particles have not met: a thread between them, which is drawn in.
 struct OpenStitch {
     uint32_t a = 0, b = 0;   // particles of its JoinedPanels
     double stiffness = 0.0;  // dyn for each cm the thread is pulled longer: as 1 cm of the softer of the two cloths
     double mostPull = 0.0;   // dyn, for a stretch of the softer of the two cloths of 1 (SolverSettings::seamStretchesAtMost)
     double threadLength = std::numeric_limits<double>::infinity();  // drawn in as far as this
-    // The cloth that has to fold where both are points of one panel: how much of it lies from the one to the other in the
-    // pattern, which way as its warp and its weft go, and which sides are there (JoinedPanels::sidesToFold).
+    // The cloth that has to fold where both are points of one panel, or of two with one seam between them: how much of it
+    // lies from the one to the other in the pattern, and which sides are there (JoinedPanels::sidesToFold).
     double clothBetween = 0.0_cm;
-    Vec2 throughCloth{};  // 1 long
     uint32_t firstToFold = 0, sidesToFold = 0;
+    uint32_t throughSeamSide = none;  // in JoinedPanels::seamSides: it folds once the cloth bends there
+    static constexpr uint32_t none = 0xffffffff;
     bool areNeighbours = false;   // no particle is between them: the cloth folds around them, and nothing is in the way
     double foldsTo = 0.0;         // 1: to the back, -1: to the front, 0: not decided yet
     double flatFor = 0.0_s;       // how long that cloth lies flat while the thread pulls
@@ -462,6 +469,7 @@ struct SeamSide {
         uint32_t a = 0, b = 0, farCorner = 0;  // points of the JoinedPanels; a and b are sewn to the other half's a and b
     };
     Half left{}, right{};
+    SeamId seam;
     SidesRun run = SidesRun::AgainstEachOther;
     double turn = 0.0_rad;  // as sewn: the seam's fold
     uint32_t side = 0;      // in BendsAtRest::sides, where it has no length until it bends
@@ -539,7 +547,7 @@ struct JoinedPanels {
     BendsAtRest bendsAtRest;    // its sides by their particles
     std::vector<double> turns;  // of each side
 
-    std::vector<uint32_t> sidesToFold;  // of one open stitch after the other: OpenStitch::firstToFold
+    std::vector<SideToFold> sidesToFold;  // of one open stitch after the other: OpenStitch::firstToFold
     std::vector<SeamSide> seamSides;
     std::vector<uint32_t> seamSideOf;  // of each side: its place in `seamSides`, or notOfASeam
     static constexpr uint32_t notOfASeam = 0xffffffff;

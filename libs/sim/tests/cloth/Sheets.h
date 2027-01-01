@@ -34,7 +34,8 @@ struct Sheet {
     double thickness = 0.1_cm;
     Vec3 velocity{};
     Mobility mobility = Mobility::Dynamic;
-    double weight = 200.0;  // g/m²
+    double weight = 200.0;   // g/m²
+    double stiffness = 5.0;  // µN·m, both ways
     double side = 20.0_cm;
     Vec2 moved{};  // cm, along x and z
     double particleDistance = 2.0_cm;
@@ -63,7 +64,10 @@ struct Sheets {
         for (const Sheet& sheet : sheets) {
             const PanelId panel = document.add(Panel{.name = "sheet",
                                                      .particleDistance = sheet.particleDistance,
-                                                     .fabric = document.add(Fabric{.thickness = sheet.thickness, .weight = sheet.weight})});
+                                                     .fabric = document.add(Fabric{.thickness = sheet.thickness,
+                                                                                           .weight = sheet.weight,
+                                                                                           .stiffnessWarp = sheet.stiffness,
+                                                                                           .stiffnessWeft = sheet.stiffness})});
             document.add(panel, Rect{.width = Expr(sheet.side), .height = Expr(sheet.side)});
         }
         ClothMesh mesh = sim::meshOf(document, evaluate(document));

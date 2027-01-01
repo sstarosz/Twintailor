@@ -162,16 +162,6 @@ BendResponse responseBesideAWall(Vec2 along,
     return made;
 }
 
-// How hard the fabric is to bend round a line that runs square to `across`: the moment on each cm of the line for a curve of 1 / cm.
-double stiffnessAcross(const BendStiffness& fabric,
-                       Vec2 across,
-                       Vec2 warp,
-                       Vec2 weft) {
-    const double w = dot(across, warp) * dot(across, warp);
-    const double f = dot(across, weft) * dot(across, weft);
-    return fabric.warp * w * w + fabric.weft * f * f + 2.0 * fabric.twist * w * f;
-}
-
 // An outline triangle's side, and its far corner from the side's start.
 struct SideOfOutline {
     Vec2 along, to;
@@ -184,6 +174,15 @@ SideOfOutline sideOf(const OutlineTriangle& at) {
 }
 
 }  // namespace
+
+double stiffnessAcross(const BendStiffness& fabric,
+                       Vec2 across,
+                       Vec2 warp,
+                       Vec2 weft) {
+    const double w = dot(across, warp) * dot(across, warp);
+    const double f = dot(across, weft) * dot(across, weft);
+    return fabric.warp * w * w + fabric.weft * f * f + 2.0 * fabric.twist * w * f;
+}
 
 BendsAtRest bendsAtRest(const PanelMesh& mesh,
                         const std::vector<bool>& held) {
