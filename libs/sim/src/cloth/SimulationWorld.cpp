@@ -1046,8 +1046,8 @@ Plane nearestPlane(Vec3 position,
             continue;
         }
         const sim::Contact skin = collider.geometry->contact(position);
-        if (skin.distance - collider.clearance >= over) {
-            continue;
+        if (skin.distance - collider.clearance >= over || skin.distance >= collider.geometry->band()) {
+            continue;  // farther than the band nobody knows where the skin is
         }
         Plane plane{.normal = skin.outward,
                     .level = dot(skin.outward, position) - skin.distance + collider.clearance,
@@ -1195,6 +1195,28 @@ std::size_t findWaysOut(BroughtOut& broughtOutInOut,
     return under;
 }
 
+// The plane that a particle on its way in a part of a step comes to. Farther from the avatar than its distances are known
+// (DistanceField::band) there is none, and cloth at 10 m/s goes as far in one part: then it is asked again along the way, each
+// time as far on as no skin can be. O(1), and O(way / band) for one that is so fast.
+Plane planeOnTheWay(Vec3 from,
+                    Vec3 to,
+                    const Environment& environment,
+                    bool floorInReach,
+                    double reach) {
+    double noSkinWithin = std::numeric_limits<double>::infinity();
+    for (const Collider& collider : environment.colliders) {
+        if (collider.enabled && collider.geometry) {
+            noSkinWithin = std::min(noSkinWithin, collider.geometry->band() - collider.clearance);
+        }
+    }
+    const double way = length(to - from);
+    Plane plane = nearestPlane(from, environment, floorInReach, reach);
+    for (double gone = noSkinWithin; gone < way && !plane.isThere() && noSkinWithin > 0.0; gone += noSkinWithin) {
+        plane = nearestPlane(from + (to - from) * (gone / way), environment, floorInReach, reach);
+    }
+    return plane;
+}
+
 // The nearest plane of each particle that is within `reach` of one. Whether any particle is through its plane already, as
 // cloth is that was arranged in the avatar. Such a particle is brought out by its plane, which is not where the skin is but
 // where the particle is, and goes out with it, at `comesOutAt`. So the cloth comes out as it would on a
@@ -1207,6 +1229,7 @@ std::size_t findWaysOut(BroughtOut& broughtOutInOut,
 // O(particles), and O(way / depth) for one that is under.
 bool findNearestPlanes(std::span<Plane> planesOut,
                        std::span<const Vec3> positions,
+                       std::span<const Vec3> goTo,
                        std::span<const Vec3> velocitiesBefore,
                        std::span<const Vec3> leavesBy,
                        const Environment& environment,
@@ -1219,7 +1242,7 @@ bool findNearestPlanes(std::span<Plane> planesOut,
     bool someAreUnder = false;
     for (std::size_t k = 0; k < positions.size(); ++k) {
         Plane& plane = planesOut[k];
-        plane = nearestPlane(positions[k], environment, floorInReach, reach);
+        plane = planeOnTheWay(positions[k], goTo[k], environment, floorInReach, reach);
         const double at = dot(plane.normal, positions[k]);
         if (at >= plane.level) {
             continue;
@@ -1876,10 +1899,22 @@ Reach reachOf(const JoinedPanels& cloth,
               double deltaTime) {
     // No particle comes further in a step than twice the way of the fastest one that also falls freely.
     const double mostFall = 2.0 * (cloth.fastestSpeed + length(environment.gravity) * deltaTime) * deltaTime;
-    const bool floor =
-        environment.ground.enabled && cloth.lowestHeight - mostFall < environment.ground.height + environment.ground.clearance;
-    return {mostFall, floor,
-            floor || std::ranges::any_of(environment.colliders, [](const Collider& each) { return each.enabled && each.geometry; })};
+    const auto reaches = [&](const Collider& each) {
+        if (!each.enabled || !each.geometry) {
+            return false;
+        }
+        const double within = mostFall + each.clearance;
+        const Bounds3& skin = each.geometry->box();
+        const auto meet = [&](double low, double high, double lowOfSkin, double highOfSkin) {
+            return low - within < highOfSkin && high + within > lowOfSkin;
+        };
+        return !cloth.box || (meet(cloth.box->min.x, cloth.box->max.x, skin.min.x, skin.max.x) &&
+                              meet(cloth.box->min.y, cloth.box->max.y, skin.min.y, skin.max.y) &&
+                              meet(cloth.box->min.z, cloth.box->max.z, skin.min.z, skin.max.z));
+    };
+    const bool floor = environment.ground.enabled &&
+                       (!cloth.box || cloth.box->min.y - mostFall < environment.ground.height + environment.ground.clearance);
+    return {mostFall, floor, floor || std::ranges::any_of(environment.colliders, reaches)};
 }
 
 // A part of a step begins for a cloth: its particles go as their speed, their weight and the air take them in `seconds`,
@@ -1924,10 +1959,11 @@ void beginPart(JoinedPanels& cloth,
         cloth.positions[*cloth.inHand] = began + (*handAt - began) * (static_cast<double>(p + 1) / parts);
     }
     addTime(stepInOut, StepPart::WeightAndAir, clock);
-    if (const Reach reach = reachOf(cloth, environment, settings.deltaTime); reach.planes) {
+    const Reach reach = reachOf(cloth, environment, settings.deltaTime);
+    if (reach.planes) {
         const bool someAreUnder =
-            findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.velocitiesBefore, cloth.broughtOut.leavesBy, environment,
-                              reach.floor, reach.mostFall, settings.comesOutAt, seconds, parts - p, settings.planeTolerance);
+            findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.positions, cloth.velocitiesBefore, cloth.broughtOut.leavesBy,
+                              environment, reach.floor, reach.mostFall, settings.comesOutAt, seconds, parts - p, settings.planeTolerance);
         cloth.someAreUnder = p == 0 ? someAreUnder : cloth.someAreUnder;
         heldFollowPlanes(cloth.stretch.onPlanes, cloth.stretch.nearestPlanes);
         if (led) {
@@ -1936,8 +1972,11 @@ void beginPart(JoinedPanels& cloth,
     } else {
         cloth.stretch.onPlanes.clear();
         cloth.someAreUnder = false;
-        std::ranges::fill(cloth.stretch.nearestPlanes, Plane{});
+        if (cloth.stretch.planesInReach) {
+            std::ranges::fill(cloth.stretch.nearestPlanes, Plane{});
+        }
     }
+    cloth.stretch.planesInReach = reach.planes;
     addTime(stepInOut, StepPart::Ground, clock);
     // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its
     // pulls are known, and cloth that hangs at rest is in balance exactly, however long the part is. Where it would
@@ -2010,15 +2049,13 @@ void lookAgain(JoinedPanels& cloth,
 
 // After a solve: whether the floor, the avatar or their friction hold the cloth otherwise than the solve took them to.
 bool planesChange(JoinedPanels& cloth,
-                  const Environment& environment,
                   const SolverSettings& settings) {
     std::vector<HeldOnPlane>& held = cloth.stretch.onPlanes;
     const bool letGo = planesLetGo(held, cloth.stretch.alone, settings.planeTolerance);
     const bool gripped = gripsChange(held, cloth.positions, cloth.stretch.moves, cloth.inverseMasses, cloth.frictions, cloth.drawn,
                                      settings.gripGives, settings.planeTolerance);
-    const bool more = reachOf(cloth, environment, settings.deltaTime).planes &&
-                      planesHoldMore(held, cloth.stretch.nearestPlanes, cloth.positions, cloth.stretch.moves, cloth.inverseMasses,
-                                     settings.planeTolerance);
+    const bool more = cloth.stretch.planesInReach && planesHoldMore(held, cloth.stretch.nearestPlanes, cloth.positions, cloth.stretch.moves,
+                                                                    cloth.inverseMasses, settings.planeTolerance);
     return letGo || gripped || more;
 }
 
@@ -2031,14 +2068,14 @@ void endStep(JoinedPanels& cloth,
     double fastestSquared = 0.0;
     double largestSquared = 0.0;
     double sum = 0.0;  // not finite if a position is not
-    double lowestHeight = std::numeric_limits<double>::infinity();
+    Bounds3 box = count > 0 ? Bounds3{.min = cloth.positions[0], .max = cloth.positions[0]} : Bounds3{};
     for (std::size_t k = 0; k < count; ++k) {
         const Vec3 position = cloth.positions[k];
         fastestSquared = std::max(fastestSquared, dot(cloth.velocities[k], cloth.velocities[k]));
         const Vec3 inTheStep = position - cloth.positionsBefore[k];
         largestSquared = std::max(largestSquared, dot(inTheStep, inTheStep));
         sum += position.x + position.y + position.z;
-        lowestHeight = std::min(lowestHeight, position.y);
+        box.include(position);
     }
     std::ranges::fill(cloth.pressedOn, 0.0F);
     std::ranges::fill(cloth.squeezed, std::uint8_t{0});
@@ -2049,7 +2086,7 @@ void endStep(JoinedPanels& cloth,
         cloth.squeezed[held.particle] = held.plane.betweenSkins() ? 1 : 0;
         stepInOut.squeezed += held.plane.betweenSkins() ? 1 : 0;
     }
-    cloth.lowestHeight = lowestHeight;
+    cloth.box = box;
     cloth.fastestSpeed = std::sqrt(fastestSquared);
     ++stepInOut.cloths;
     stepInOut.particles += count;
@@ -2098,7 +2135,6 @@ void solvePart(std::span<JoinedPanels> cloths,
                std::span<ClothContact> contacts,
                int p,
                double seconds,
-               const Environment& environment,
                const SolverSettings& settings,
                Diagnostics& stepInOut,
                std::chrono::steady_clock::time_point& clock) {
@@ -2113,7 +2149,7 @@ void solvePart(std::span<JoinedPanels> cloths,
         addTime(stepInOut, StepPart::Lengths, clock);
         bool others = false;
         for (const uint32_t which : group) {
-            others = planesChange(cloths[which], environment, settings) || others;
+            others = planesChange(cloths[which], settings) || others;
         }
         addTime(stepInOut, StepPart::Ground, clock);
         const bool pressed = pressuresChange(contacts, cloths, seconds, settings.thicknessTolerance);
@@ -2172,7 +2208,7 @@ void proposePart(std::span<JoinedPanels> cloths,
         }
     }
     clothGripsChange(contacts, cloths, p, settings.gripGives, settings.planeTolerance);
-    solvePart(cloths, group, contacts, p, part, environment, settings, stepInOut, clock);
+    solvePart(cloths, group, contacts, p, part, settings, stepInOut, clock);
     for (int look = 0; look < settings.mostLooksAgain; ++look) {
         bool looked = false;
         for (const uint32_t which : group) {
@@ -2185,7 +2221,7 @@ void proposePart(std::span<JoinedPanels> cloths,
             break;
         }
         ++stepInOut.looksAgain;
-        solvePart(cloths, group, contacts, p, part, environment, settings, stepInOut, clock);
+        solvePart(cloths, group, contacts, p, part, settings, stepInOut, clock);
     }
 }
 
@@ -3891,11 +3927,11 @@ void SimulationWorld::keepClothFromCloth(int p,
                 }
                 cloth.farFromSearched[k] = length(from[k] - cloth.positionsAsSearched[k]);
             }
-            const bool planesInReach = reachOf(cloth, m_scene.environment, settings.deltaTime).planes;
             // A push may take cloth farther than the search looked: once the ways are held to that, they are only shortened.
-            m_moving.push_back({from, cloth.wayOfPart, cloth.farFromSearched,
-                                held ? std::span<const double>{} : std::span<const double>(cloth.inverseMasses),
-                                planesInReach ? std::span<const Plane>(cloth.stretch.nearestPlanes) : std::span<const Plane>{}});
+            m_moving.push_back(
+                {from, cloth.wayOfPart, cloth.farFromSearched,
+                 held ? std::span<const double>{} : std::span<const double>(cloth.inverseMasses),
+                 cloth.stretch.planesInReach ? std::span<const Plane>(cloth.stretch.nearestPlanes) : std::span<const Plane>{}});
         }
         for (std::size_t i = 0; i < m_unmovedSurfaces.size(); ++i) {
             const std::vector<Vec3>& positions = m_unmoved.panels[m_unmovedSurfaces[i]].positions;

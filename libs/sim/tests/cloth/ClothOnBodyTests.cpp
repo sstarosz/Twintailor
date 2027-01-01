@@ -167,3 +167,36 @@ TEST_CASE("Cloth slides down the body and the floor as the friction of both lets
         }
     }
 }
+
+TEST_CASE("Cloth that flies past the body is not held back, and fast cloth that flies at it is stopped",
+          "[body]") {
+    for (const double speed : {1000.0_cm_per_s, 2000.0_cm_per_s}) {
+        CAPTURE(speed);
+        const auto thrownAt = [&](double x, int steps) {
+            Sheets one({{.height = 40.0_cm, .velocity = {0, -speed, 0}, .side = 10.0_cm, .moved = {x, 0.0}}});
+            one.environment.ground.enabled = false;
+            one.environment.gravity = {};
+            one.environment.air.density = 0.0;
+            one.environment.colliders = {colliderOf(ball({0, 0, 5}, 8.0_cm))};
+            one.begin();
+            one.step(steps);
+            return one;
+        };
+        constexpr int steps = 4;
+        CHECK(std::abs(thrownAt(12.5_cm, steps).heightOf(0) - (40.0 - speed * steps / 60.0)) < 0.05);
+        CHECK(nearestToSkin(thrownAt(-5.0_cm, steps), 0) > 0.0);
+    }
+}
+
+TEST_CASE("A body that the cloth does not come near changes nothing of it",
+          "[body]") {
+    const auto falls = [](const std::vector<Collider>& colliders) {
+        Sheets one({{.height = 50.0_cm}});
+        one.environment.ground.enabled = false;
+        one.environment.colliders = colliders;
+        one.begin();
+        one.step(20);
+        return one.at(0);
+    };
+    CHECK(falls({}) == falls({colliderOf(ball({60, 50, 10}, 10.0_cm))}));
+}

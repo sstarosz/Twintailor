@@ -412,6 +412,7 @@ struct StretchSolve {
     // the start of a solve, and the solve does not have to find that out again.
     std::vector<HeldOnPlane> onPlanes;
     std::vector<Plane> nearestPlanes;  // of each particle, as the part of the step begins
+    bool planesInReach = false;        // otherwise none of those is there
 };
 
 // Cloth that is near cloth (NearPair), for a step or what is left of it: the two places keep what their fabrics need between
@@ -623,9 +624,9 @@ struct JoinedPanels {
     std::optional<uint32_t> inHand;      // the particle a hand has taken
     double lightestFabric = 0.0;         // g/m²
     double fastestSpeed = 0.0_cm_per_s;  // of any particle, after the last step
-    // Of the lowest particle after the last step; not known before the first one. A step that cannot bring it down to
-    // the floor does nothing for the floor.
-    double lowestHeight = -std::numeric_limits<double>::infinity();
+    // Of all particles after the last step; none before the first one. A step that cannot bring the cloth to the floor or to
+    // the avatar does nothing for them.
+    std::optional<Bounds3> box;
     // Whether any particle was under the floor or inside the avatar when it was last looked at: only then the repair
     // looks at the cloth.
     bool someAreUnder = true;

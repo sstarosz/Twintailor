@@ -78,6 +78,10 @@ public:
     // surfaces cross or overlap and the distance jumps. A point that has
     // moved m cm has come at most m times the root of 3 times this nearer.
     double steepest() const { return m_steepest; }
+    // cm: outside it says no more of a point that is this far or farther, than that it is.
+    double band() const { return m_band; }
+    // The box of the surface. Empty, its low corner over its high one, where there is none.
+    const Bounds3& box() const { return m_box; }
 
 private:
     // The distances near the surface; false if it was called off.
@@ -104,6 +108,7 @@ private:
         return m_distance[indexOf(x, y, z)];
     }
 
+    Bounds3 m_box{.min = {1.0, 1.0, 1.0}, .max = {-1.0, -1.0, -1.0}};
     Vec3 m_origin;
     double m_cell = 0.0, m_band = 0.0;  // between the grid's points; how far from the surface it is exact
     double m_steepest = 0.0;

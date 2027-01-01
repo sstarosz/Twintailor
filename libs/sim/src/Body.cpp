@@ -112,6 +112,7 @@ DistanceField::DistanceField(const BodySurface& surface,
     if (std::max({size.x, size.y, size.z}) > largestBody) {
         return;
     }
+    m_box = box;
     while (true) {
         const double margin = m_band + 2.0 * m_cell;
         m_origin = box.min - Vec3{margin, margin, margin};
