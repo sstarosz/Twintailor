@@ -130,7 +130,8 @@ struct SolverSettings {
     // How far friction lets a particle be pulled from where it grips before it slides. Smaller holds cloth at rest
     // more exactly, and takes more rounds.
     double gripGives = 0.005_cm;
-    // A repair, not physics: how fast cloth that is under the floor or inside the avatar is brought out.
+    // A repair, not physics: how fast cloth that is under the floor or inside the avatar is brought out, more than it goes that
+    // way by itself.
     double comesOutAt = 20.0_cm_per_s;
     // A repair as well: how fast cloth that is through cloth is brought past it at least (CrossedCloth), and how hard: as what
     // stretches the softer of the two, as wide as they go through each other, by this part of its length. Cloth that is
@@ -251,7 +252,7 @@ struct Diagnostics {
     // The farthest that any of those left a particle from where the equations put it, as near as the preconditioner
     // can tell. SolverSettings::lengthTolerance is what a solve that ends by itself leaves.
     double farthestOffAtLimit = 0.0_cm;
-    std::size_t broughtOut = 0;       // particles that the repair moved out of the floor or the avatar
+    std::size_t broughtOut = 0;       // particles that began the step under the floor or inside the avatar: their planes bring them out
     std::size_t crossingLines = 0;    // along which cloth goes through cloth after the step
     std::size_t placesToPass = 0;     // of cloth on the wrong side of other cloth
     std::size_t squeezed = 0;         // particles held between two parts of the skin after the step (Plane::squeezed)
@@ -546,7 +547,7 @@ struct JoinedPanel {
     double dampingTime = 0.0_s;
 };
 
-// Of each particle, for the repair of cloth that is under the floor or inside the avatar.
+// Of each particle, for the repair of cloth that is under the floor or inside the avatar: which way it leaves (findWaysOut).
 struct BroughtOut {
     // Of each that is taken out another way than its nearest: that way, 1 long. Nothing for the others, and empty while
     // no cloth is under.
@@ -633,7 +634,6 @@ class SimulationWorld {
 public:
     // What moved the cloth last, in a step.
     enum class Moved : std::uint8_t {
-        OutOfABody,    // before its first part: SolverSettings::comesOutAt
         ByAPart,       // the ways of a part, as they were accepted
         ByBecomingOne  // particles of stitches that shut
     };
@@ -689,8 +689,8 @@ private:
     NearCloth m_nearCloth;
     Protection m_protection;
     CrossedCloth m_crossed;
-    // Cloth that is through nothing stays so (Protection). It is looked for where the cloth was laid, or brought out of a body, and
-    // until none is found.
+    // Cloth that is through nothing stays so (Protection). It is looked for where the cloth was laid, or its seams became
+    // one, and until none is found.
     bool m_mayBeCrossed = true;
     struct ComingApart {
         double tookLeast = std::numeric_limits<double>::infinity();  // CrossedCloth::takes()

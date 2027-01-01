@@ -1068,34 +1068,6 @@ Plane nearestPlane(Vec3 position,
     return nearest;
 }
 
-// The nearest plane of each particle that is within `reach` of one. A particle that is through its plane already is
-// held where it is, and not thrown back by the solve: the repair brings it out (bringOut). Whether any is.
-// Such a particle's plane faces the way the repair takes it out (`leavesBy`): the cloth may pull it on that way and
-// not back. Facing its nearest way out instead, the plane would hold it against the repair and let the cloth pull it
-// out by the other side.
-// O(particles).
-bool findNearestPlanes(std::span<Plane> planesOut,
-                       std::span<const Vec3> positions,
-                       std::span<const Vec3> leavesBy,
-                       const Environment& environment,
-                       bool floorInReach,
-                       double reach,
-                       double tolerance) {
-    bool someAreUnder = false;
-    for (std::size_t k = 0; k < positions.size(); ++k) {
-        Plane& plane = planesOut[k];
-        plane = nearestPlane(positions[k], environment, floorInReach, reach);
-        if (const double at = dot(plane.normal, positions[k]); at < plane.level && !plane.squeezed) {
-            someAreUnder = someAreUnder || at < plane.level - tolerance;
-            if (k < leavesBy.size() && dot(leavesBy[k], leavesBy[k]) > 0.0) {
-                plane.normal = leavesBy[k];
-            }
-            plane.level = dot(plane.normal, positions[k]);
-        }
-    }
-    return someAreUnder;
-}
-
 // A hand does not take cloth into the floor or the avatar: where it would, its particle stays on the plane, and goes
 // along it after the hand.
 Vec3 keptOutByPlane(Vec3 position,
@@ -1126,24 +1098,22 @@ double wayOutAlong(Vec3 from,
     return std::min(way, longest);
 }
 
-// A repair, not physics: cloth that is under the floor or inside the avatar, as cloth is that was arranged there, is
-// brought out, by `way` at most. It gains no speed by that, and the physics of the step then works on the cloth as it
-// finds it.
+// A repair, not physics: the way that cloth goes which is under the floor or inside the avatar, as cloth is that was
+// arranged there. Its planes bring it out (findNearestPlanes).
 // A particle goes straight to its nearest way out, unless that takes it through the cloth to the other side than the
 // rest of its piece leaves by: a shoulder that starts inside an arm would end on both sides of the arm, round it. A
 // piece is the cloth under that hangs together, and it leaves by the side its particles have the shorter way to, each
 // along the way the cloth faces there.
-// How many particles it moved. O(particles), and O(triangles) while cloth is under.
-std::size_t bringOut(std::span<Vec3> positionsInOut,
-                     BroughtOut& broughtOutInOut,
-                     std::span<const double> inverseMasses,
-                     std::span<const std::array<uint32_t, 3>> triangles,
-                     const Environment& environment,
-                     double way,
-                     double tolerance) {
+// How many particles are under. O(particles), and O(triangles) while cloth is under.
+std::size_t findWaysOut(BroughtOut& broughtOutInOut,
+                        std::span<const Vec3> positions,
+                        std::span<const double> inverseMasses,
+                        std::span<const std::array<uint32_t, 3>> triangles,
+                        const Environment& environment,
+                        double tolerance) {
     constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
     constexpr double longest = 100.0_cm;  // no body is thicker
-    const std::size_t count = positionsInOut.size();
+    const std::size_t count = positions.size();
     auto& [leavesBy, nearest, pieceOf, faces, byFront, byBack] = broughtOutInOut;
     nearest.assign(count, {});
     pieceOf.assign(count, none);
@@ -1152,8 +1122,8 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
         if (inverseMasses[k] <= 0.0) {
             continue;
         }
-        nearest[k] = nearestPlane(positionsInOut[k], environment, environment.ground.enabled, 0.0);
-        if (!nearest[k].squeezed && nearest[k].level - dot(nearest[k].normal, positionsInOut[k]) > tolerance) {
+        nearest[k] = nearestPlane(positions[k], environment, environment.ground.enabled, 0.0);
+        if (!nearest[k].squeezed && nearest[k].level - dot(nearest[k].normal, positions[k]) > tolerance) {
             pieceOf[k] = static_cast<uint32_t>(k);
             ++under;
         }
@@ -1172,7 +1142,7 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
     };
     faces.assign(count, {});
     for (const std::array<uint32_t, 3>& t : triangles) {
-        const Vec3 facing = cross(positionsInOut[t[1]] - positionsInOut[t[0]], positionsInOut[t[2]] - positionsInOut[t[0]]);
+        const Vec3 facing = cross(positions[t[1]] - positions[t[0]], positions[t[2]] - positions[t[0]]);
         for (std::size_t side = 0; side < 3; ++side) {
             const uint32_t a = t[side];
             const uint32_t b = t[(side + 1) % 3];
@@ -1196,8 +1166,8 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
         const double area = length(faces[k]);
         faces[k] = area > 0.0 ? faces[k] * (1.0 / area) : Vec3{};
         const uint32_t piece = pieceNow(static_cast<uint32_t>(k));
-        byFront[piece] += wayOutAlong(positionsInOut[k], faces[k], environment, tolerance, longest);
-        byBack[piece] += wayOutAlong(positionsInOut[k], faces[k] * -1.0, environment, tolerance, longest);
+        byFront[piece] += wayOutAlong(positions[k], faces[k], environment, tolerance, longest);
+        byBack[piece] += wayOutAlong(positions[k], faces[k] * -1.0, environment, tolerance, longest);
     }
     for (std::size_t k = 0; k < count; ++k) {
         if (pieceOf[k] == none) {
@@ -1207,14 +1177,51 @@ std::size_t bringOut(std::span<Vec3> positionsInOut,
         const Vec3 out = byFront[piece] <= byBack[piece] ? faces[k] : faces[k] * -1.0;
         if (dot(nearest[k].normal, out) < 0.0) {
             leavesBy[k] = out;
-            positionsInOut[k] =
-                positionsInOut[k] + out * std::min(wayOutAlong(positionsInOut[k], out, environment, tolerance, longest), way);
-        } else {
-            const double depth = nearest[k].level - dot(nearest[k].normal, positionsInOut[k]);
-            positionsInOut[k] = positionsInOut[k] + nearest[k].normal * std::min(depth, way);
         }
     }
     return under;
+}
+
+// The nearest plane of each particle that is within `reach` of one. Whether any particle is through its plane already, as
+// cloth is that was arranged in the avatar. Such a particle is brought out by its plane, which is not where the skin is but
+// where the particle is, and goes out with it, at `comesOutAt`. So the cloth comes out as it would on a
+// body that grows: it takes along what lies on it, and goes through no other cloth.
+// Where the cloth can be out as the step ends, and change its speed by no more than that, it goes evenly in the `partsLeft`:
+// if the body itself moved into cloth that lay on it, that is the body's own speed. At another the cloth would be thrown off
+// it, or be left behind in it.
+// That plane faces the way the whole piece goes (`leavesBy`, findWaysOut): the cloth may pull the particle on that way and
+// not back.
+// O(particles), and O(way / depth) for one that is under.
+bool findNearestPlanes(std::span<Plane> planesOut,
+                       std::span<const Vec3> positions,
+                       std::span<const Vec3> velocitiesBefore,
+                       std::span<const Vec3> leavesBy,
+                       const Environment& environment,
+                       bool floorInReach,
+                       double reach,
+                       double comesOutAt,
+                       double part,
+                       int partsLeft,
+                       double tolerance) {
+    bool someAreUnder = false;
+    for (std::size_t k = 0; k < positions.size(); ++k) {
+        Plane& plane = planesOut[k];
+        plane = nearestPlane(positions[k], environment, floorInReach, reach);
+        const double at = dot(plane.normal, positions[k]);
+        if (at >= plane.level || plane.squeezed) {
+            continue;
+        }
+        someAreUnder = someAreUnder || at < plane.level - tolerance;
+        const bool leavesByAnother = k < leavesBy.size() && dot(leavesBy[k], leavesBy[k]) > 0.0;
+        const Vec3 out = leavesByAnother ? leavesBy[k] : plane.normal;
+        const double left = part * partsLeft;
+        const double mostSpeed = std::max(0.0, dot(out, velocitiesBefore[k])) + comesOutAt;
+        const double toGo =
+            leavesByAnother ? wayOutAlong(positions[k], out, environment, tolerance, 2.0 * mostSpeed * left) : plane.level - at;
+        plane.normal = out;
+        plane.level = dot(out, positions[k]) + (toGo <= mostSpeed * left ? toGo / partsLeft : comesOutAt * part);
+    }
+    return someAreUnder;
 }
 
 // A held particle is on the plane that is nearest to it now: the skin is round, and a particle that slides over it
@@ -1904,8 +1911,9 @@ void beginPart(JoinedPanels& cloth,
     }
     addTime(stepInOut, StepPart::WeightAndAir, clock);
     if (const Reach reach = reachOf(cloth, environment, settings.deltaTime); reach.planes) {
-        const bool someAreUnder = findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.broughtOut.leavesBy, environment, reach.floor,
-                                                    reach.mostFall, settings.planeTolerance);
+        const bool someAreUnder =
+            findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.velocitiesBefore, cloth.broughtOut.leavesBy, environment,
+                              reach.floor, reach.mostFall, settings.comesOutAt, seconds, parts - p, settings.planeTolerance);
         cloth.someAreUnder = p == 0 ? someAreUnder : cloth.someAreUnder;
         heldFollowPlanes(cloth.stretch.onPlanes, cloth.stretch.nearestPlanes);
         if (led) {
@@ -3432,21 +3440,15 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     if (m_surfaces.empty()) {
         findNearCloth(Foreseen::BySpeedAndWeight, settings, diagnostics);  // cloth that is new: what it is near is not known yet
     }
-    const auto bringsOut = [](const JoinedPanels& cloth) { return cloth.someAreUnder; };
-    const bool someAreBroughtOut = std::ranges::any_of(m_cloths, bringsOut);
     for (JoinedPanels& cloth : m_cloths) {
-        if (bringsOut(cloth)) {
+        if (cloth.someAreUnder) {
             auto clock = std::chrono::steady_clock::now();
-            diagnostics.broughtOut += bringOut(cloth.positions, cloth.broughtOut, cloth.inverseMasses, cloth.triangles, m_scene.environment,
-                                               settings.comesOutAt * settings.deltaTime, settings.planeTolerance);
-            m_mayBeCrossed = m_mayBeCrossed || diagnostics.broughtOut > 0;
+            diagnostics.broughtOut += findWaysOut(cloth.broughtOut, cloth.positions, cloth.inverseMasses, cloth.triangles,
+                                                  m_scene.environment, settings.planeTolerance);
             addTime(diagnostics, StepPart::Repair, clock);
         } else {
             cloth.broughtOut.leavesBy.clear();
         }
-    }
-    if (m_watcher && someAreBroughtOut) {
-        m_watcher(Moved::OutOfABody);
     }
     for (JoinedPanels& cloth : m_cloths) {
         diagnostics.foldsCaught += findCaught(cloth);
