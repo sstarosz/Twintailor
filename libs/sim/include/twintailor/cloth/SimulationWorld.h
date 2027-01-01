@@ -135,8 +135,8 @@ struct SolverSettings {
     double comesOutAt = 20.0_cm_per_s;
     // A repair as well: how fast cloth that is through cloth is brought past it at least (CrossedCloth), and how hard: as what
     // stretches the softer of the two, as wide as they go through each other, by this part of its length. Cloth that is
-    // held on both sides does not come apart: where nothing was won for so long it is let be, and lies still, until it is
-    // laid anew, sewn, pinned or taken in hand.
+    // held on both sides does not come apart: where a crossing won nothing for so long it is let be, and lies still, until
+    // something moves it again, or cloth is laid anew, sewn, pinned or taken in hand, or the scene is another.
     double comesApartAt = 20.0_cm_per_s;
     double comesApartStretchesAtMost = 0.05;
     double comesApartWithin = 1.0_s;
@@ -433,10 +433,10 @@ struct ClothContact {
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
     bool isNew = true;                     // it has not taken part in a part of a step yet
     bool presses = false;                  // in the solve that runs
-    // For cloth that is on the wrong side of the other (PlacesToPass), else 0 and without end: how fast the two go past each
+    // For cloth that is on the wrong side of the other (PlacesToPass), else nothing and without end: how fast the two go past each
     // other at least, until they are as far apart as they need, and how hard they are pushed at most.
-    double passesAt = 0.0_cm_per_s;
-    double passesUntil = 0.0_cm;  // as thicknessLessUnmoved, which then is what this part of the step is to reach
+    std::optional<double> passesAt{};  // cm/s
+    double passesUntil = 0.0_cm;       // as thicknessLessUnmoved, which then is what this part of the step is to reach
     double mostPushes = std::numeric_limits<double>::infinity();  // dyn
     // Friction holds the two places where they grip each other, as it holds a particle on a plane (HeldOnPlane): each pulls
     // the other along with `grip` for each cm that one has slid over the other.
@@ -696,11 +696,6 @@ private:
     // Cloth that is through nothing stays so (Protection). It is looked for where the cloth was laid, or its seams became
     // one, and until none is found.
     bool m_mayBeCrossed = true;
-    struct ComingApart {
-        double tookLeast = std::numeric_limits<double>::infinity();  // CrossedCloth::takes()
-        double secondsInVain = 0.0_s;                                // since that was clearly less than ever before
-    };
-    ComingApart m_comingApart;
     int m_partOfSearch = 0;  // the part of the step that began where cloth near cloth was last looked for
     std::function<void(Moved)> m_watcher;
     std::vector<SurfaceThatMoves> m_moving;         // the surfaces of m_nearCloth, in a part of a step

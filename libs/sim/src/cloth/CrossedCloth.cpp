@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <functional>
 #include <limits>
 #include <numeric>
 #include <optional>
@@ -35,6 +34,43 @@ std::optional<Vec3> wayThrough(Vec3 p,
         }
     }
     return place;
+}
+
+// The shortest way from one triangle to another, 1 long; nothing where they touch or go through each other.
+Vec3 between(const std::array<Vec3, 3>& from,
+             const std::array<Vec3, 3>& to) {
+    for (std::size_t k = 0; k < 3; ++k) {
+        if (wayThrough(from[k], from[(k + 1) % 3], to) || wayThrough(to[k], to[(k + 1) % 3], from)) {
+            return {};
+        }
+    }
+    Vec3 shortest;
+    double least = std::numeric_limits<double>::infinity();
+    const auto attempt = [&](Vec3 way) {
+        if (const double far = dot(way, way); far < least) {
+            least = far;
+            shortest = way;
+        }
+    };
+    const auto pointOf = [](const std::array<Vec3, 3>& at, const std::array<double, 3>& shares) {
+        return at[0] * shares[0] + at[1] * shares[1] + at[2] * shares[2];
+    };
+    for (std::size_t k = 0; k < 3; ++k) {
+        attempt(pointOf(to, nearestOnTriangle(from[k], to[0], to[1], to[2])) - from[k]);
+        attempt(to[k] - pointOf(from, nearestOnTriangle(to[k], from[0], from[1], from[2])));
+        for (std::size_t l = 0; l < 3; ++l) {
+            const Vec3 a = from[(k + 1) % 3] - from[k], b = to[(l + 1) % 3] - to[l], apart = from[k] - to[l];
+            const double aa = dot(a, a), bb = dot(b, b), ab = dot(a, b), whole = aa * bb - ab * ab;
+            if (whole <= 1e-12 * aa * bb) {
+                continue;  // side by side: as near at an end of one
+            }
+            const double ofA = (ab * dot(b, apart) - bb * dot(a, apart)) / whole, ofB = (aa * dot(b, apart) - ab * dot(a, apart)) / whole;
+            if (ofA > 0.0 && ofA < 1.0 && ofB > 0.0 && ofB < 1.0) {
+                attempt(to[l] + b * ofB - from[k] - a * ofA);
+            }
+        }
+    }
+    return unit(shortest);
 }
 
 // What is seen along a way: x and y across it, and z along it.
@@ -117,8 +153,61 @@ void CrossedCloth::forget() {
     m_marked.clear();
 }
 
-double CrossedCloth::takes() const {
-    return std::ranges::fold_left(m_lines | std::views::transform(&CrossingLine::takes), 0.0, std::plus{});
+void CrossedCloth::tryAgain() {
+    for (CrossingLine& line : m_lines) {
+        line.tookLeast = std::numeric_limits<double>::infinity();
+        line.secondsInVain = 0.0;
+        line.isLetBe = line.liesStill = false;
+    }
+}
+
+void CrossedCloth::stepEnded(std::span<const ClothSurface> surfaces,
+                             double seconds,
+                             double within) {
+    if (!any()) {
+        return;
+    }
+    constexpr double clearlyLess = 0.9;
+    constexpr double still = 0.5, moving = 2.0;  // cm/s
+    m_speeds.assign(m_lines.size(), 0.0);
+    for (std::size_t m = 0; m < m_marks.size(); ++m) {
+        const auto& [surface, particle] = m_marked[m];
+        if (const ClothSurface& its = surfaces[surface]; !its.positionsBefore.empty()) {
+            double& speed = m_speeds[m_marks[m].line];
+            speed = std::max(speed, length(its.positions[particle] - its.positionsBefore[particle]) / seconds);
+        }
+    }
+    for (std::size_t i = 0; i < m_lines.size(); ++i) {
+        CrossingLine& line = m_lines[i];
+        if (line.takes < clearlyLess * line.tookLeast || (line.liesStill && m_speeds[i] > moving)) {
+            line.tookLeast = line.takes;
+            line.secondsInVain = 0.0;
+            line.isLetBe = line.liesStill = false;
+        } else if (line.isLetBe) {
+            line.liesStill = line.liesStill || m_speeds[i] < still;
+        } else {
+            line.secondsInVain += seconds;
+            line.isLetBe = line.secondsInVain > within;
+        }
+    }
+}
+
+void CrossedCloth::rename(uint32_t surface,
+                          std::span<const uint32_t> newNumber) {
+    for (auto& [its, particle] : m_marked) {
+        if (its == surface) {
+            particle = newNumber[particle];
+        }
+    }
+}
+
+// The marks of a surface, found from its particles again. O(marked particles).
+void CrossedCloth::linkMarks(uint32_t surface) {
+    for (uint32_t m = 0; m < m_marks.size(); ++m) {
+        if (const auto& [its, particle] = m_marked[m]; its == surface) {
+            m_marks[m].next = std::exchange(m_firstMark[surface][particle], m);
+        }
+    }
 }
 
 void CrossedCloth::connect(std::span<const ClothSurface> surfaces) {
@@ -134,8 +223,11 @@ void CrossedCloth::connect(std::span<const ClothSurface> surfaces) {
         if (connected.areas.size() == count && std::ranges::equal(connected.triangles, surface.triangles)) {
             continue;
         }
-        forget();
+        if (count > m_firstMark[s].size()) {
+            forget();  // other cloth; sewn cloth has fewer particles than before, and its marks were given the new numbers
+        }
         m_firstMark[s].assign(count, none);
+        linkMarks(static_cast<uint32_t>(s));
         connected.triangles.assign(surface.triangles.begin(), surface.triangles.end());
         connected.areas.assign(count, 0.0);
         connected.firstAround.assign(count + 1, 0);
@@ -448,29 +540,98 @@ CrossedCloth::ToPass CrossedCloth::follow(std::span<const ClothSurface> surfaces
     return toPass;
 }
 
-// The way the line went in the last call, by the particles it goes between: nothing where it is new.
-Vec3 CrossedCloth::wayBeforeOf(uint32_t line) const {
+// The way the first side of a new line goes back to where it was beside the other: from the one triangle to the other of each cut,
+// as they were before. Nothing where that is not known, or where most of them went through each other before too. O(cuts of the line).
+Vec3 CrossedCloth::wayBack(std::span<const ClothSurface> surfaces,
+                           uint32_t line) const {
     Vec3 sum;
+    uint32_t apart = 0;
+    for (uint32_t i = m_firstCutOfLine[line]; i < m_firstCutOfLine[line + 1]; ++i) {
+        const Two two = sidesOf(m_cuts[m_cutsByLine[i]]);
+        if (surfaces[two.surfaces[0]].positionsBefore.empty() || surfaces[two.surfaces[1]].positionsBefore.empty()) {
+            return {};
+        }
+        std::array<std::array<Vec3, 3>, 2> at;
+        for (std::size_t side = 0; side < 2; ++side) {
+            for (std::size_t k = 0; k < 3; ++k) {
+                at[side][k] =
+                    surfaces[two.surfaces[side]].positionsBefore[m_connected[two.surfaces[side]].triangles[two.triangles[side]][k]];
+            }
+        }
+        const Vec3 way = between(at[1], at[0]);
+        sum = sum + way;
+        apart += dot(way, way) > 0.0 ? 1 : 0;
+    }
+    return 2 * apart > m_firstCutOfLine[line + 1] - m_firstCutOfLine[line] ? unit(sum) : Vec3{};
+}
+
+// The way the line went in the last call, by the particles it goes between, or the way back where it is new. Where lines became
+// one, those whose sides are known tell. Nothing where nobody knows.
+CrossedCloth::Way CrossedCloth::wayBeforeOf(std::span<const ClothSurface> surfaces,
+                                            uint32_t line) {
+    Vec3 sum, ofKnown;
+    const std::size_t firstFrom = m_cameFrom.size();
     for (uint32_t i = m_firstCutOfLine[line]; i < m_firstCutOfLine[line + 1]; ++i) {
         const Two two = sidesOf(m_cuts[m_cutsByLine[i]]);
         for (std::size_t side = 0; side < 2; ++side) {
             for (const uint32_t particle : m_connected[two.surfaces[side]].triangles[two.triangles[side]]) {
                 for (uint32_t m = m_firstMark[two.surfaces[side]][particle]; m != none; m = m_marks[m].next) {
-                    sum = sum + m_linesBefore[m_marks[m].line].way * (m_marks[m].side == side ? 1.0 : -1.0);
+                    const CrossingLine& before = m_linesBefore[m_marks[m].line];
+                    const Vec3 way = before.way * (m_marks[m].side == side ? 1.0 : -1.0);
+                    sum = sum + way;
+                    ofKnown = before.sidesAreKnown ? ofKnown + way : ofKnown;
+                    if (const std::array both{m_marks[m].line, line};
+                        !std::ranges::contains(m_cameFrom | std::views::drop(firstFrom), both)) {
+                        m_cameFrom.push_back(both);
+                    }
                 }
             }
         }
     }
-    return unit(sum);
+    if (m_cameFrom.size() == firstFrom) {
+        ofKnown = wayBack(surfaces, line);
+    }
+    const bool isKnown = dot(ofKnown, ofKnown) > 0.0;
+    return {.way = unit(isKnown ? ofKnown : sum), .sidesAreKnown = isKnown};
+}
+
+// A line goes on as those it came from did. Where one came apart into several, each has its part of what the one took; where
+// several became one, it has all of theirs. O(lines).
+void CrossedCloth::goOnFromBefore() {
+    m_takesOfAll.assign(m_linesBefore.size(), 0.0);
+    for (const auto& [before, now] : m_cameFrom) {
+        m_takesOfAll[before] += m_lines[now].takes;
+    }
+    // Those of one line of now are one after the other.
+    for (std::size_t first = 0, end = 0; first < m_cameFrom.size(); first = end) {
+        CrossingLine& line = m_lines[m_cameFrom[first][1]];
+        double took = 0.0, tookLeast = 0.0, ofLetBe = 0.0, inVain = 0.0;
+        bool liesStill = true;
+        for (; end < m_cameFrom.size() && m_cameFrom[end][1] == m_cameFrom[first][1]; ++end) {
+            const CrossingLine& before = m_linesBefore[m_cameFrom[end][0]];
+            const double all = m_takesOfAll[m_cameFrom[end][0]];
+            const double part = all > 0.0 ? line.takes / all : 1.0;
+            took += before.takes * part;
+            tookLeast += part > 0.0 ? before.tookLeast * part : 0.0;
+            inVain += before.takes * part * before.secondsInVain;
+            ofLetBe += before.isLetBe ? before.takes * part : 0.0;
+            liesStill = liesStill && before.liesStill;
+        }
+        line.tookLeast = tookLeast;
+        line.secondsInVain = took > 0.0 ? inVain / took : 0.0;
+        line.isLetBe = ofLetBe > took / 2.0;
+        line.liesStill = line.isLetBe && liesStill;
+    }
 }
 
 // Tried are the ways the cloth of each side faces along the line, the way between the middles of the two sides, and those in
 // which the cloth at the line lies spread least, more and most. Forth or back is told by how much cloth would have to pass:
-// what most of the cloth is beside is the right side. Of these ways the one that takes least is taken.
+// what most of the cloth is beside is the right side; where the sides are known it is the one before. Of these ways the one that takes least is taken.
 // O(1) times the cloth on the wrong side for each.
 CrossedCloth::Way CrossedCloth::shortestWay(std::span<const ClothSurface> surfaces,
                                             uint32_t line,
-                                            Vec3 wayBefore) {
+                                            Way before) {
+    const Vec3 wayBefore = before.way;
     const auto cuts = std::span(m_cutsByLine).subspan(m_firstCutOfLine[line], m_firstCutOfLine[line + 1] - m_firstCutOfLine[line]);
     const auto cornersOf = [&](const Two& two, std::size_t side) {
         const auto& [a, b, c] = m_connected[two.surfaces[side]].triangles[two.triangles[side]];
@@ -514,7 +675,7 @@ CrossedCloth::Way CrossedCloth::shortestWay(std::span<const ClothSurface> surfac
         m_places.resize(placesBefore);
         return toPass;
     };
-    Way best{.way = wayBefore, .takes = endless};
+    Way best{.way = wayBefore, .takes = endless, .sidesAreKnown = before.sidesAreKnown};
     if (dot(wayBefore, wayBefore) > 0.0) {
         best.takes = muchLess * attempt(wayBefore, {}).takes();
     }
@@ -525,8 +686,12 @@ CrossedCloth::Way CrossedCloth::shortestWay(std::span<const ClothSurface> surfac
         if (dot(way, way) == 0.0) {
             continue;
         }
-        // A line that comes apart already goes on to the same side.
+        // A line that comes apart already goes on to the same side. Across the way before there is no telling which that is.
+        constexpr double tells = 0.5;
         const double alongBefore = dot(way, wayBefore);
+        if (before.sidesAreKnown && std::abs(alongBefore) < tells) {
+            continue;
+        }
         const auto take = [&](Vec3 goes, double takes) {
             if (takes < best.takes) {
                 best.way = goes;
@@ -583,8 +748,9 @@ void CrossedCloth::find(std::span<const ClothSurface> surfaces,
     std::swap(m_lines, m_linesBefore);
     joinCuts();
     m_ways.clear();
+    m_cameFrom.clear();
     for (uint32_t line = 0; line < m_lines.size(); ++line) {
-        m_ways.push_back({.way = wayBeforeOf(line), .takes = 0.0});
+        m_ways.push_back(wayBeforeOf(surfaces, line));
     }
     for (const auto& [surface, particle] : m_marked) {
         m_firstMark[surface][particle] = none;
@@ -602,13 +768,14 @@ void CrossedCloth::find(std::span<const ClothSurface> surfaces,
         if (m_comesAlong[line] != 0) {
             continue;
         }
-        m_ways[line] = shortestWay(surfaces, line, m_ways[line].way);
+        m_ways[line] = shortestWay(surfaces, line, m_ways[line]);
         if (!std::isfinite(m_ways[line].takes)) {
             continue;
         }
         const std::size_t first = m_places.size();
         m_lines[line].takes = follow(surfaces, line, m_ways[line].way, {}).takes();
         m_lines[line].way = m_ways[line].way;
+        m_lines[line].sidesAreKnown = m_ways[line].sidesAreKnown;
         m_lines[line].places = m_places.size() - first;
         for (const Cut& cut : m_cuts) {
             const auto& [s, t] = cut.two;
@@ -634,6 +801,7 @@ void CrossedCloth::find(std::span<const ClothSurface> surfaces,
             }
         }
     }
+    goOnFromBefore();
 }
 
 bool CrossedCloth::pass(uint32_t surfaceA,

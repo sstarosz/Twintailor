@@ -26,6 +26,8 @@ struct ClothSurface {
     // Of its particles, over 0 where something presses on one: it may be held back, and move less than is foreseen or
     // not at all. None: nothing presses on any.
     std::span<const float> pressedOn{};
+    // Where its particles were the last time it was known what goes through what. None: it was not known before.
+    std::span<const Vec3> positionsBefore{};
 };
 
 // The ways cloth meets cloth: a particle comes near a triangle, a side of a triangle near a side of another, or an inner

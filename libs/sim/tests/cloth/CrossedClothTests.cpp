@@ -7,9 +7,14 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <span>
 #include <vector>
 
+#include "Limb.h"
 #include "Sheets.h"
+#include "twintailor/sim/Body.h"
+#include "twintailor/cloth/CrossedCloth.h"
+#include "twintailor/cloth/NearCloth.h"
 #include "twintailor/cloth/SimulationWorld.h"
 
 using namespace twintailor;
@@ -112,6 +117,56 @@ Sheets hungThroughEachOther() {
     return two;
 }
 
+// How many particles of a sheet are behind the place of another sheet that is beside them, looking along z.
+int behindOf(const std::vector<Vec3>& sheet,
+             const std::vector<Vec3>& other) {
+    return static_cast<int>(std::ranges::count_if(sheet, [&](Vec3 each) {
+        return each.z < std::ranges::min_element(other, {}, [&](Vec3 at) { return std::hypot(at.x - each.x, at.y - each.y); })->z;
+    }));
+}
+
+// Two sheets as CrossedCloth is given them, without a world.
+struct Looked {
+    std::vector<std::vector<Vec3>> at, before;
+    std::vector<std::vector<std::array<uint32_t, 3>>> triangles;
+    std::vector<std::vector<std::array<Vec2, 3>>> inPattern;
+    double thickness = 0.1_cm;
+    NearCloth near;
+    CrossedCloth crossed;
+
+    explicit Looked(const Sheets& sheets) {
+        for (std::size_t i = 0; i < sheets.restShape.panels.size(); ++i) {
+            const PanelMesh& mesh = *sheets.restShape.panels[i].mesh;
+            at.push_back(sheets.start.panels[i].positions);
+            triangles.push_back(mesh.triangles);
+            inPattern.emplace_back();
+            for (const auto& [a, b, c] : mesh.triangles) {
+                inPattern.back().push_back({mesh.points[a], mesh.points[b], mesh.points[c]});
+            }
+        }
+    }
+    void look() {
+        std::vector<ClothSurface> surfaces;
+        for (std::size_t i = 0; i < at.size(); ++i) {
+            surfaces.push_back({.positions = at[i],
+                                .triangles = triangles[i],
+                                .pieceOfTriangle = {},
+                                .thicknessOfPiece = {&thickness, 1},
+                                .cornersOfTriangleInPattern = inPattern[i],
+                                .positionsBefore = before.empty() ? std::span<const Vec3>{} : before[i]});
+        }
+        near.find(surfaces, 0.1_cm);
+        crossed.find(surfaces, near);
+    }
+    // cm: along z, how the line that has to pass the most takes the second sheet past the first.
+    double secondGoes() const {
+        const CrossingLine& line = *std::ranges::max_element(crossed.lines(), {}, &CrossingLine::takes);
+        const PlacesToPass& place =
+            *std::ranges::find(crossed.places(), static_cast<uint32_t>(&line - crossed.lines().data()), &PlacesToPass::line);
+        return place.pair.surfaceA == 1 ? place.pair.fromBToA.z : -place.pair.fromBToA.z;
+    }
+};
+
 // Two sheets hang beside each other; of the second, what is under `until` is behind the first and the rest before it.
 Sheets throughUnder(double until,
                     double inFront,
@@ -121,6 +176,15 @@ Sheets throughUnder(double until,
     Sheets two = laidOut({first, second}, {{}, {}});
     two.environment.ground.enabled = false;
     return two;
+}
+
+// With a round body beside the lower part of those sheets that leaves what is behind no room to come to the front.
+Environment withBodyInFront(const Sheets& sheets) {
+    constexpr double round = 20.0_cm;
+    const sim::Body body = sim::bodyFrom(twintailor::tests::limb({-20, 92, round}, {20, 92, round}, round, round, 180));
+    Environment with = sheets.environment;
+    with.colliders = {Collider{.geometry = body.field, .clearance = body.leastClothDistance}};
+    return with;
 }
 
 }  // namespace
@@ -172,13 +236,7 @@ TEST_CASE("Where a part of a hung sheet is through the sheet behind it, that par
     REQUIRE(crossings(two) > 20);
     two.step(180);
     CHECK(crossings(two) == 0);
-    const std::vector<Vec3> behind = two.at(0), inFront = two.at(1);
-    int onTheWrongSide = 0;
-    for (const Vec3 each : inFront) {
-        const Vec3 beside = *std::ranges::min_element(behind, {}, [&](Vec3 at) { return std::hypot(at.x - each.x, at.y - each.y); });
-        onTheWrongSide += each.z < beside.z ? 1 : 0;
-    }
-    CHECK(onTheWrongSide == 0);
+    CHECK(behindOf(two.at(1), two.at(0)) == 0);
 }
 
 TEST_CASE("A sheet whose lower edge has gone round and through the sheet hangs straight in the end",
@@ -217,6 +275,43 @@ TEST_CASE("Cloth that is held so that it cannot come apart lies still",
     CHECK(last.largestMove < 1e-3_cm);
 }
 
+TEST_CASE("Cloth that went through other cloth goes back to the side it was on, however much of it is through",
+          "[crossed]") {
+    for (const double side : {1.0, -1.0}) {
+        Looked two(throughUnder(104.0, 0.3 * side, 0.3 * side));
+        CAPTURE(side);
+        two.look();
+        REQUIRE(two.crossed.any());
+        // Nobody knows where it was: it goes to where less of it is through.
+        CHECK(two.secondGoes() * side < -0.9);
+        two.crossed.forget();
+        two.before = two.at;
+        for (Vec3& at : two.before[1]) {
+            at.z = 0.3 * side;
+        }
+        two.look();
+        CHECK(two.secondGoes() * side > 0.9);
+        // And it goes on to, when only the crossing itself is left to tell.
+        two.before = two.at;
+        two.look();
+        CHECK(two.secondGoes() * side > 0.9);
+        // The particles have other numbers, as where stitches shut.
+        const auto last = static_cast<uint32_t>(two.at[1].size() - 1);
+        std::vector<uint32_t> newNumber;
+        for (uint32_t k = 0; k <= last; ++k) {
+            newNumber.push_back(last - k);
+        }
+        std::ranges::reverse(two.at[1]);
+        std::ranges::reverse(two.before[1]);
+        for (auto& [a, b, c] : two.triangles[1]) {
+            a = last - a, b = last - b, c = last - c;
+        }
+        two.crossed.rename(1, newNumber);
+        two.look();
+        CHECK(two.secondGoes() * side > 0.9);
+    }
+}
+
 TEST_CASE("Cloth that is held beside where it is through other cloth is not thrown as it comes past that",
           "[crossed]") {
     Sheets two = throughUnder(100.5, 0.1_cm, 0.03_cm);
@@ -230,6 +325,37 @@ TEST_CASE("Cloth that is held beside where it is through other cloth is not thro
         fastest = std::max(fastest, two.farthestFromVelocity(1, {}));
     }
     CHECK(fastest < 4.0 * SolverSettings{}.comesApartAt);
+}
+
+TEST_CASE("Of two crossings each comes apart when it can, and one that cannot lies still",
+          "[crossed]") {
+    // The one is held all over. The other is kept from coming apart by a body, and then that is gone.
+    const auto level = [](Vec2 at) { return Vec3{at.x + 60.0, 100.0, at.y}; };
+    const auto leaning = [](Vec2 at) { return Vec3{at.x * 0.8 + 60.0, 100.0 + at.x * 0.6, at.y + 0.3}; };
+    const auto behind = [](Vec2 at) { return Vec3{at.x, 100.0 + at.y, 0.0}; };
+    const auto inFront = [](Vec2 at) { return Vec3{at.x + 0.3, 100.0 + at.y, at.y < -2.0 ? -0.3 : 0.3}; };
+    Sheets four = laidOut({behind, inFront, level, leaning}, {{}, {}, {}, {.side = 12.0_cm}});
+    four.environment.ground.enabled = false;
+    four.environment.gravity = {0.0, -950.0, -240.0};  // what is behind does not come to the front by its weight
+    const Environment alone = four.environment;
+    four.environment = withBodyInFront(four);
+    four.begin();
+    pinWhere(four, 0, [](Vec3) { return true; });
+    pinWhere(four, 1, [](Vec3 at) { return at.y > 109.99; });
+    pinWhere(four, 2, [](Vec3 at) { return std::abs(at.x - 60.0) > 9.99; });
+    pinWhere(four, 3, [](Vec3 at) { return std::abs(at.y - 100.0) > 3.59; });
+    Diagnostics last = four.step(300);
+    CAPTURE(last.largestMove, last.crossingLines);
+    REQUIRE(behindOf(four.at(1), four.at(0)) > 0);
+    REQUIRE(std::ranges::all_of(four.world.crossedCloth().lines(), &CrossingLine::isLetBe));
+    CHECK(last.largestMove < 1e-3_cm);
+    four.world.apply({four.world.scene().restShape, alone});
+    last = four.step(240);
+    CHECK(behindOf(four.at(1), four.at(0)) == 0);
+    CHECK(last.crossingLines == 1);
+    const std::vector<Vec3> lies = four.at(3);
+    four.step(1);
+    CHECK(four.farthestSideways(3, lies) < 1e-3_cm);
 }
 
 TEST_CASE("Cloth that goes through nothing is not taken apart",

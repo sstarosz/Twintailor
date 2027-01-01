@@ -753,15 +753,17 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
 - A tuck over a seam waits until that seam is shut. Where something holds the seam open for good, the tuck stays open too.
 - Where a particle flies faster than about 30 m a second away from those beside it, the next one to three steps take seconds each:
   cloth near cloth is looked for as far as it flies.
-- Cloth that begins through other cloth or through itself is brought apart, from the side that less of it is on. What that leaves out:
-  - Cloth that is held so that it cannot come apart is pulled for a second and then left crossed, at rest. It is tried again when it is
-    taken in hand, pinned, sewn or laid anew.
-  - Which side is right is told from the cloth beside the crossing alone. Two sheets that stand half through each other come apart to
-    either side, and a jacket that is more than half under its shirt would end under it: the order of garments is not asked.
+- Cloth that begins through other cloth or through itself is brought apart. Where its sides were right before, as in cloth that is being
+  sewn, it goes back to them; cloth that was laid crossed comes back from the side that less of it is on. What that leaves out:
+  - Cloth that is held so that it cannot come apart is pulled for a second and then held where it is, at rest. It is tried again when it
+    moves again after it lay still, when it is taken in hand, pinned or sewn, and when the scene is another. Each crossing by itself.
+  - Of cloth that is laid crossed the right side is told from the cloth beside the crossing alone. Two sheets that stand half through each
+    other come apart to either side, and a jacket that is more than half under its shirt would end under it: the order of garments is
+    not asked, and neither is which part of a sheet is pinned. Cloth that is laid anew, or whose pattern is changed while it is
+    crossed, is such cloth again.
   - Each crossing goes one straight way. Cloth that is wound round other cloth comes apart only as far as such ways undo it.
   - A rolled up edge can come free crumpled, and friction can then hold it so: 1 of about 20 tries.
-  - Cloth that is brought out of a body can be taken through the cloth beside it. Where three sheets hang between two arms that leave
-    them 5 mm they go through each other so, again and again, and do not come to rest.
+  - Cloth that weighs hundreds of times what cloth weighs is drawn through other cloth beside a crossing, and crosses it in more places.
 
 ## FAB: fabrics
 
