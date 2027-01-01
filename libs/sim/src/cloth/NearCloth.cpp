@@ -30,6 +30,7 @@ double thicknessOf(const ClothSurface& surface,
 struct AlongBoth {
     double first = 0.0, second = 0.0;
     bool between = false;
+    bool atOneEnd = false;  // between the ends of one, and exactly at an end of the other as far as rounding can tell
 };
 AlongBoth nearestOfSides(Vec3 a0,
                          Vec3 a1,
@@ -49,7 +50,11 @@ AlongBoth nearestOfSides(Vec3 a0,
     const double ofB = dot(alongB, apart);
     const double first = (ab * ofB - ofA * bb) / whole;
     const double second = (aa * ofB - ab * ofA) / whole;
-    return {first, second, first > 0.0 && first < 1.0 && second > 0.0 && second < 1.0};
+    constexpr double rounding = 1e-9;  // of a side
+    const auto isInside = [](double share) { return share > rounding && share < 1.0 - rounding; };
+    const auto isAtEnd = [](double share) { return std::min(std::abs(share), std::abs(share - 1.0)) <= rounding; };
+    return {std::clamp(first, 0.0, 1.0), std::clamp(second, 0.0, 1.0), first > 0.0 && first < 1.0 && second > 0.0 && second < 1.0,
+            (isInside(first) && isAtEnd(second)) || (isAtEnd(first) && isInside(second))};
 }
 
 // cm, between two sides where they are nearest, at their ends too: between the ends of both where the lines are
@@ -617,7 +622,9 @@ void NearCloth::measure(const Item& one,
             }
             ++m_measured;
             const AlongBoth along = nearestOfSides(fromA, toA, fromB, toB);
-            if (!along.between) {
+            // A particle of one open edge right at another open edge: it presses on no triangle there, so the sides do.
+            const bool endOfEdges = along.atOneEnd && (one.sidesAtEdge >> i & 1U) && (other.sidesAtEdge >> j & 1U);
+            if (!along.between && !endOfEdges) {
                 continue;
             }
             const Vec3 ofA = fromA + (toA - fromA) * along.first;

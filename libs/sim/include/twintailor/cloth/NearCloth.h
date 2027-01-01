@@ -19,10 +19,10 @@ struct ClothSurface {
     std::span<const uint32_t> pieceOfTriangle;           // none: all are of piece 0
     std::span<const double> thicknessOfPiece;            // cm, of each piece's fabric
     std::span<const std::array<Vec2, 3>> cornersOfTriangleInPattern;  // in its piece's flat pattern, which does not lie over itself
-    std::span<const Vec3> movesUntilNextSearch;  // of its particles, as far as is foreseen; none: it stays where it is
+    std::span<const Vec3> movesUntilNextSearch{};  // of its particles, as far as is foreseen; none: it stays where it is
     // Of its particles, over 0 where something presses on one: it may be held back, and move less than is foreseen or
     // not at all. None: nothing presses on any.
-    std::span<const float> pressedOn;
+    std::span<const float> pressedOn{};
 };
 
 // The ways cloth meets cloth: a particle comes near a triangle, a side of a triangle near a side of another, or an inner
@@ -133,7 +133,7 @@ private:
         // triangles in m_beside that such a way can cross and that are not its own.
         bool waysStayInPiece = false;
         uint32_t firstBeside = 0, besideCount = 0;
-        Laid laid;  // of its triangles, added up
+        Laid laid{};  // of its triangles, added up
     };
     // A side of a triangle that no triangle of its piece lies against in the pattern.
     struct Border {

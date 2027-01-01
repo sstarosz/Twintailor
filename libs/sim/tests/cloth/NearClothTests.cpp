@@ -42,7 +42,7 @@ Sheet sheet(int across,
     const auto at = [&](int i, int j) { return static_cast<uint32_t>(j * (across + 1) + i); };
     for (int j = 0; j < along; ++j) {
         for (int i = 0; i < across; ++i) {
-            const auto inPattern = [&](int across, int along) { return Vec2{across * size, along * size}; };
+            const auto inPattern = [&](int column, int row) { return Vec2{column * size, row * size}; };
             made.triangles.push_back({at(i, j), at(i + 1, j), at(i + 1, j + 1)});
             made.cornersInPattern.push_back({inPattern(i, j), inPattern(i + 1, j), inPattern(i + 1, j + 1)});
             made.triangles.push_back({at(i, j), at(i + 1, j + 1), at(i, j + 1)});
@@ -175,10 +175,12 @@ bool onOpenEdgeOf(const Sheet& sheet,
 // Every particle with every triangle, every inner point with every triangle and every side with every side, with no boxes
 // and no tree. Two sides are a pair
 // where they are nearest between the ends of both; the least of their energy along both is found by its two equations.
+// Two open edges are one too where a particle of one is right at the other, between its ends.
 std::set<Named> allPairs(const std::vector<Sheet>& sheets,
                          double beyondThickness) {
     std::set<Named> found;
     std::vector<std::vector<std::array<uint32_t, 2>>> sides(sheets.size());
+    std::vector<std::set<std::array<uint32_t, 2>>> open(sheets.size());
     for (std::size_t s = 0; s < sheets.size(); ++s) {
         std::set<std::array<uint32_t, 2>> known;
         for (const auto& t : sheets[s].triangles) {
@@ -187,6 +189,9 @@ std::set<Named> allPairs(const std::vector<Sheet>& sheets,
             }
         }
         sides[s].assign(known.begin(), known.end());
+        for (const auto& [particle, side] : openEdgesOf(sheets[s])) {
+            open[s].insert(side);
+        }
     }
     for (uint32_t s = 0; s < sheets.size(); ++s) {
         for (uint32_t o = 0; o < sheets.size(); ++o) {
@@ -240,7 +245,12 @@ std::set<Named> allPairs(const std::vector<Sheet>& sheets,
                     }
                     const double first = (uv * dot(v, w) - vv * dot(u, w)) / whole;
                     const double second = (uu * dot(v, w) - uv * dot(u, w)) / whole;
-                    if (first > 0.0 && first < 1.0 && second > 0.0 && second < 1.0 && length(w + u * first - v * second) < seen) {
+                    const bool between = first > 0.0 && first < 1.0 && second > 0.0 && second < 1.0;
+                    const auto isInside = [](double share) { return share > 1e-9 && share < 1.0 - 1e-9; };
+                    const auto isAtEnd = [](double share) { return std::abs(share) <= 1e-9 || std::abs(share - 1.0) <= 1e-9; };
+                    const bool edgesMeetAtAParticle = open[s].contains(sides[s][i]) && open[o].contains(sides[o][j]) &&
+                                                      ((isInside(first) && isAtEnd(second)) || (isAtEnd(first) && isInside(second)));
+                    if ((between || edgesMeetAtAParticle) && length(w + u * first - v * second) < seen) {
                         found.insert({1, s, o, {a0, a1, b0, b1}});
                     }
                 }
