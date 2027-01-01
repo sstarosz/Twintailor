@@ -710,8 +710,6 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
     snatches away while its seam closes.
   - Cloth that lies in its own fold while a seam closes slows the seam down: cloth of a five-hundredth of a cotton's stiffness takes
     up to 2 seconds, and about 1 start in 4 more than one.
-  - A tuck over a seam to cloth a hundred times as stiff stays about 1 cm open where more of the fold is in the stiff cloth than in
-    the soft: the stiff cloth stays flat, and the soft cloth lies between the edges.
   - An edge gathered onto a shorter one is taken up along the seam itself, over 2 cm: the folds right at the seam are finer than the
     particles show, and the cloth there is drawn smaller than it was cut. Farther down it is as it was cut.
   - A seam that starts straight through the middle of an arm, to a few millimetres, can stay there, its two sides pressed on the
@@ -719,9 +717,12 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   - While a garment is being sewn on an avatar, and until it hangs still, the solver stops at Most iterations in many steps: those
     steps are slow.
 - Cloth grips cloth with the friction of both (the root of the one times the other). What that leaves out:
-  - Cloth hooks on a sharp open edge of cloth that cannot move: a sheet with 12 of its 20 cm over such an edge should slide off and
-    stays ("A sheet with more than half of it over a sharp edge" in ClothFrictionTests.cpp, a test known to fail). Round a bar it
-    slides and holds within 5 % of the right answer.
+  - Cloth lets go of a sharp open edge of cloth later than it should: a sheet with 12 of its 20 cm over such an edge is off after
+    24 to 49 steps, the finer the particles the later, and 13 to 14 are right. Round a bar it slides and holds within 5 % of the
+    right answer.
+  - Round cloth is a ring of flat pieces. A sleeve that fits closely over another brakes where the particles are so far apart that
+    those pieces stand farther from round than the two sleeves are from each other: with half a millimetre of room round an arm of
+    4 cm it slides 0.9 of the right way with 0.7 cm between particles, 0.6 with 1 cm, and hangs with 2 cm.
   - Two places grip each other until one of them comes to the next triangle's side; of two sides that cross each other, the grip starts
     anew there.
   - Two sheets that slide over each other lose about 3 % more speed than they should.

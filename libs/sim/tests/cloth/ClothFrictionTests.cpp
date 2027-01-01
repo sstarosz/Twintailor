@@ -9,8 +9,10 @@
 #include <numbers>
 #include <vector>
 
+#include "Limb.h"
 #include "Sheets.h"
 #include "twintailor/cloth/SimulationWorld.h"
+#include "twintailor/sim/Body.h"
 
 using namespace twintailor;
 using namespace twintailor::cloth;
@@ -43,6 +45,7 @@ struct Cut {
 
 struct Pieces {
     ClothRestShape restShape;
+    Environment environment;
     SimulationWorld world;
 
     explicit Pieces(const std::vector<Cut>& cuts,
@@ -50,7 +53,8 @@ struct Pieces {
         Document document;
         std::vector<PanelId> panels;
         for (const Cut& cut : cuts) {
-            panels.push_back(document.add(Panel{.name = "cut", .particleDistance = cut.particleDistance, .fabric = document.add(cut.fabric)}));
+            panels.push_back(
+                document.add(Panel{.name = "cut", .particleDistance = cut.particleDistance, .fabric = document.add(cut.fabric)}));
             const OpRef<Rect> rect = document.add(panels.back(), Rect{.width = Expr(cut.wide), .height = Expr(cut.high)});
             if (cut.sewnToARing) {
                 document.add(Seam::between({panels.back(), rect.left()}, {panels.back(), rect.right()}));
@@ -73,12 +77,15 @@ struct Pieces {
                                         .mobility = cuts[i].mobility});
         }
         restShape.stitches = mesh.stitches;
-        Scene scene{std::make_shared<const ClothRestShape>(restShape), Environment{}};
-        scene.environment.ground.enabled = false;
-        scene.environment.air = air;
+        environment.ground.enabled = false;
+        environment.air = air;
+        Scene scene{std::make_shared<const ClothRestShape>(restShape), environment};
         const auto from = std::make_shared<const ClothSnapshot>(scene.restShape, start);
         world.restore(std::move(scene), from);
     }
+
+    // The world is told of `environment` as it is now. What was pinned is not any more.
+    void surround() { world.apply({std::make_shared<const ClothRestShape>(restShape), environment}); }
 
     double lowestOf(std::size_t piece,
                     const std::function<bool(Vec3)>& of) const {
@@ -91,6 +98,68 @@ struct Pieces {
     }
 };
 
+// A sleeve of 10 cm round an arm that is tilted by 20 degrees and then by 45, over the bare arm or over a long sleeve whose
+// upper end is held: how far down the arm it goes in 0.2 s of the one, and then in 0.4 s of the other. It is 0.5 mm wider
+// all round than what it touches, so it lies on more than the top of it: the cloth of a limp ring presses on a round arm with
+// 1.77 times its weight (its lower part hangs in a catenary).
+std::pair<double, double> slidesDownTheArm(double particleDistance,
+                                           bool overASleeve) {
+    constexpr double arm = 4.0_cm, looser = 0.05_cm;
+    const double onArm = arm + Collider{}.clearance;
+    // It starts wider by `open`, as far as its seam is not shut yet.
+    const auto sleeve = [&](double radius, double open, double from, double length, double grips) {
+        return Cut{.wide = 2.0 * halfTurn * radius,
+                   .high = length,
+                   .particleDistance = particleDistance,
+                   .fabric = Fabric{.friction = grips},
+                   .lies =
+                       [=](Vec2 at) {
+                           const double angle = at.x / (radius + open);
+                           return Vec3{from + at.y, (radius + open) * std::cos(angle), (radius + open) * std::sin(angle)};
+                       },
+                   .sewnToARing = true};
+    };
+    std::vector<Cut> cuts;
+    if (overASleeve) {
+        cuts.push_back(sleeve(onArm, 0.0, -22.0, 46.0, friction));
+    }
+    cuts.push_back(sleeve(onArm + looser + (overASleeve ? 0.1_cm : 0.0), 0.3_cm, -18.0, 10.0, friction));
+    Pieces worn(cuts, cloth::Air{.density = 0.0});
+    const sim::Body body = sim::bodyFrom(twintailor::tests::limb({-30, 0, 0}, {60, 0, 0}, arm, arm, 48));
+    worn.environment.colliders = {Collider{.geometry = body.field}};
+    const auto turnTheArm = [&](double by) {
+        worn.environment.gravity = {weight * std::sin(by), -weight * std::cos(by), 0.0};
+        worn.surround();
+        const std::vector<Vec3> under = worn.world.snapshot()->motion.panels[0].positions;
+        for (uint32_t i = 0; overASleeve && i < under.size(); ++i) {
+            if (under[i].x < -21.9) {
+                worn.world.pin({worn.restShape.panels[0].id, i});
+            }
+        }
+    };
+    const auto middle = [&] {
+        const Shared<ClothSnapshot> now = worn.world.snapshot();
+        double sum = 0.0;
+        for (const Vec3& at : now->motion.panels.back().positions) {
+            sum += at.x;
+        }
+        return sum / static_cast<double>(now->motion.panels.back().positions.size());
+    };
+    const auto slidesIn = [&](int steps) {
+        const double before = middle();
+        for (int i = 0; i < steps; ++i) {
+            worn.world.step({});
+        }
+        return middle() - before;
+    };
+    turnTheArm(0.0);
+    slidesIn(40);
+    turnTheArm(20.0 * halfTurn / 180.0);
+    const double atTwenty = slidesIn(12);
+    turnTheArm(45.0 * halfTurn / 180.0);
+    return {atTwenty, slidesIn(24)};
+}
+
 }  // namespace
 
 TEST_CASE("A sheet on cloth that slopes less than friction holds stays where it is",
@@ -99,12 +168,9 @@ TEST_CASE("A sheet on cloth that slopes less than friction holds stays where it 
     // (SolverSettings::gripGives), and once.
     for (const double particleDistance : {1.0_cm, 2.0_cm}) {
         for (const double slope : {5.0, 17.0}) {
-            Sheets two = withoutAirAndFloor({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 40.0, .slope = slope},
-                                             {.height = 50.1_cm,
-                                              .side = 10.0_cm,
-                                              .moved = {15.3, 14.7},
-                                              .particleDistance = particleDistance,
-                                              .slope = slope}});
+            Sheets two = withoutAirAndFloor(
+                {{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 40.0, .slope = slope},
+                 {.height = 50.1_cm, .side = 10.0_cm, .moved = {15.3, 14.7}, .particleDistance = particleDistance, .slope = slope}});
             const std::vector<Vec3> began = two.at(1);
             two.step(30);
             const std::vector<Vec3> after = two.at(1);
@@ -170,13 +236,10 @@ TEST_CASE("A sheet that slides over a free one gives it its speed until both go 
     // The lower one is nine times as heavy and lies on cloth that grips nothing. Friction takes from the upper one
     // 0.35 x 981 cm/s each second and gives the lower one a ninth of it: after 0.1 s both go with a tenth of 38 cm/s.
     for (const double particleDistance : {1.0_cm, 2.0_cm}) {
-        Sheets three = withoutAirAndFloor({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 60.0, .friction = 0.0},
-                                           {.height = 50.1_cm, .side = 30.0, .moved = {15.0, 15.0}},
-                                           {.height = 50.2_cm,
-                                            .velocity = {38.0, 0, 0},
-                                            .side = 10.0_cm,
-                                            .moved = {22.3, 24.7},
-                                            .particleDistance = particleDistance}});
+        Sheets three = withoutAirAndFloor(
+            {{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 60.0, .friction = 0.0},
+             {.height = 50.1_cm, .side = 30.0, .moved = {15.0, 15.0}},
+             {.height = 50.2_cm, .velocity = {38.0, 0, 0}, .side = 10.0_cm, .moved = {22.3, 24.7}, .particleDistance = particleDistance}});
         const Vec3 began = three.momentum();
         const double slows = friction * weight;
         for (const int steps : {3, 2}) {  // until 0.05 s and until 0.083 s
@@ -230,9 +293,7 @@ TEST_CASE("A strip that hangs over round cloth holds with as much more on one si
                        .particleDistance = 0.5_cm,
                        .mobility = Mobility::Frozen,
                        .lies = [&](Vec2 at) { return around(at.x - 0.98 * halfTurn * 4.0_cm, 4.0_cm) + Vec3{0, 0, at.y - 3.0}; }},
-                      {.wide = shorter + onBar + part * longest,
-                       .high = 3.0_cm,
-                       .lies = [&](Vec2 at) {
+                      {.wide = shorter + onBar + part * longest, .high = 3.0_cm, .lies = [&](Vec2 at) {
                            const double along = at.x - shorter - onBar / 2.0;
                            const Vec3 place = std::abs(along) < onBar / 2.0
                                                   ? around(along, radius)
@@ -260,23 +321,26 @@ TEST_CASE("A waistband that is tight enough holds by friction, and one that is n
     // times that bears its weight where it is stretched by weight x radius / (friction x stiffness) at least: 1.1 %.
     constexpr double post = 4.0_cm, radius = post + 0.1_cm;
     constexpr double gramsPerCm2 = 0.2;
-    constexpr double stretchInPercent = 50.0;                          // with 100 gf for each cm
+    constexpr double stretchInPercent = 50.0;                                 // with 100 gf for each cm
     constexpr double stiffness = 100.0 * 981.0 / (stretchInPercent / 100.0);  // dyn/cm
     constexpr double least = gramsPerCm2 * weight * radius / (friction * stiffness);
     for (const double times : {0.6, 2.0}) {
         const double cut = 2.0 * halfTurn * radius / (1.0 + times * least);
         const auto around = [](double turn, double of, double high) { return Vec3{of * std::sin(turn), high, of * std::cos(turn)}; };
-        Pieces band({{.wide = 1.99 * halfTurn * post,
-                      .high = 20.0_cm,
-                      .particleDistance = 0.5_cm,
-                      .mobility = Mobility::Frozen,
-                      .lies = [&](Vec2 at) { return around(at.x / post, post, at.y); }},
-                     {.wide = cut,
-                      .high = 4.0_cm,
-                      .particleDistance = 0.5_cm,
-                      .fabric = Fabric{.weight = gramsPerCm2 * 1e4, .stretchWarp = stretchInPercent, .stretchWeft = stretchInPercent, .stretchBias = 10.0},
-                      .lies = [&](Vec2 at) { return around(2.0 * halfTurn * at.x / cut + 0.3, radius, 14.0_cm + at.y); },
-                      .sewnToARing = true}});
+        Pieces band(
+            {{.wide = 1.99 * halfTurn * post,
+              .high = 20.0_cm,
+              .particleDistance = 0.5_cm,
+              .mobility = Mobility::Frozen,
+              .lies = [&](Vec2 at) { return around(at.x / post, post, at.y); }},
+             {.wide = cut,
+              .high = 4.0_cm,
+              .particleDistance = 0.5_cm,
+              .fabric =
+                  Fabric{
+                      .weight = gramsPerCm2 * 1e4, .stretchWarp = stretchInPercent, .stretchWeft = stretchInPercent, .stretchBias = 10.0},
+              .lies = [&](Vec2 at) { return around(2.0 * halfTurn * at.x / cut + 0.3, radius, 14.0_cm + at.y); },
+              .sewnToARing = true}});
         const auto all = [](Vec3) { return true; };
         const double began = band.lowestOf(1, all);
         for (int i = 0; i < 30; ++i) {
@@ -293,12 +357,55 @@ TEST_CASE("A waistband that is tight enough holds by friction, and one that is n
     }
 }
 
+TEST_CASE("A sleeve slides down a sleeve as it slides down the bare arm",
+          "[friction]") {
+    const double right = 0.5 * weight * (1.0 - 1.77 * friction) * std::sqrt(0.5) * 0.4 * 0.4;
+    // Cloth of 1 cm between its particles is a ring of flat pieces, each as far from round as the two sleeves are apart:
+    // it brakes. docs/known-limits.md.
+    for (const auto& [overASleeve, size, least] :
+         {std::tuple{false, 1.0_cm, 0.9}, std::tuple{true, 1.0_cm, 0.5}, std::tuple{true, 0.7_cm, 0.85}}) {
+        const auto [atTwenty, atFortyFive] = slidesDownTheArm(size, overASleeve);
+        CAPTURE(overASleeve, size, right);
+        CHECK(std::abs(atTwenty) < 0.1_cm);
+        CHECK(atFortyFive > least * right);
+        CHECK(atFortyFive < 1.1 * right);
+    }
+}
+
 TEST_CASE("A sheet with more than half of it over a sharp edge slides off against friction",
-          "[friction][!shouldfail]") {
+          "[friction]") {
     // 12 cm hang over the edge and 8 cm lie on it. Friction bears 0.35 x 8 cm of them, and round the edge 1.7 times that
-    // (a quarter of a turn: e^(0.35 pi / 2)). But the edge holds the sheet by its own triangles: one that lies across the
-    // edge would have to lift the row behind it. docs/known-limits.md.
-    Sheets two = withoutAirAndFloor({{.height = 50.0_cm, .mobility = Mobility::Frozen}, {.height = 50.1_cm, .moved = {12.0, 0}}});
+    // (a quarter of a turn: e^(0.35 pi / 2)). It is off after 14 steps, and after 12 without friction: from
+    // tests/rating/answers/strip_over_an_edge.py. The solver lets go of it later against friction (docs/known-limits.md).
+    for (const auto& [grips, last] : {std::pair{0.0, 15}, std::pair{0.35, 55}}) {
+        for (const auto& [size, meshed] :
+             {std::pair{2.0_cm, Meshed::Evenly}, std::pair{2.0_cm, Meshed::InRows}, std::pair{1.0_cm, Meshed::Evenly},
+              std::pair{1.0_cm, Meshed::InRows}, std::pair{0.5_cm, Meshed::InRows}}) {
+            CAPTURE(grips, size, meshed);
+            Sheets two = withoutAirAndFloor(
+                {{.height = 50.0_cm, .mobility = Mobility::Frozen, .friction = grips},
+                 {.height = 50.1_cm, .moved = {12.0, 0}, .particleDistance = size, .meshed = meshed, .friction = grips}});
+            int steps = 0;
+            while (steps < 60 && std::ranges::any_of(two.at(1), [](Vec3 each) { return each.y > 49.9_cm; })) {
+                two.step(1);
+                ++steps;
+            }
+            CHECK((steps >= 11 && steps <= last));
+        }
+    }
+}
+
+TEST_CASE("A sheet with less than a quarter of it over a sharp edge stays there by friction",
+          "[friction]") {
+    // 4 cm hang, and 16 cm lie: friction bears 0.35 x 16 cm of them on the flat alone.
+    Sheets two = withoutAirAndFloor({{.height = 50.0_cm, .mobility = Mobility::Frozen},
+                                     {.height = 50.1_cm, .moved = {4.0, 0}, .particleDistance = 1.0_cm, .meshed = Meshed::InRows}});
+    const auto back = [&] { return std::ranges::min(two.at(1), {}, &Vec3::x).x; };
+    const double began = back();
+    // It slips a little while the end swings down, and then not at all.
     two.step(60);
-    CHECK(two.heightOf(1) < 0.0_cm);
+    const double swung = back();
+    CHECK(swung - began < 0.3_cm);
+    two.step(120);
+    CHECK(std::abs(back() - swung) < 0.001_cm);
 }

@@ -178,7 +178,9 @@ Met whatMet(const Moved& moved) {
         }
     }
     std::ranges::sort(trianglesOfSides);
-    const auto trianglesOf = [&](Side side) { return std::ranges::equal_range(trianglesOfSides, side, {}, &std::pair<Side, uint32_t>::first); };
+    const auto trianglesOf = [&](Side side) {
+        return std::ranges::equal_range(trianglesOfSides, side, {}, &std::pair<Side, uint32_t>::first);
+    };
     const auto goesAlong = [&](uint32_t t, Side side) {  // whether the triangle has the side from its lower particle to its higher
         for (std::size_t i = 0; i < 3; ++i) {
             if (moved.triangles[t][i] == side[0] && moved.triangles[t][(i + 1) % 3] == side[1]) {
@@ -237,7 +239,9 @@ Met whatMet(const Moved& moved) {
                 const double u = dot(cross(ap, ac), normal) / whole, v = dot(cross(ab, ap), normal) / whole;
                 return std::array<double, 3>{whole > 0.0 ? 1.0 - u - v : -1.0, u, v};
             };
-            const auto onIt = [&](const std::array<double, 3>& shares) { return std::ranges::all_of(shares, [&](double share) { return share >= -within; }); };
+            const auto onIt = [&](const std::array<double, 3>& shares) {
+                return std::ranges::all_of(shares, [&](double share) { return share >= -within; });
+            };
             std::array<double, 4> flat{};
             for (std::size_t i = 0; i < 4; ++i) {
                 flat[i] = dot(at(p, even[i]) - at(a, even[i]), cross(at(b, even[i]) - at(a, even[i]), at(c, even[i]) - at(a, even[i])));
@@ -280,7 +284,8 @@ Met whatMet(const Moved& moved) {
                 const Vec3 on = nearestOn(at(p, time), at(a, time), at(b, time), at(c, time));
                 const Vec3 off = at(p, time) - on;
                 const double over = dot(off, cross(at(b, time) - at(a, time), at(c, time) - at(a, time))) * faces[hit.triangle];
-                if (const double far = dot(off, off); far < nearest - within || (far < nearest + within && std::abs(over) > std::abs(side))) {
+                if (const double far = dot(off, off);
+                    far < nearest - within || (far < nearest + within && std::abs(over) > std::abs(side))) {
                     nearest = std::min(nearest, far);
                     side = over;
                 }
@@ -435,10 +440,10 @@ Piece sheetAt(Vec3 corner,
 enum class Guard : std::uint8_t { Protected, Unprotected };
 
 struct Flown {
-    Met met;                       // by the check of the tests, over every part
-    double nearest = 1e9;          // cm, the least that any two places to protect were apart, at the end of any part
-    MovesShortened shortened;      // added up over the parts; largestCut the largest of any
-    std::vector<Piece> pieces;     // where they are at the end
+    Met met;                    // by the check of the tests, over every part
+    double nearest = 1e9;       // cm, the least that any two places to protect were apart, at the end of any part
+    MovesShortened shortened;   // added up over the parts; largestCut the largest of any
+    std::vector<Piece> pieces;  // where they are at the end
 };
 
 // The pieces fly for so many parts of 1/240 s. Before each part the search runs anew, from where they are.
@@ -517,7 +522,7 @@ constexpr Met nothingMet{};
 struct Path {
     struct Place {
         SimulationWorld::Moved by = SimulationWorld::Moved::ByAPart;
-        std::vector<Vec3> positions;   // of the points of all panels, one panel after the other
+        std::vector<Vec3> positions;      // of the points of all panels, one panel after the other
         std::vector<uint32_t> isOneWith;  // of each point: the lowest that it is sewn to, or itself
     };
     std::vector<std::array<uint32_t, 3>> triangles;  // by their points
@@ -525,8 +530,8 @@ struct Path {
 };
 
 struct Found {
-    Met met;        // on the ways of the parts
-    Met asSewn;     // on the ways of particles that became one
+    Met met;     // on the ways of the parts
+    Met asSewn;  // on the ways of particles that became one
     std::size_t ways = 0;
 };
 
@@ -672,7 +677,8 @@ TEST_CASE("Protection takes nothing from cloth that does not come nearer",
         sheets[1].stopsAfterParts = 10;
         const Flown flown = fly(sheets, 40);
         EXPECT((flown.met == nothingMet), "the one behind does not go through it");
-        EXPECT((std::abs(flown.pieces[1].positions[0].y - (0.1 + 300.0 * 10 / 240)) < 1e-9), "and does not push it on: it stays where it stopped");
+        EXPECT((std::abs(flown.pieces[1].positions[0].y - (0.1 + 300.0 * 10 / 240)) < 1e-9),
+               "and does not push it on: it stays where it stopped");
         EXPECT((flown.nearest > 0.009 && flown.nearest < 0.02), "it comes as near to it as is safe");
     }
     SECTION("a sheet that is overtaken by a faster one") {
@@ -714,6 +720,32 @@ TEST_CASE("Cloth that begins nearer than is safe is not pushed, and comes no nea
 }
 
 // Two sheets of 20 cm in empty space with no weight, the upper one thrown at the lower.
+// Of all places of a path of two sheets: how many particles of the second are, seen from above, over a triangle of the
+// first and lower than it.
+int under(const Sheets& two,
+          const Path& path) {
+    const std::size_t ofLower = two.restShape.panels[0].mesh->points.size();
+    int found = 0;
+    for (const Path::Place& place : path.places) {
+        for (const auto& [a, b, c] : path.triangles) {
+            if (a >= ofLower) {
+                continue;
+            }
+            const Vec3 from = place.positions[a], ab = place.positions[b] - from, ac = place.positions[c] - from;
+            const double area = ab.x * ac.z - ab.z * ac.x;
+            if (std::abs(area) < 1e-3) {
+                continue;  // it stands on edge, seen from above
+            }
+            for (std::size_t k = ofLower; k < place.positions.size(); ++k) {
+                const Vec3 to = place.positions[k] - from;
+                const double ofB = (to.x * ac.z - to.z * ac.x) / area, ofC = (ab.x * to.z - ab.z * to.x) / area;
+                found += ofB > 0.0 && ofC > 0.0 && ofB + ofC < 1.0 && to.y < ofB * ab.y + ofC * ac.y ? 1 : 0;
+            }
+        }
+    }
+    return found;
+}
+
 Sheets thrown(Vec3 velocity) {
     Sheets two({{.height = 50.0_cm}, {.height = 52.0_cm, .velocity = velocity}});
     two.environment.ground.enabled = false;
@@ -780,10 +812,36 @@ TEST_CASE("In the step, cloth whose pressure is far too weak still does not go t
         const Stepped stepped = stepAndCheck(two, 10, settings);
         EXPECT((stepped.met == nothingMet), "nothing goes through, touches or lies in one plane");
         EXPECT((stepped.shortened.particlesPushed > 0), "the sheets had to be pushed for it");
-        EXPECT((two.heightOf(1) > two.heightOf(0)), "the upper sheet is still the upper one");
+        // Thrown slantwise the upper sheet slides off to the side, and what hangs over the edge of the lower one goes down
+        // past it, with nothing in its way: there it is the upper one where it lies over the lower one.
+        if (velocity.x == 0.0) {
+            EXPECT((two.heightOf(1) > two.heightOf(0)), "the upper sheet is still the upper one");
+        }
+        EXPECT((under(two, stepped.path) == 0), "no particle of the upper sheet that is over the lower one is under it");
         // All of it where the pushes are enough; what they leave is taken from the ways, and lost.
         const double kept = stepped.shortened.particlesShortened == 0 ? 0.001 : 0.25;
         EXPECT((length(two.momentum() - before) < kept * length(before)), "and what the one loses the other has");
+    }
+}
+
+TEST_CASE("No push takes cloth farther than where cloth near it was looked for",
+          "[protection]") {
+    // Nothing is looked for again in a part, so each is held to what the search before the step saw.
+    SolverSettings settings;
+    settings.clothPushesBack = 1e-6;
+    settings.mostSearchesInAPart = 0;
+    for (const double weight : {200.0, 2000.0, 20000.0}) {
+        for (const double speed : {300.0, 1000.0, 3000.0}) {
+            CAPTURE(weight, speed);
+            Sheets three({{.height = 50.0_cm, .moved = {0.3, 0.2}},
+                          {.height = 50.3_cm, .weight = 20.0},
+                          {.height = 50.9_cm, .velocity = {0, -speed, 0}, .weight = weight}});
+            three.environment.ground.enabled = false;
+            three.begin();
+            const Stepped stepped = stepAndCheck(three, 6, settings);
+            CHECK((stepped.met == nothingMet));
+            CHECK(stepped.last.finite);
+        }
     }
 }
 
@@ -819,7 +877,8 @@ TEST_CASE("What cloth pushes at cloth so that it does not go through turns and m
     std::vector<SurfaceThatMoves> moving;
     for (std::size_t s = 0; s < 2; ++s) {
         surfaces.push_back({sheets[s].positions, sheets[s].triangles, {}, {&sheets[s].thickness, 1}, inPattern[s], moves[s]});
-        moving.push_back({.positions = sheets[s].positions, .movesInOut = moves[s], .farFromSearched = {}, .inverseMasses = inverseMasses[s]});
+        moving.push_back(
+            {.positions = sheets[s].positions, .movesInOut = moves[s], .farFromSearched = {}, .inverseMasses = inverseMasses[s]});
     }
     NearCloth search;
     search.find(surfaces, 0.5);
@@ -831,6 +890,145 @@ TEST_CASE("What cloth pushes at cloth so that it does not go through turns and m
     EXPECT((did.particlesPushed > 0 && did.particlesShortened == 0), "the pushes are enough");
     EXPECT((length(after[0] - before[0]) < 1e-9 * length(before[0])), "together they move as they did");
     EXPECT((length(after[1] - before[1]) < 0.05 * length(before[1])), "and turn nearly as they did");
+}
+
+// Two sheets with the ways they are to go and what their particles weigh.
+struct TwoThatMeet {
+    std::array<Piece, 2> sheets;
+    std::array<std::vector<Vec3>, 2> moves;
+    std::array<std::vector<double>, 2> inverseMasses;
+};
+
+struct Turned {
+    MovesShortened did;
+    double linear = 0.0, angular = 0.0;  // what the pushes changed of both together, of what there was of the two apart
+    std::size_t throughEachOther = 0;    // pairs not kept apart where the ways end
+};
+
+// The pairs in the order the search gives them, or another.
+Turned keepApart(const TwoThatMeet& two,
+                 unsigned order,
+                 Protection& protection) {
+    std::array<std::vector<std::array<Vec2, 3>>, 2> inPattern;
+    std::vector<ClothSurface> surfaces;
+    std::vector<SurfaceThatMoves> moving;
+    std::array<std::vector<Vec3>, 2> moves = two.moves;
+    for (std::size_t s = 0; s < 2; ++s) {
+        for (const auto& [a, b, c] : two.sheets[s].triangles) {
+            const auto flat = [&](uint32_t k) { return Vec2{two.sheets[0].positions[k].x, two.sheets[0].positions[k].z}; };
+            inPattern[s].push_back({flat(a), flat(b), flat(c)});
+        }
+        surfaces.push_back({two.sheets[s].positions, two.sheets[s].triangles, {}, {&two.sheets[s].thickness, 1}, inPattern[s], moves[s]});
+        moving.push_back(
+            {.positions = two.sheets[s].positions, .movesInOut = moves[s], .farFromSearched = {}, .inverseMasses = two.inverseMasses[s]});
+    }
+    NearCloth search;
+    search.find(surfaces, 0.5);
+    std::vector<PairToProtect> pairs(search.pairsToProtect().begin(), search.pairsToProtect().end());
+    if (order > 0) {
+        std::minstd_rand next(order);
+        for (std::size_t i = pairs.size(); i > 1; --i) {
+            std::swap(pairs[i - 1], pairs[next() % i]);
+        }
+    }
+    const auto momentum = [&](std::size_t s) {
+        std::array<Vec3, 2> sum;  // and about the origin
+        for (std::size_t k = 0; k < moves[s].size(); ++k) {
+            sum[0] = sum[0] + moves[s][k] * (1.0 / two.inverseMasses[s][k]);
+            sum[1] = sum[1] + cross(two.sheets[s].positions[k], moves[s][k]) * (1.0 / two.inverseMasses[s][k]);
+        }
+        return sum;
+    };
+    const std::array before{momentum(0), momentum(1)};
+    Turned turned{.did = protection.shorten(pairs, moving, 0.01, 0.9, 200)};
+    const std::array after{momentum(0), momentum(1)};
+    const auto changed = [&](std::size_t which) {
+        return length(after[0][which] + after[1][which] - before[0][which] - before[1][which]) /
+               (length(before[0][which]) + length(before[1][which]));
+    };
+    turned.linear = changed(0), turned.angular = changed(1);
+    for (const PairToProtect& pair : pairs) {
+        std::array<Vec3, 4> begins, ends;
+        for (std::size_t i = 0; i < 4; ++i) {
+            const std::size_t s = i < (pair.kind == PairToProtect::Kind::ParticleAndTriangle ? 1U : 2U) ? pair.surfaceA : pair.surfaceB;
+            begins[i] = two.sheets[s].positions[pair.particles[i]];
+            ends[i] = begins[i] + moves[s][pair.particles[i]];
+        }
+        turned.throughEachOther += goFreely(pair.kind, begins, ends, 0.0) ? 0 : 1;
+    }
+    return turned;
+}
+
+TEST_CASE("However two free sheets meet, what keeps them from going through each other turns them no more than before",
+          "[protection]") {
+    std::mt19937 chance(7);
+    std::uniform_real_distribution<double> within(-1.0, 1.0);
+    Protection protection;
+    std::size_t pushed = 0, onlyPushed = 0;
+    double most = 0.0;
+    for (int way = 0; way < 60; ++way) {
+        // Beside each other in every other one of them: edge comes to edge. Each turns about a line of its own as it comes.
+        TwoThatMeet two;
+        const bool edges = way % 2 == 1;
+        const double tilt = edges ? within(chance) : 0.05 * within(chance);
+        const auto by = [&](double most) { return Vec3{most * within(chance), most * within(chance), most * within(chance)}; };
+        for (std::size_t s = 0; s < 2; ++s) {
+            two.sheets[s] = sheetAt(s == 0 ? Vec3{} : Vec3{edges ? 6.15 : 0.7, edges ? 0.0 : 0.4, 0.3}, {});
+            if (way / 2 % 2 == 1) {  // cut across the other way
+                for (std::size_t t = 0; t < two.sheets[s].triangles.size(); t += 2) {
+                    const auto [a, b, c] = two.sheets[s].triangles[t];
+                    const uint32_t d = two.sheets[s].triangles[t + 1][2];
+                    two.sheets[s].triangles[t] = {a, b, d}, two.sheets[s].triangles[t + 1] = {b, c, d};
+                }
+            }
+            const Vec3 middle = two.sheets[s].positions[5], turns = by(0.1);
+            const Vec3 goes = s == 0 ? by(0.05) : (edges ? Vec3{-0.7, 0, 0} : Vec3{0, -0.8, 0}) + by(0.2);
+            const double weighs = s == 0 ? 1.0 : std::pow(10.0, within(chance));  // g, each of its particles
+            for (Vec3& at : two.sheets[s].positions) {
+                if (s == 1) {
+                    at.y += tilt * (at.x - two.sheets[1].positions[0].x);
+                }
+                two.moves[s].push_back(goes + cross(turns, at - middle));
+                two.inverseMasses[s].push_back(1.0 / (weighs * (1.0 + 0.5 * within(chance))));
+            }
+        }
+        for (unsigned order = 0; order < 8; ++order) {
+            CAPTURE(way, order);
+            const Turned turned = keepApart(two, order, protection);
+            CHECK(turned.throughEachOther == 0);
+            pushed += turned.did.particlesPushed > 0 ? 1 : 0;
+            if (turned.did.particlesShortened == 0) {
+                onlyPushed += turned.did.particlesPushed > 0 ? 1 : 0;
+                CHECK(turned.linear < 1e-9);
+                CHECK(turned.angular < 1e-9);
+                most = std::max(most, turned.angular);
+            }
+        }
+    }
+    CAPTURE(pushed, onlyPushed, most);
+    CHECK(pushed > 300);
+    CHECK(onlyPushed > 250);
+}
+
+TEST_CASE("What keeps cloth from going through cloth is the same whatever cloth was there before",
+          "[protection]") {
+    TwoThatMeet two{.sheets = {sheetAt({0, 0, 0}, {}), sheetAt({0.7, 0.4, 0.3}, {})}};
+    for (std::size_t s = 0; s < 2; ++s) {
+        for (const Vec3 at : two.sheets[s].positions) {
+            two.moves[s].push_back(s == 0 ? Vec3{0, 0.3, 0} : Vec3{0.2, -0.8 - 0.05 * at.x, 0.1});
+            two.inverseMasses[s].push_back(s == 0 ? 1.0 / 3.0 : 1.0);
+        }
+    }
+    Protection fresh, madeForMore;
+    madeForMore.makeRoom(100000, 10000);
+    const Turned one = keepApart(two, 0, fresh), other = keepApart(two, 0, madeForMore), again = keepApart(two, 0, fresh);
+    REQUIRE(one.did.particlesPushed > 0);
+    for (const Turned& each : {other, again}) {
+        CHECK(each.did.particlesPushed == one.did.particlesPushed);
+        CHECK(each.did.particlesShortened == one.did.particlesShortened);
+        CHECK(each.linear == one.linear);
+        CHECK(each.angular == one.angular);
+    }
 }
 
 TEST_CASE("Cloth that was held back before it reached other cloth does not press on it",
@@ -901,7 +1099,8 @@ TEST_CASE("In the step, cloth that stops where it was not foreseen to is not gon
         }
         EXPECT((met.crossings == 0 && met.inOnePlane == 0), "nothing goes through");
         EXPECT((searches > 0), "cloth near cloth was looked for again in the step");
-        EXPECT((three.heightOf(0) < three.heightOf(1) && three.heightOf(1) < three.heightOf(2)), "the sheets are in the order they fell in");
+        EXPECT((three.heightOf(0) < three.heightOf(1) && three.heightOf(1) < three.heightOf(2)),
+               "the sheets are in the order they fell in");
     }
 }
 
@@ -1086,9 +1285,8 @@ Sheets hangingWithATuck(const HangingTuck& each,
 
 TEST_CASE("A tuck across flat cloth that hangs, and that its weight holds flat, folds and shuts",
           "[protection][flat]") {
-    const HangingTuck each =
-        GENERATE(HangingTuck{200.0, 4}, HangingTuck{50.0, 6}, HangingTuck{200.0, 6}, HangingTuck{600.0, 6}, HangingTuck{1000.0, 4},
-                 HangingTuck{1000.0, 6});
+    const HangingTuck each = GENERATE(HangingTuck{200.0, 4}, HangingTuck{50.0, 6}, HangingTuck{200.0, 6}, HangingTuck{600.0, 6},
+                                      HangingTuck{1000.0, 4}, HangingTuck{1000.0, 6});
     CAPTURE(each.weight, each.wide);
     Sheets sheets = hangingWithATuck(each);
     const Stepped stepped = stepAndCheck(sheets, 60);
@@ -1327,13 +1525,41 @@ TEST_CASE("A tuck folds and shuts where a seam joins limp cloth to cloth a hundr
     REQUIRE(stepAndCheck(tuck.sheets, 40).last.stitchesClosing == 0);
 }
 
-// Known to fail: the stiff cloth stays flat, and the soft cloth, which is shorter, comes to lie between the two edges.
+// From folded one way to folded the other, in a 240th of a second: the shorter way round would be through itself.
+TEST_CASE("Cloth that is thrown from one fold into the other over flat is folded as it lies",
+          "[protection]") {
+    constexpr double folded = 2.0_rad, flaps = 1.0_cm;
+    const double upwards = GENERATE(1.0, -1.0), inAPart = GENERATE(0.5, 0.9, 1.0, 1.1);
+    CAPTURE(upwards, inAPart);
+    Sheets sheet({{.height = 50.0_cm, .side = 2.0 * flaps, .particleDistance = flaps, .meshed = Meshed::InRows}});
+    sheet.environment.ground.enabled = false;
+    PanelMotion& motion = sheet.start.panels.front();
+    const double middle = motion.positions[1].x;
+    for (std::size_t k = 0; k < motion.positions.size(); ++k) {
+        const double off = motion.positions[k].x - middle;
+        const double lifted = upwards * std::abs(off);
+        motion.positions[k] = {middle + off * std::cos(folded / 2.0), 50.0_cm + lifted * std::sin(folded / 2.0), motion.positions[k].z};
+        motion.velocities[k] = {0, -2.0 * inAPart * lifted * std::sin(folded / 2.0) * 240.0, 0};
+    }
+    sheet.begin();
+    for (int step = 0; step < 30; ++step) {
+        sheet.step(1);
+        const std::vector<double> turns = sheet.world.snapshot()->motion.panels.front().turns;
+        CAPTURE(step);
+        REQUIRE(std::abs(*std::ranges::max_element(turns, {}, [](double turn) { return std::abs(turn); })) < std::numbers::pi + 0.5_rad);
+    }
+}
+
+// The soft cloth, which is shorter, comes to lie between the two edges if the stiff cloth does not leave the way first.
 TEST_CASE("A tuck folds and shuts where most of its fold is in cloth a hundred times as stiff as the rest",
-          "[protection][flat][!shouldfail]") {
+          "[protection][flat]") {
     const uint32_t before = GENERATE(1U, 2U);
+    CAPTURE(before);
     TuckOverSeam tuck = tuckOverSeam({.what = "", .before = before, .beyond = 3, .stiffness = 500.0});
     tuck.sheets.begin();
-    REQUIRE(stepAndCheck(tuck.sheets, 180).last.stitchesClosing == 0);
+    const Stepped stepped = stepAndCheck(tuck.sheets, 60);
+    CHECK(stepped.last.stitchesClosing == 0);
+    CHECK((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0));
 }
 
 TEST_CASE("Two sheets that lie on each other are sewn at two edges as they lie: their cloth is folded at a seam already",
@@ -1423,9 +1649,10 @@ TEST_CASE("The check of the tests looks at every place a step puts the cloth at"
         // A particle over a triangle, under it after a part, and where it was again after the next.
         const Moved down = particleAndTriangle({1, 1, 1}, {1, -1, 1});
         const std::vector<uint32_t> itself{0, 1, 2, 3};
-        const Path path{.triangles = down.triangles, .places = {{.positions = down.from, .isOneWith = itself},
-                                                                {.positions = down.to, .isOneWith = itself},
-                                                                {.positions = down.from, .isOneWith = itself}}};
+        const Path path{.triangles = down.triangles,
+                        .places = {{.positions = down.from, .isOneWith = itself},
+                                   {.positions = down.to, .isOneWith = itself},
+                                   {.positions = down.from, .isOneWith = itself}}};
         EXPECT((whatMetOn(path).met == Met{.crossings = 2}), "it is through, and through again");
         const Path endsOnly{.triangles = path.triangles, .places = {path.places.front(), path.places.back()}};
         EXPECT((whatMetOn(endsOnly).met == nothingMet), "which where the step begins and ends does not tell");
@@ -1435,8 +1662,15 @@ TEST_CASE("The check of the tests looks at every place a step puts the cloth at"
         for (const double off : {0.0, 10.0}) {
             CAPTURE(off);
             Path path{.triangles = {{0, 1, 2}, {3, 4, 5}, {6, 7, 8}},
-                      .places = {{.positions = {{-0.1, 0, 0}, {-3, 0, -1}, {-3, 0, 1}, {0.1, 0, 0}, {3, 0, -1}, {3, 0, 1},
-                                                {0.05, -1, off - 1}, {0.05, 2, off}, {0.05, -1, off + 1}},
+                      .places = {{.positions = {{-0.1, 0, 0},
+                                                {-3, 0, -1},
+                                                {-3, 0, 1},
+                                                {0.1, 0, 0},
+                                                {3, 0, -1},
+                                                {3, 0, 1},
+                                                {0.05, -1, off - 1},
+                                                {0.05, 2, off},
+                                                {0.05, -1, off + 1}},
                                   .isOneWith = {0, 1, 2, 3, 4, 5, 6, 7, 8}}}};
             Path::Place sewn = path.places.front();
             sewn.by = SimulationWorld::Moved::ByBecomingOne;

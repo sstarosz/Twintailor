@@ -7,6 +7,7 @@
 #include <map>
 #include <numbers>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <set>
 #include <span>
@@ -202,8 +203,8 @@ std::set<Named> allPairs(const std::vector<Sheet>& sheets,
                     if (s == o && (t[0] == p || t[1] == p || t[2] == p)) {
                         continue;
                     }
-                    if (toTriangle(sheets[s].positions[p], sheets[o].positions[t[0]], sheets[o].positions[t[1]], sheets[o].positions[t[2]]) <
-                        seen) {
+                    if (toTriangle(sheets[s].positions[p], sheets[o].positions[t[0]], sheets[o].positions[t[1]],
+                                   sheets[o].positions[t[2]]) < seen) {
                         found.insert({0, s, o, {p, t[0], t[1], t[2]}});
                     }
                 }
@@ -269,9 +270,8 @@ std::set<Named> searched(const std::vector<Sheet>& sheets,
     search.find(surfaces, beyondThickness);
     std::set<Named> found;
     for (NearPair pair : search.pairs()) {
-        if (pair.kind == NearPair::Kind::SideAndSide &&
-            std::pair{pair.surfaceA, std::min(pair.particles[0], pair.particles[1])} >
-                std::pair{pair.surfaceB, std::min(pair.particles[2], pair.particles[3])}) {
+        if (pair.kind == NearPair::Kind::SideAndSide && std::pair{pair.surfaceA, std::min(pair.particles[0], pair.particles[1])} >
+                                                            std::pair{pair.surfaceB, std::min(pair.particles[2], pair.particles[3])}) {
             std::swap(pair.surfaceA, pair.surfaceB);
             std::swap(pair.particles[0], pair.particles[2]);
             std::swap(pair.particles[1], pair.particles[3]);
@@ -353,7 +353,8 @@ std::array<OnSheet, 2> placesOf(const Sheet& sheet,
         if (kind == 0 ? has(t, particles[0]) : has(t, particles[0]) && has(t, particles[1])) {
             made[0].inPattern.emplace_back(t, inPatternOf(sheet, t, made[0].at));
         }
-        if (kind == 0 ? has(t, particles[1]) && has(t, particles[2]) && has(t, particles[3]) : has(t, particles[2]) && has(t, particles[3])) {
+        if (kind == 0 ? has(t, particles[1]) && has(t, particles[2]) && has(t, particles[3])
+                      : has(t, particles[2]) && has(t, particles[3])) {
             made[1].inPattern.emplace_back(t, inPatternOf(sheet, t, made[1].at));
         }
     }
@@ -489,7 +490,8 @@ std::map<Named, double> allToProtect(const std::vector<Sheet>& sheets,
                     if (s == o && (t[0] == p || t[1] == p || t[2] == p)) {
                         continue;
                     }
-                    const double apart = toTriangle(sheets[s].positions[p], sheets[o].positions[t[0]], sheets[o].positions[t[1]], sheets[o].positions[t[2]]);
+                    const double apart =
+                        toTriangle(sheets[s].positions[p], sheets[o].positions[t[0]], sheets[o].positions[t[1]], sheets[o].positions[t[2]]);
                     if (apart < seen) {
                         found[{0, s, o, {p, t[0], t[1], t[2]}}] = apart;
                     }
@@ -502,7 +504,8 @@ std::map<Named, double> allToProtect(const std::vector<Sheet>& sheets,
                     if (s == o && (a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1)) {
                         continue;
                     }
-                    const double apart = betweenSides(sheets[s].positions[a0], sheets[s].positions[a1], sheets[o].positions[b0], sheets[o].positions[b1]);
+                    const double apart =
+                        betweenSides(sheets[s].positions[a0], sheets[s].positions[a1], sheets[o].positions[b0], sheets[o].positions[b1]);
                     if (apart < seen) {
                         found[{1, s, o, {a0, a1, b0, b1}}] = apart;
                     }
@@ -544,6 +547,47 @@ void expectAllToProtect(const std::vector<Sheet>& sheets,
     EXPECT(otherwise == 0, "each is as far apart as trying everything finds");
 }
 
+// Whether two sides are where their triangles are nearest to each other's place, or that place is straight over a triangle:
+// not where another side or corner of a triangle is nearer. Nothing where that is too close to tell, or where an open edge
+// lies across cloth, which presses wherever it is.
+std::optional<bool> areNearest(const std::vector<Sheet>& sheets,
+                               const NearPair& pair) {
+    constexpr double rounding = 1e-7;
+    const std::array<uint32_t, 2> surfaces{pair.surfaceA, pair.surfaceB};
+    std::array<std::array<uint32_t, 2>, 2> sides{{{pair.particles[0], pair.particles[1]}, {pair.particles[2], pair.particles[3]}}};
+    std::array<Vec3, 2> places;
+    std::array<int, 2> trianglesOf{};
+    for (std::size_t k = 0; k < 2; ++k) {
+        const std::vector<Vec3>& positions = sheets[surfaces[k]].positions;
+        places[k] = positions[sides[k][0]] * pair.shares[2 * k] + positions[sides[k][1]] * pair.shares[2 * k + 1];
+    }
+    const double apart = length(places[0] - places[1]);
+    bool all = true;
+    for (std::size_t k = 0; k < 2; ++k) {
+        const Sheet& sheet = sheets[surfaces[k]];
+        const Vec3 place = places[1 - k];
+        for (const auto& t : sheet.triangles) {
+            if (std::ranges::count(t, sides[k][0]) == 0 || std::ranges::count(t, sides[k][1]) == 0) {
+                continue;
+            }
+            ++trianglesOf[k];
+            if (surfaces[0] == surfaces[1] && (std::ranges::count(t, sides[1 - k][0]) > 0 || std::ranges::count(t, sides[1 - k][1]) > 0)) {
+                continue;
+            }
+            const Vec3 a = sheet.positions[t[0]], b = sheet.positions[t[1]], c = sheet.positions[t[2]];
+            const Vec3 normal = normalized(cross(b - a, c - a));
+            const Vec3 to = place - nearestOf(place, a, b, c);
+            const double besideTheFace = length(cross(normal, to));
+            if (length(to) < apart - rounding && besideTheFace > rounding) {
+                all = false;
+            } else if (length(to) < apart && besideTheFace > 0.0) {
+                return std::nullopt;
+            }
+        }
+    }
+    return (trianglesOf[0] == 1) == (trianglesOf[1] == 1) ? std::optional(all) : std::nullopt;
+}
+
 Found expectTheSame(const std::vector<Sheet>& sheets,
                     double beyondThickness,
                     const char* what) {
@@ -573,12 +617,15 @@ Found expectTheSame(const std::vector<Sheet>& sheets,
     }
     for (const NearPair& pair : search.pairs()) {
         if (pair.kind == NearPair::Kind::SideAndSide) {
-            EXPECT(pair.pressesApart, "sides press on sides");
+            const std::optional<bool> nearest = areNearest(sheets, pair);
+            EXPECT((!nearest || *nearest == pair.pressesApart),
+                   "two sides press where no other side or corner of their triangles is nearer");
             continue;
         }
         const Sheet& ofB = sheets[pair.surfaceB];
         const std::size_t first = pair.particlesOfA();
-        const Vec3 nearest = ofB.positions[pair.particles[first]] * pair.shares[first] + ofB.positions[pair.particles[first + 1]] * pair.shares[first + 1] +
+        const Vec3 nearest = ofB.positions[pair.particles[first]] * pair.shares[first] +
+                             ofB.positions[pair.particles[first + 1]] * pair.shares[first + 1] +
                              ofB.positions[pair.particles[first + 2]] * pair.shares[first + 2];
         EXPECT((pair.pressesApart == !onOpenEdgeOf(ofB, open[pair.surfaceB], pair.featureB, nearest)),
                "a particle or an inner point presses, but not on an open edge");
@@ -591,7 +638,8 @@ const auto flatAt = [](double height) { return [=](double x, double y) { return 
 
 }  // namespace
 
-TEST_CASE("The search for cloth near cloth finds what trying everything finds", "[cloth][near]") {
+TEST_CASE("The search for cloth near cloth finds what trying everything finds",
+          "[cloth][near]") {
     SECTION("two sheets on each other, particle over particle and side along side") {
         expectTheSame({sheet(6, 6, 2.0, flatAt(0.0)), sheet(6, 6, 2.0, flatAt(0.1))}, 0.5, "aligned");
     }
@@ -607,9 +655,8 @@ TEST_CASE("The search for cloth near cloth finds what trying everything finds", 
     }
     SECTION("a sheet folded over itself") {
         for (uint32_t seed = 1; seed <= 20; ++seed) {
-            std::vector<Sheet> sheets{sheet(12, 5, 1.0, [](double x, double y) {
-                return x < 6.0 ? Vec3{x, 0.0, y} : Vec3{12.0 - x, 0.15, y};
-            })};
+            std::vector<Sheet> sheets{
+                sheet(12, 5, 1.0, [](double x, double y) { return x < 6.0 ? Vec3{x, 0.0, y} : Vec3{12.0 - x, 0.15, y}; })};
             shake(sheets[0], 0.03, seed);
             expectTheSame(sheets, 0.5, "folded");
         }
@@ -826,18 +873,20 @@ TEST_CASE("The search for cloth near cloth finds what trying everything finds", 
     }
     SECTION("sheets that cross") {
         for (uint32_t seed = 1; seed <= 10; ++seed) {
-            std::vector<Sheet> sheets{sheet(6, 6, 1.5, flatAt(0.0)), sheet(6, 6, 1.5, [](double x, double y) {
-                                          return Vec3{x, (x - 4.3) * 0.5, y + 0.3};
-                                      })};
+            std::vector<Sheet> sheets{sheet(6, 6, 1.5, flatAt(0.0)),
+                                      sheet(6, 6, 1.5, [](double x, double y) { return Vec3{x, (x - 4.3) * 0.5, y + 0.3}; })};
             shake(sheets[0], 0.04, seed);
             expectTheSame(sheets, 0.5, "crossing");
         }
     }
 }
 
-TEST_CASE("What may not go through each other is a pair where nothing presses too", "[cloth][near]") {
+TEST_CASE("What may not go through each other is a pair where nothing presses too",
+          "[cloth][near]") {
     const auto triangleAt = [](double height, double aside) {
-        return Sheet{.positions = {{aside, height, 0}, {aside + 2, height, 0}, {aside, height, 2}}, .triangles = {{0, 1, 2}}, .cornersInPattern = {{Vec2{0, 0}, Vec2{2, 0}, Vec2{0, 2}}}};
+        return Sheet{.positions = {{aside, height, 0}, {aside + 2, height, 0}, {aside, height, 2}},
+                     .triangles = {{0, 1, 2}},
+                     .cornersInPattern = {{Vec2{0, 0}, Vec2{2, 0}, Vec2{0, 2}}}};
     };
     const auto count = [](const NearCloth& search, PairToProtect::Kind kind) {
         return std::ranges::count(search.pairsToProtect(), kind, &PairToProtect::kind);
@@ -851,8 +900,9 @@ TEST_CASE("What may not go through each other is a pair where nothing presses to
                "no two sides press on each other");
         EXPECT((count(search, PairToProtect::Kind::SideAndSide) == 9), "but each side is kept from each side of the other");
         EXPECT((count(search, PairToProtect::Kind::ParticleAndTriangle) == 6), "and each particle from the other triangle");
-        EXPECT((std::ranges::all_of(search.pairsToProtect(), [](const PairToProtect& pair) { return std::abs(pair.distance - 0.3) < 1e-12; })),
-               "each as far as the triangles are apart");
+        EXPECT(
+            (std::ranges::all_of(search.pairsToProtect(), [](const PairToProtect& pair) { return std::abs(pair.distance - 0.3) < 1e-12; })),
+            "each as far as the triangles are apart");
         expectAllToProtect(sheets, 0.5, search, "over each other");
     }
     SECTION("a triangle beside another, at the height of it: the pairs are of its open edges") {
@@ -871,11 +921,13 @@ TEST_CASE("What may not go through each other is a pair where nothing presses to
         const std::vector<ClothSurface> surfaces = surfacesOf(sheets);
         search.find(surfaces, 0.5);
         expectAllToProtect(sheets, 0.5, search, "end over a side");
-        EXPECT((count(search, PairToProtect::Kind::SideAndSide) >= 2), "the two sides that end there are each a pair with the side under them");
+        EXPECT((count(search, PairToProtect::Kind::SideAndSide) >= 2),
+               "the two sides that end there are each a pair with the side under them");
     }
 }
 
-TEST_CASE("Cloth that is far from all cloth has no pair", "[cloth][near]") {
+TEST_CASE("Cloth that is far from all cloth has no pair",
+          "[cloth][near]") {
     NearCloth search;
     // Shaken so much that they do not lie open: each is looked at.
     std::vector<Sheet> sheets{sheet(10, 10, 2.0, flatAt(0.0)), sheet(10, 10, 2.0, flatAt(30.0))};
@@ -891,7 +943,8 @@ TEST_CASE("Cloth that is far from all cloth has no pair", "[cloth][near]") {
     EXPECT((ofBoth == 2 * search.measured()), "and none of one sheet is measured with any of the other: the boxes hold them apart");
 }
 
-TEST_CASE("Cloth that is on its way to cloth is a pair before it arrives", "[cloth][near]") {
+TEST_CASE("Cloth that is on its way to cloth is a pair before it arrives",
+          "[cloth][near]") {
     NearCloth search;
     const std::vector<Sheet> sheets{sheet(4, 4, 2.0, flatAt(0.0)), sheet(4, 4, 2.0, flatAt(3.0))};
     std::vector<ClothSurface> surfaces = surfacesOf(sheets);
@@ -917,7 +970,8 @@ TEST_CASE("Cloth that is on its way to cloth is a pair before it arrives", "[clo
     EXPECT((search.pairs().empty()), "what passes 3 cm above is no pair");
 }
 
-TEST_CASE("Cloth that lies open is not looked at", "[cloth][near]") {
+TEST_CASE("Cloth that lies open is not looked at",
+          "[cloth][near]") {
     // Fine and thick: every particle is within the thickness of the triangles beside it.
     Sheet thick = sheet(30, 30, 0.4, [](double x, double y) { return Vec3{x, 0.02 * x * x, y}; });
     thick.thickness = 1.0;
@@ -941,11 +995,11 @@ TEST_CASE("Cloth that lies open is not looked at", "[cloth][near]") {
     EXPECT((expectTheSame({rolled}, 0.5, "rolled").pairs > 0), "and one turn is found against the next");
 }
 
-TEST_CASE("The search tells how near, which way and how much of each particle", "[cloth][near]") {
+TEST_CASE("The search tells how near, which way and how much of each particle",
+          "[cloth][near]") {
     NearCloth search;
-    std::vector<Sheet> sheets{sheet(1, 1, 2.0, flatAt(0.0)), sheet(1, 1, 2.0, [](double x, double y) {
-                                  return Vec3{x + 0.5, 0.25, y + 0.25};
-                              })};
+    std::vector<Sheet> sheets{sheet(1, 1, 2.0, flatAt(0.0)),
+                              sheet(1, 1, 2.0, [](double x, double y) { return Vec3{x + 0.5, 0.25, y + 0.25}; })};
     sheets[1].thickness = 0.3;
     search.find(surfacesOf(sheets), 0.5);
     bool seen = false;
@@ -974,7 +1028,8 @@ TEST_CASE("The search tells how near, which way and how much of each particle", 
     EXPECT(seen, "the corner over the lower triangle is found, with how much of each of its corners is under it");
 }
 
-TEST_CASE("A side is as far from a side across from its own end as their two places are", "[cloth][near]") {
+TEST_CASE("A side is as far from a side across from its own end as their two places are",
+          "[cloth][near]") {
     // Two triangles that have one particle together, each shape by chance. A side from that particle touches the face of the
     // other triangle there, wherever the rest of it goes: that it does says nothing of how near the side across is.
     const std::vector<std::array<uint32_t, 3>> triangles{{0, 1, 2}, {0, 3, 4}};
@@ -995,7 +1050,8 @@ TEST_CASE("A side is as far from a side across from its own end as their two pla
                 continue;
             }
             const auto placeOf = [&](std::size_t first) {
-                return positions[pair.particles[first]] * pair.shares[first] + positions[pair.particles[first + 1]] * pair.shares[first + 1];
+                return positions[pair.particles[first]] * pair.shares[first] +
+                       positions[pair.particles[first + 1]] * pair.shares[first + 1];
             };
             const bool aHasTheEnd = pair.particles[0] == 0 || pair.particles[1] == 0;
             const Vec3 across = placeOf(aHasTheEnd ? 2 : 0);
@@ -1011,7 +1067,8 @@ TEST_CASE("A side is as far from a side across from its own end as their two pla
     CHECK(sides > 20);
 }
 
-TEST_CASE("The search gives the same pairs in the same order each time", "[cloth][near]") {
+TEST_CASE("The search gives the same pairs in the same order each time",
+          "[cloth][near]") {
     std::vector<Sheet> sheets{sheet(9, 9, 1.0, flatAt(0.0)), sheet(9, 9, 1.0, flatAt(0.12))};
     shake(sheets[1], 0.05, 11);
     NearCloth one;

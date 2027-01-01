@@ -40,13 +40,14 @@ struct ParticleShortened {
 };
 
 struct MovesShortened {
-    std::size_t particlesPushed = 0;     // by other cloth, before any way was shortened
-    std::size_t pairsThatHold = 0;       // that left a particle less way than it was to go
+    std::size_t particlesPushed = 0;    // by other cloth, before any way was shortened
+    std::size_t particlesTogether = 0;  // that the pushes left coming through each other, and that go as one body in part
+    std::size_t pairsThatHold = 0;      // that left a particle less way than it was to go
     std::size_t particlesShortened = 0;
-    double largestCut = 0.0;             // cm, the most that was taken from the way of a particle
-    double cutOfAll = 0.0;               // cm, taken from all of them together
-    std::size_t pairsThatTouch = 0;      // with no distance between them: no way is known in which to keep them apart
-    std::size_t pairsLookedAt = 0;       // that were not too far apart to meet, by how far they were when they were found
+    double largestCut = 0.0;         // cm, the most that was taken from the way of a particle
+    double cutOfAll = 0.0;           // cm, taken from all of them together
+    std::size_t pairsThatTouch = 0;  // with no distance between them: no way is known in which to keep them apart
+    std::size_t pairsLookedAt = 0;   // that were not too far apart to meet, by how far they were when they were found
 };
 
 // How far the two of a pair are from each other with their particles there. O(1).
@@ -107,6 +108,7 @@ private:
         uint32_t pair = 0;
         Vec3 fromBToA;
         std::array<double, 4> shares{};  // of each particle in its place; those of B under 0
+        std::array<Vec3, 4> moved{};     // cm, each particle by a push of 1 g cm
         double least = 0.0;              // cm, how far apart along that line the two are to end
         double ease = 0.0;               // 1/g, of both together
         double push = 0.0;               // g cm
@@ -116,20 +118,34 @@ private:
                           double neverNearerThan,
                           double shareOfRoomTaken,
                           int mostRounds);
+    std::size_t goTogether(std::span<const PairToProtect> pairs,
+                           std::span<const SurfaceThatMoves> surfaces,
+                           double neverNearerThan,
+                           int mostRounds);
     void findReach(std::span<const SurfaceThatMoves> surfaces);
     bool canMeet(const PairToProtect& pair,
                  double neverNearerThan) const;
 
+    struct Together {
+        uint32_t with = 0;  // another of its body with a lower number, or itself; UINT32_MAX: it is in none
+        uint32_t surface = 0;
+        Vec3 wayAsPushed{};
+        double ofItsOwn = 1.0;  // of the first of a body: the share of its own way that each of it goes
+    };
+
+    std::vector<Together> m_together;                 // of each particle, of one surface after the other
+    std::vector<uint32_t> m_firstOfSurface;           // in m_together
+    std::vector<std::array<uint32_t, 2>> m_ofBodies;  // the first of a body and one of it
     std::vector<Push> m_pushes;
-    std::vector<std::uint8_t> m_pushing;       // of each pair: 1 if it is in m_pushes
+    std::vector<std::uint8_t> m_pushing;                // of each pair: 1 if it is in m_pushes
     std::vector<std::vector<std::uint8_t>> m_isPushed;  // of each particle of each surface
-    std::vector<uint32_t> m_groupOf;     // of each surface: a surface of its group with a lower number, or itself
-    std::vector<Vec3> m_allGo;           // of each surface: cm, the way that every particle of its group goes at least
-    std::vector<Vec3> m_sumOfGroup;      // of the ways of its particles, at the lowest surface of the group
-    std::vector<double> m_leastOfGroup;  // cm, the least that a particle of it goes along that sum
+    std::vector<uint32_t> m_groupOf;                    // of each surface: a surface of its group with a lower number, or itself
+    std::vector<Vec3> m_allGo;                          // of each surface: cm, the way that every particle of its group goes at least
+    std::vector<Vec3> m_sumOfGroup;                     // of the ways of its particles, at the lowest surface of the group
+    std::vector<double> m_leastOfGroup;                 // cm, the least that a particle of it goes along that sum
     std::vector<ParticleShortened> m_shortened;
-    std::vector<std::uint8_t> m_planeIsSet;  // of each pair: 1 once its plane holds its particles, or it cannot meet
-    std::vector<std::vector<double>> m_reach;  // of each particle: cm, how far from where it was searched it can come
+    std::vector<std::uint8_t> m_planeIsSet;      // of each pair: 1 once its plane holds its particles, or it cannot meet
+    std::vector<std::vector<double>> m_reach;    // of each particle: cm, how far from where it was searched it can come
     std::vector<std::vector<double>> m_wayLeft;  // of each particle of each surface: how much of its way, 0 to 1
 };
 

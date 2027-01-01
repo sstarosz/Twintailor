@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <utility>
 
 namespace twintailor::cloth {
 
@@ -77,6 +78,82 @@ std::array<double, 4> farthestThrough(const Places& places,
     return shares;
 }
 
+// Particles taken together as if they were one stiff body: how all of them go on and turn, with the momentum they have.
+// Nothing that they do to each other changes that.
+class AsOneBody {
+public:
+    explicit AsOneBody(Vec3 near) : m_from(near) {}  // one of them, or a place beside them
+
+    void add(Vec3 at,
+             Vec3 way,
+             double mass) {
+        const Vec3 arm = at - m_from;
+        m_mass += mass;
+        m_arms = m_arms + arm * mass;
+        m_ways = m_ways + way * mass;
+        m_turn = m_turn + cross(arm, way) * mass;
+        addInertia(arm, mass);
+    }
+
+    void finish() {
+        m_middle = m_arms * (1.0 / m_mass);
+        m_goes = m_ways * (1.0 / m_mass);
+        addInertia(m_middle, -m_mass);
+        const Vec3 turn = m_turn - cross(m_middle, m_ways);
+        // Particles in one line turn about it for nothing, and nothing they do turns them about it.
+        const double least = 1e-12 * (m_inertia[0].x + m_inertia[1].y + m_inertia[2].z);
+        m_inertia[0].x += least, m_inertia[1].y += least, m_inertia[2].z += least;
+        const double volume = dot(m_inertia[0], cross(m_inertia[1], m_inertia[2]));
+        if (volume > 0.0) {
+            m_turns = Vec3{dot(turn, cross(m_inertia[1], m_inertia[2])), dot(turn, cross(m_inertia[2], m_inertia[0])),
+                           dot(turn, cross(m_inertia[0], m_inertia[1]))} *
+                      (1.0 / volume);
+        }
+    }
+
+    // Where all go so, no two come nearer to each other: what one is from another is turned and made longer, never shorter.
+    Vec3 wayOf(Vec3 at) const { return m_goes + cross(m_turns, at - m_from - m_middle); }
+
+private:
+    void addInertia(Vec3 arm,
+                    double mass) {
+        const double square = dot(arm, arm);
+        m_inertia[0] = m_inertia[0] + (Vec3{square, 0, 0} - arm * arm.x) * mass;
+        m_inertia[1] = m_inertia[1] + (Vec3{0, square, 0} - arm * arm.y) * mass;
+        m_inertia[2] = m_inertia[2] + (Vec3{0, 0, square} - arm * arm.z) * mass;
+    }
+
+    Vec3 m_from, m_arms{}, m_ways{}, m_turn{};
+    Vec3 m_middle{}, m_goes{}, m_turns{};
+    double m_mass = 0.0;
+    std::array<Vec3, 3> m_inertia{};  // how hard they are to turn, its three columns
+};
+
+// How a push of 1 g cm moves each particle of a pair, where A goes along a way of length 1 and B against it, in these
+// shares. What A gets B loses. A push whose two places are not in line with the way would turn the four as well, and
+// nothing that they do to each other can: only what changes how they stand to each other is left of it. (The gradient of
+// how far apart they are, which no turn of all four changes.) Where one of them is held, what holds it takes the turn.
+std::array<Vec3, 4> movedByPush(const Places& begins,
+                                Vec3 way,
+                                const std::array<double, 4>& shares,
+                                const std::array<double, 4>& inverseMasses) {
+    std::array<Vec3, 4> moved;
+    for (std::size_t i = 0; i < moved.size(); ++i) {
+        moved[i] = way * (shares[i] * inverseMasses[i]);
+    }
+    if (std::ranges::min(inverseMasses) > 0.0) {
+        AsOneBody all(begins.at[0]);
+        for (std::size_t i = 0; i < moved.size(); ++i) {
+            all.add(begins.at[i], moved[i], 1.0 / inverseMasses[i]);
+        }
+        all.finish();
+        for (std::size_t i = 0; i < moved.size(); ++i) {
+            moved[i] = moved[i] - all.wayOf(begins.at[i]);
+        }
+    }
+    return moved;
+}
+
 // Whether the two of a pair stay apart as each particle goes straight from where it begins to where it ends: there is a
 // way along which a plane has them on its two sides as they begin, and by `safe` as they end. Between the two, how far
 // apart they are along that way is never less than the lesser of both: the lowest of several that go evenly, less the
@@ -101,6 +178,34 @@ bool staysApart(const Places& begins,
         }
     }
     return false;
+}
+
+// The same where the four turn together as they go, which no plane that stands still can follow: the plane between their
+// nearest places turns with them. Against it each goes no farther than its own way is from the way of all four as one
+// body, and the turn brings nothing nearer (AsOneBody).
+bool staysApartInTurn(const std::array<Vec3, 4>& begins,
+                      const std::array<Vec3, 4>& ends,
+                      std::size_t ofA,
+                      double safe) {
+    AsOneBody all(begins[0]);
+    for (std::size_t i = 0; i < begins.size(); ++i) {
+        all.add(begins[i], ends[i] - begins[i], 1.0);
+    }
+    all.finish();
+    double aGoes = 0.0, bGoes = 0.0;
+    for (std::size_t i = 0; i < begins.size(); ++i) {
+        double& most = i < ofA ? aGoes : bGoes;
+        most = std::max(most, length(ends[i] - begins[i] - all.wayOf(begins[i])));
+    }
+    return length(fromBToA({.at = begins, .ofA = ofA})) - aGoes - bGoes >= safe;
+}
+
+// How near the two of a pair may end. Those that begin nearer than is safe come no nearer.
+double safeFor(const PairToProtect& pair,
+               const Places& begins,
+               double neverNearerThan) {
+    constexpr double asNear = 1.0 - 1e-9;  // but for the rounding of numbers
+    return std::min({neverNearerThan, 0.1 * pair.thickness, asNear * length(fromBToA(begins))});
 }
 
 // A plane across a way that keeps the two of a pair apart however much of its way each particle goes: A stays over one
@@ -145,7 +250,8 @@ Kept keptAlong(const Places& begins,
     double aComesDown = 0.0, bComesUp = 0.0;
     for (std::size_t i = 0; i < begins.at.size(); ++i) {
         const double ends = dot(begins.at[i] + goes[i], kept.fromBToA);
-        (i < begins.ofA ? aComesDown : bComesUp) = i < begins.ofA ? std::max(aComesDown, lowestOfA - ends) : std::max(bComesUp, ends - highestOfB);
+        (i < begins.ofA ? aComesDown : bComesUp) =
+            i < begins.ofA ? std::max(aComesDown, lowestOfA - ends) : std::max(bComesUp, ends - highestOfB);
     }
     const double safeRoom = std::max(apart - safe, 0.0);
     kept.left = 1.0;
@@ -160,7 +266,8 @@ Kept keptAlong(const Places& begins,
     kept.bStaysUnder = highestOfB + room * bComesUp / (aComesDown + bComesUp);
     for (std::size_t i = 0; i < begins.at.size(); ++i) {
         const double height = dot(begins.at[i], kept.fromBToA), rises = dot(goes[i], kept.fromBToA);
-        kept.left = std::min(kept.left, i < begins.ofA ? leftOf(height, rises, kept.aStaysOver) : leftOf(-height, -rises, -kept.bStaysUnder));
+        kept.left =
+            std::min(kept.left, i < begins.ofA ? leftOf(height, rises, kept.aStaysOver) : leftOf(-height, -rises, -kept.bStaysUnder));
     }
     return kept;
 }
@@ -186,14 +293,26 @@ Kept keptWithLeastShortened(const Places& begins,
     const Vec3 against = aGoes - bGoes;
     const double speed = dot(against, against);
     const bool ofSides = begins.ofA == 2;
-    for (const Vec3 along : {across(begins), speed > 0.0 ? nearest - against * (dot(nearest, against) / speed) : Vec3{},
-                             ofSides ? cross(begins.at[1] - begins.at[0], against) : Vec3{},
-                             ofSides ? cross(begins.at[3] - begins.at[2], against) : Vec3{}}) {
+    for (const Vec3 along :
+         {across(begins), speed > 0.0 ? nearest - against * (dot(nearest, against) / speed) : Vec3{},
+          ofSides ? cross(begins.at[1] - begins.at[0], against) : Vec3{}, ofSides ? cross(begins.at[3] - begins.at[2], against) : Vec3{}}) {
         if (const Kept other = keptAlong(begins, goes, along, safe, shareOfRoomTaken); other.left > kept.left) {
             kept = other;
         }
     }
     return kept;
+}
+
+// What is left of a change of the way of a particle that is to end there, where its plane lets it go no farther.
+Vec3 onItsSide(const Plane& plane,
+               Vec3 ends,
+               Vec3 by) {
+    const double rises = dot(plane.normal, by), height = dot(plane.normal, ends);
+    const double least = std::min(plane.level, height);
+    if (plane.squeezed) {
+        return by - plane.normal * rises;
+    }
+    return height + rises < least ? by + plane.normal * (least - height - rises) : by;
 }
 
 }  // namespace
@@ -225,7 +344,7 @@ bool goFreely(PairToProtect::Kind kind,
             return true;
         }
     }
-    return false;
+    return staysApartInTurn(begins, ends, ofA, apart);
 }
 
 void Protection::findWhatAllGo(std::span<const PairToProtect> pairs,
@@ -276,6 +395,8 @@ void Protection::makeRoom(std::size_t pairs,
     m_pushing.reserve(pairs);
     m_pushes.reserve(pairs);
     m_shortened.reserve(particles);
+    m_together.reserve(particles);
+    m_ofBodies.reserve(particles);
 }
 
 // However its way is shortened, a particle ends no farther from where it was searched than it is now and its way is long.
@@ -284,7 +405,8 @@ void Protection::findReach(std::span<const SurfaceThatMoves> surfaces) {
     for (std::size_t s = 0; s < surfaces.size(); ++s) {
         m_reach[s].resize(surfaces[s].positions.size());
         for (std::size_t k = 0; k < m_reach[s].size(); ++k) {
-            m_reach[s][k] = length(surfaces[s].movesInOut[k]) + (surfaces[s].farFromSearched.empty() ? 0.0 : surfaces[s].farFromSearched[k]);
+            m_reach[s][k] =
+                length(surfaces[s].movesInOut[k]) + (surfaces[s].farFromSearched.empty() ? 0.0 : surfaces[s].farFromSearched[k]);
         }
     }
 }
@@ -295,7 +417,8 @@ bool Protection::canMeet(const PairToProtect& pair,
     const std::size_t ofA = pair.kind == PairToProtect::Kind::ParticleAndTriangle ? 1 : 2;
     double reachOfA = 0.0, reachOfB = 0.0;
     for (std::size_t i = 0; i < pair.particles.size(); ++i) {
-        (i < ofA ? reachOfA : reachOfB) = std::max(i < ofA ? reachOfA : reachOfB, m_reach[i < ofA ? pair.surfaceA : pair.surfaceB][pair.particles[i]]);
+        (i < ofA ? reachOfA : reachOfB) =
+            std::max(i < ofA ? reachOfA : reachOfB, m_reach[i < ofA ? pair.surfaceA : pair.surfaceB][pair.particles[i]]);
     }
     return pair.distance - reachOfA - reachOfB < std::min(neverNearerThan, 0.1 * pair.thickness);
 }
@@ -306,7 +429,9 @@ std::size_t Protection::pushApart(std::span<const PairToProtect> pairs,
                                   double neverNearerThan,
                                   double shareOfRoomTaken,
                                   int mostRounds) {
-    constexpr double settled = 1e-3;  // of what is safe: a push that moves its two places by less is the same still
+    constexpr double settled = 1e-3;     // of what is safe: a push that moves its two places by less is the same still
+    constexpr double leastOfEase = 0.1;  // of what it were if the four could turn: a push with less mostly turns them
+    constexpr int mostSweeps = 4;        // over the pushes there are, before new ones are looked for: they cost far less than the pairs
     m_pushes.clear();
     m_pushing.assign(pairs.size(), 0);
     m_isPushed.resize(surfaces.size());
@@ -334,20 +459,13 @@ std::size_t Protection::pushApart(std::span<const PairToProtect> pairs,
             const uint32_t which = i < ofA ? pair.surfaceA : pair.surfaceB;
             const SurfaceThatMoves& surface = surfaces[which];
             const uint32_t k = pair.particles[i];
-            if (surface.inverseMasses.empty() || surface.inverseMasses[k] * push.shares[i] == 0.0) {
+            Vec3 by = push.moved[i] * more;
+            if (dot(by, by) == 0.0) {
                 continue;
             }
             Vec3& way = surface.movesInOut[k];
-            Vec3 by = push.fromBToA * (more * push.shares[i] * surface.inverseMasses[k]);
             if (!surface.planes.empty()) {
-                const Plane& plane = surface.planes[k];
-                const double rises = dot(plane.normal, by), height = dot(plane.normal, surface.positions[k] + way);
-                const double least = std::min(plane.level, height);
-                if (plane.squeezed) {
-                    by = by - plane.normal * rises;
-                } else if (height + rises < least) {
-                    by = by + plane.normal * (least - height - rises);
-                }
+                by = onItsSide(surface.planes[k], surface.positions[k] + way, by);
             }
             m_reach[which][k] += length(by);
             way = way + by;
@@ -358,8 +476,15 @@ std::size_t Protection::pushApart(std::span<const PairToProtect> pairs,
     };
     for (int round = 0; round < mostRounds; ++round) {
         bool others = false;
-        for (Push& push : m_pushes) {
-            others = goesOn(push) || others;
+        for (int sweep = 0; sweep < mostSweeps; ++sweep) {
+            bool goOn = false;
+            for (Push& push : m_pushes) {
+                goOn = goesOn(push) || goOn;
+            }
+            if (!goOn) {
+                break;
+            }
+            others = true;
         }
         for (uint32_t p = 0; p < pairs.size(); ++p) {
             const PairToProtect& pair = pairs[p];
@@ -379,20 +504,25 @@ std::size_t Protection::pushApart(std::span<const PairToProtect> pairs,
                 inverseMasses[i] = surface.inverseMasses.empty() ? 0.0 : surface.inverseMasses[k];
             }
             const double safe = std::min(neverNearerThan, 0.1 * pair.thickness);
-            if (staysApart(begins, ends, safe)) {
+            if (goFreely(pair.kind, begins.at, ends.at, safe)) {
                 continue;
             }
             const Kept kept = keptWithLeastShortened(begins, goes, safe, shareOfRoomTaken);
-            if (kept.left >= 1.0 || !(length(kept.fromBToA) > 0.0) || m_pushes.size() == m_pushes.capacity()) {
+            if (kept.left >= 1.0 || !(length(kept.fromBToA) > 0.0)) {
                 continue;
             }
             // Where the two turned on their way, others of their places come through first: then the corners that do.
-            Push push{.pair = p, .fromBToA = kept.fromBToA, .shares = m_pushing[p] ? farthestThrough(ends, kept.fromBToA) : nearestPlaces(begins)};
+            Push push{.pair = p,
+                      .fromBToA = kept.fromBToA,
+                      .shares = m_pushing[p] ? farthestThrough(ends, kept.fromBToA) : nearestPlaces(begins)};
+            push.moved = movedByPush(begins, push.fromBToA, push.shares, inverseMasses);
+            double easeWithTurn = 0.0;
             for (std::size_t i = 0; i < push.shares.size(); ++i) {
-                push.ease += push.shares[i] * push.shares[i] * inverseMasses[i];
+                push.ease += push.shares[i] * dot(push.fromBToA, push.moved[i]);
+                easeWithTurn += push.shares[i] * push.shares[i] * inverseMasses[i];
             }
-            if (!(push.ease > 0.0)) {
-                continue;  // nothing pushes either
+            if (!(push.ease > leastOfEase * easeWithTurn)) {
+                continue;  // nothing pushes either, or as good as all that it would do is turn them
             }
             const double apart = m_pushing[p] ? apartAlong(begins, push.fromBToA) : dot(push.fromBToA, between(begins, push.shares));
             push.least = apart - shareOfRoomTaken * std::max(apart - safe, 0.0);
@@ -405,6 +535,127 @@ std::size_t Protection::pushApart(std::span<const PairToProtect> pairs,
         }
     }
     return particlesPushed;
+}
+
+// Where the pushes do not settle in time. Particles of pairs that still come through each other are taken together, and
+// with them those that they then come through. Each of them goes some of the way that all of them together would go as one
+// stiff body, and the rest as it was to go: so they keep their momentum, and how they turn, whatever the share. It is
+// halved each time two of them still come through each other, and then none. A pair of which one is held is left.
+std::size_t Protection::goTogether(std::span<const PairToProtect> pairs,
+                                   std::span<const SurfaceThatMoves> surfaces,
+                                   double neverNearerThan,
+                                   int mostRounds) {
+    constexpr uint32_t alone = UINT32_MAX;
+    constexpr double leastOfItsOwn = 0.2;
+    bool any = false, allFree = false;
+    for (int round = 0; round < mostRounds; ++round) {
+        bool others = false;
+        for (const PairToProtect& pair : pairs) {
+            if (!canMeet(pair, neverNearerThan)) {
+                continue;
+            }
+            Places begins{.at = {}, .ofA = pair.kind == PairToProtect::Kind::ParticleAndTriangle ? std::size_t{1} : std::size_t{2}};
+            Places ends = begins;
+            bool areFree = true;
+            for (std::size_t i = 0; i < pair.particles.size(); ++i) {
+                const SurfaceThatMoves& surface = surfaces[i < begins.ofA ? pair.surfaceA : pair.surfaceB];
+                const uint32_t k = pair.particles[i];
+                areFree = areFree && !surface.inverseMasses.empty() && surface.inverseMasses[k] > 0.0;
+                begins.at[i] = surface.positions[k];
+                ends.at[i] = begins.at[i] + surface.movesInOut[k];
+            }
+            if (!areFree || goFreely(pair.kind, begins.at, ends.at, safeFor(pair, begins, neverNearerThan))) {
+                continue;
+            }
+            if (!any) {
+                any = true;
+                m_firstOfSurface.assign(surfaces.size() + 1, 0);
+                m_together.clear();
+                for (uint32_t s = 0; s < surfaces.size(); ++s) {
+                    for (const Vec3 way : surfaces[s].movesInOut) {
+                        m_together.push_back({.with = alone, .surface = s, .wayAsPushed = way});
+                    }
+                    m_firstOfSurface[s + 1] = static_cast<uint32_t>(m_together.size());
+                }
+            }
+            const auto firstWith = [&](uint32_t which) {
+                while (m_together[which].with != which) {
+                    which = m_together[which].with = m_together[m_together[which].with].with;
+                }
+                return which;
+            };
+            uint32_t first = alone;
+            double ofItsOwn = 1.0;
+            std::array<uint32_t, 4> firsts{};
+            for (std::size_t i = 0; i < pair.particles.size(); ++i) {
+                const uint32_t which = m_firstOfSurface[i < begins.ofA ? pair.surfaceA : pair.surfaceB] + pair.particles[i];
+                if (m_together[which].with == alone) {
+                    m_together[which].with = which;
+                }
+                firsts[i] = firstWith(which);
+                first = std::min(first, firsts[i]);
+                ofItsOwn = std::min(ofItsOwn, m_together[firsts[i]].ofItsOwn);
+            }
+            const bool wereTogether = std::ranges::all_of(firsts, [&](uint32_t each) { return each == first; });
+            for (const uint32_t each : firsts) {
+                m_together[each].with = first;
+            }
+            // Those that come together only now try what was enough for each of them.
+            const double less = ofItsOwn / 2.0 > leastOfItsOwn ? ofItsOwn / 2.0 : 0.0;
+            m_together[first].ofItsOwn = wereTogether || ofItsOwn == 1.0 ? less : ofItsOwn;
+            others = true;
+        }
+        if (!others) {
+            allFree = true;
+            break;
+        }
+        // All particles of one body, one body after the other.
+        m_ofBodies.clear();
+        for (uint32_t which = 0; which < m_together.size(); ++which) {
+            if (m_together[which].with != alone) {
+                uint32_t first = which;
+                while (m_together[first].with != first) {
+                    first = m_together[first].with;
+                }
+                m_ofBodies.push_back({first, which});
+            }
+        }
+        std::ranges::sort(m_ofBodies);
+        for (std::size_t begin = 0, end = 0; begin < m_ofBodies.size(); begin = end) {
+            const auto placeOf = [&](uint32_t which) {
+                const SurfaceThatMoves& surface = surfaces[m_together[which].surface];
+                return std::pair{&surface, which - m_firstOfSurface[m_together[which].surface]};
+            };
+            const auto [ofFirst, firstParticle] = placeOf(m_ofBodies[begin][1]);
+            AsOneBody all(ofFirst->positions[firstParticle]);
+            for (; end < m_ofBodies.size() && m_ofBodies[end][0] == m_ofBodies[begin][0]; ++end) {
+                const auto [surface, k] = placeOf(m_ofBodies[end][1]);
+                all.add(surface->positions[k], m_together[m_ofBodies[end][1]].wayAsPushed, 1.0 / surface->inverseMasses[k]);
+            }
+            all.finish();
+            const double ofItsOwn = m_together[m_ofBodies[begin][0]].ofItsOwn;
+            for (std::size_t i = begin; i < end; ++i) {
+                const auto [surface, k] = placeOf(m_ofBodies[i][1]);
+                Vec3& way = surface->movesInOut[k];
+                Vec3 by = m_together[m_ofBodies[i][1]].wayAsPushed * ofItsOwn + all.wayOf(surface->positions[k]) * (1.0 - ofItsOwn) - way;
+                if (!surface->planes.empty()) {
+                    by = onItsSide(surface->planes[k], surface->positions[k] + way, by);
+                }
+                m_reach[m_together[m_ofBodies[i][1]].surface][k] += length(by);
+                way = way + by;
+                m_isPushed[m_together[m_ofBodies[i][1]].surface][k] = 1;
+            }
+        }
+    }
+    if (any && !allFree) {
+        // What is left to the shortening goes on from the ways it can hold: of these bodies more and more would be held.
+        for (const auto& [first, which] : m_ofBodies) {
+            const Together& its = m_together[which];
+            surfaces[its.surface].movesInOut[which - m_firstOfSurface[its.surface]] = its.wayAsPushed;
+        }
+        return 0;
+    }
+    return any ? m_ofBodies.size() : 0;
 }
 
 MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
@@ -421,7 +672,8 @@ MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
     findReach(surfaces);
     findWhatAllGo(pairs, surfaces);
     MovesShortened shortened{.particlesPushed = pushApart(pairs, surfaces, neverNearerThan, shareOfRoomTaken, mostRounds)};
-    if (shortened.particlesPushed > 0) {
+    shortened.particlesTogether = goTogether(pairs, surfaces, neverNearerThan, mostRounds);
+    if (shortened.particlesPushed > 0 || shortened.particlesTogether > 0) {
         findWhatAllGo(pairs, surfaces);
     }
     for (std::size_t p = 0; p < pairs.size(); ++p) {
@@ -451,7 +703,7 @@ MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
             const double safe = std::min(neverNearerThan, 0.1 * pair.thickness);
             // As the ways are now the pair stays apart: it shortens nothing, and is looked at again if a way of it is
             // shortened by another. In the last round that is not waited for.
-            if (round + 1 < mostRounds && staysApart(begins, ends, safe)) {
+            if (round + 1 < mostRounds && goFreely(pair.kind, begins.at, ends.at, safeFor(pair, begins, neverNearerThan))) {
                 continue;
             }
             m_planeIsSet[p] = 1;

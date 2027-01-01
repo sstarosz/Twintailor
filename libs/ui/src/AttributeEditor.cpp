@@ -687,9 +687,9 @@ ValueField* AttributeEditor::field(OpId layer,
 
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return m_space[static_cast<std::size_t>(field)]; }
 
-const std::array<AttributeEditor::SimulationNumber, 18>& AttributeEditor::simulationNumbers() {
+const std::array<AttributeEditor::SimulationNumber, 19>& AttributeEditor::simulationNumbers() {
     using Stepped = session::SimulationSettings;
-    static const std::array<SimulationNumber, 18> numbers{{
+    static const std::array<SimulationNumber, 19> numbers{{
         {"Steps a second", "How many steps the cloth takes for a second of its time. A step is that part of a second long.", Unit::None,
          Limits::between(10.0, 1000.0), [](const Stepped& s) { return 1.0 / s.solver.deltaTime; },
          [](Stepped& s, double value) { s.solver.deltaTime = 1.0 / value; }},
@@ -709,6 +709,11 @@ const std::array<AttributeEditor::SimulationNumber, 18>& AttributeEditor::simula
          "The most iterations the solve of the lengths takes in a small step, for each cloth: panels that seams join are one.", Unit::None,
          Limits::wholeBetween(1.0, 100000.0), [](const Stepped& s) { return static_cast<double>(s.solver.mostLengthIterations); },
          [](Stepped& s, double value) { s.solver.mostLengthIterations = static_cast<int>(value); }},
+        {"Most looks again",
+         "How the cloth pulls is worked out again in a small step where the cloth turned in it, up to this many times. 0 is faster, and "
+         "cloth that turns loses speed.",
+         Unit::None, Limits::wholeBetween(0.0, 100.0), [](const Stepped& s) { return static_cast<double>(s.solver.mostLooksAgain); },
+         [](Stepped& s, double value) { s.solver.mostLooksAgain = static_cast<int>(value); }},
         {"Most floor rounds",
          "The floor lets go of cloth that is lifted and holds cloth that comes down on it. Each time that changes in a small step, "
          "the lengths are solved again, up to this many times.",
@@ -725,8 +730,10 @@ const std::array<AttributeEditor::SimulationNumber, 18>& AttributeEditor::simula
         {"Comes out at", "A repair, not physics: how fast cloth that is under the floor or inside the avatar is brought out, in cm/s.",
          Unit::None, Limits::moreThanUpTo(0.0, 1000.0), [](const Stepped& s) { return s.solver.comesOutAt; },
          [](Stepped& s, double value) { s.solver.comesOutAt = value; }},
-        {"Seams close at", "How fast a seam draws its two sides together at least, in cm/s.", Unit::None, Limits::moreThanUpTo(0.0, 1000.0),
-         [](const Stepped& s) { return s.solver.seamClosesAt; }, [](Stepped& s, double value) { s.solver.seamClosesAt = value; }},
+        {"Seams close at",
+         "How fast a seam draws its two sides together at least, in cm/s. One that closes a fold of its own cloth begins from rest.",
+         Unit::None, Limits::moreThanUpTo(0.0, 1000.0), [](const Stepped& s) { return s.solver.seamClosesAt; },
+         [](Stepped& s, double value) { s.solver.seamClosesAt = value; }},
         {"Seams gather speed", "How much faster a closing seam gets, in cm/s for each second. 0: it closes evenly.", Unit::None,
          Limits::between(0.0, 100000.0), [](const Stepped& s) { return s.solver.seamGathers; },
          [](Stepped& s, double value) { s.solver.seamGathers = value; }},

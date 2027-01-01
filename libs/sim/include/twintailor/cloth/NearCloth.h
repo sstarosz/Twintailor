@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <tuple>
 #include <vector>
@@ -14,12 +15,12 @@
 namespace twintailor::cloth {
 
 struct ClothSurface {
-    std::span<const Vec3> positions;                     // of its particles
-    std::span<const std::array<uint32_t, 3>> triangles;  // by their particles
-    std::span<const uint32_t> pieceOfTriangle;           // none: all are of piece 0
-    std::span<const double> thicknessOfPiece;            // cm, of each piece's fabric
+    std::span<const Vec3> positions;                                  // of its particles
+    std::span<const std::array<uint32_t, 3>> triangles;               // by their particles
+    std::span<const uint32_t> pieceOfTriangle;                        // none: all are of piece 0
+    std::span<const double> thicknessOfPiece;                         // cm, of each piece's fabric
     std::span<const std::array<Vec2, 3>> cornersOfTriangleInPattern;  // in its piece's flat pattern, which does not lie over itself
-    std::span<const Vec3> movesUntilNextSearch{};  // of its particles, as far as is foreseen; none: it stays where it is
+    std::span<const Vec3> movesUntilNextSearch{};                     // of its particles, as far as is foreseen; none: it stays where it is
     // Of its particles, over 0 where something presses on one: it may be held back, and move less than is foreseen or
     // not at all. None: nothing presses on any.
     std::span<const float> pressedOn{};
@@ -48,7 +49,8 @@ struct NearPair {
     // times its triangle and which of its points, or a triangle. The same from step to step until a seam shuts.
     uint32_t featureA = 0, featureB = 0;
     // 1 long, between the two points; B's normal where they are in one place. Of two sides, where one is over the
-    // inside of a triangle of the other, that face's normal (NearCloth::faceUnder).
+    // inside of a triangle of the other, that face's normal (NearCloth::faceUnder). Where one is on an open edge and the
+    // other is not, the way the other faces there (NearCloth::facing).
     Vec3 fromBToA{};
     double distance = 0.0;   // cm, between the two points along fromBToA
     double thickness = 0.0;  // cm, that the two fabrics need between them: half of each
@@ -110,8 +112,8 @@ public:
     const std::vector<PairToProtect>& pairsToProtect() const { return m_pairsToProtect; }
     // Pairs that the boxes let through and that were measured.
     std::size_t measured() const { return m_measured; }
-    std::size_t trianglesMet() const { return m_metOutsideOpenCloth; }  // pairs of triangles whose boxes met
-    std::size_t trianglesInOpenCloth() const { return m_inOpenCloth; }  // in the parts that were left out
+    std::size_t trianglesMet() const { return m_metOutsideOpenCloth; }                 // pairs of triangles whose boxes met
+    std::size_t trianglesInOpenCloth() const { return m_inOpenCloth; }                 // in the parts that were left out
     const std::array<double, stages>& milliseconds() const { return m_milliseconds; }  // of the last search, by Stage
     // Of each particle of a surface, in cm: the room between it and the nearest cloth of any of its pairs, less the
     // thickness. Under 0 where they are nearer than the thickness.
@@ -148,9 +150,9 @@ private:
         std::array<Vec3, 3> at{};
         Vec3 low, high;  // its box, no wider than it is
         double thickness = 0.0;
-        Vec3 moves;                   // until the next search, its corners on average
-        double cornersMoveApart = 0.0;  // the most a corner moves otherwise than that
-        bool mayStay = false;           // something presses on a corner of it
+        Vec3 moves;                                                   // until the next search, its corners on average
+        double cornersMoveApart = 0.0;                                // the most a corner moves otherwise than that
+        bool mayStay = false;                                         // something presses on a corner of it
         std::uint8_t particlesItIsFirstOf = 0, sidesItIsFirstOf = 0;  // a bit for each
         std::uint8_t cornersAtEdge = 0, sidesAtEdge = 0;              // a bit for each that is on an open edge of the mesh
         std::uint8_t sidesWithCornerAcross = 0;                       // a bit for each
@@ -173,15 +175,16 @@ private:
         std::vector<std::uint8_t> cornersAtEdge, sidesAtEdge;
         // Of each side of each triangle that one other triangle has too: that one's third corner.
         std::vector<std::array<uint32_t, 3>> cornerAcross;
-        std::vector<std::array<double, 4>> fromPattern;                    // of each triangle: what makes Laid of two of its sides
+        std::vector<std::array<double, 4>> fromPattern;  // of each triangle: what makes Laid of two of its sides
     };
 
     std::vector<NearPair> m_pairs;
     std::size_t m_measured = 0;
     std::vector<std::vector<float>> m_rooms;
+    std::vector<std::vector<Vec3>> m_facing;  // of each particle of each surface: the normal of its triangles together, 1 long
     std::vector<Known> m_known;
     std::vector<Item> m_items;
-    std::vector<Box> m_boxes;      // of each item with its way until the next search, wider by half of what it sees
+    std::vector<Box> m_boxes;  // of each item with its way until the next search, wider by half of what it sees
     // A tree over the triangles of each piece of each surface, halved by where they lie in the piece's pattern: it is
     // the same whatever the cloth has done, and so is the order of the pairs. Only its boxes are fitted in a search.
     std::vector<uint32_t> m_order;
@@ -232,11 +235,14 @@ private:
     void measureToProtect(const Item& one,
                           const Item& other,
                           double beyondThickness);
-    Vec3 faceUnder(const Item& triangle,
-                   uint32_t side,
-                   double nearest,
-                   Vec3 toPlace,
-                   const SideOf& placeIsOn) const;
+    std::optional<Vec3> faceUnder(const Item& triangle,
+                                  uint32_t side,
+                                  double nearest,
+                                  Vec3 toPlace,
+                                  const SideOf& placeIsOn) const;
+    std::optional<Vec3> facing(const Item& triangle,
+                               const std::array<double, 3>& shares,
+                               Vec3 towards) const;
     static bool onOpenEdge(const Item& triangle,
                            const std::array<double, 3>& shares);
     void measureInnerPoints(const Item& one,
