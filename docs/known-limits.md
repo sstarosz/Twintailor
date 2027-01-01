@@ -734,8 +734,9 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   to 4 mm with 2 cm between particles, a rod 1 cm thick shows through, and a tip 2 cm thick pokes through a sheet. Finer particles
   help. To keep points of the triangles off the skin as well was tried: the skin's distances, known every 1 cm, are too coarse
   for such thin shapes, and the cloth shook or was thrown off. It takes the avatar's own points and edges against the cloth.
-- Where two parts of the skin leave less than 1.2 cm between them, cloth keeps a quarter of that room from each of them, and fabrics
-  there are as thin as five layers need. Where the two parts go into each other there is no room at all, and the layers share one place.
+- Where two parts of the skin, or the skin and the floor, leave less than 1.2 cm between them, cloth keeps a quarter of that
+  room from each of them, and fabrics there are as thin as five layers need. Where the two parts go into each other there is no
+  room at all, and the layers share one place.
 - Cloth that starts in the avatar comes out with the speed it is brought out at, so on a ball or a rod it swings a little longer.
 - Cloth on an arm that is lifted slips on it by up to 1 cm in 15: where it grips does not go along with the arm.
 - A sleeve whose two edges start exactly beside each other, on another sleeve, closes slowly: up to several seconds for a step, most
@@ -744,8 +745,12 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   it does not go through.
 - Cloth that turns freely slows down by itself: once round in 1.3 s, it turns 16 % more slowly after 2 s. The time steps take it,
   more the faster it turns. Cloth that hangs or is worn hardly turns.
-  In the same way a fold that snaps shut in empty space starts to turn as a whole by itself, the more the stiffer the cloth. Time steps
-  16 times as fine leave a twentieth of that with cotton, and a quarter where one side is 100 times as stiff.
+  Two sheets that collide at 6 m/s while they turn keep 46 % of their turning.
+- A seam that shuts can make the cloth begin to turn as a whole, most where its two edges lie askew or one side is far stiffer.
+  A thread holds its ends back across it with the pull it has as a part of a step begins, and by the end of the part that pull is
+  nearly gone. Held by what is left, two sheets in empty space make 3 in 1000 of that turning. But then gathers go on moving for
+  seconds, and tucks of limp heavy cloth do not shut. Time steps 16 times as fine nearly end it too.
+- A tuck over a seam waits until that seam is shut. Where something holds the seam open for good, the tuck stays open too.
 - Where a particle flies faster than about 30 m a second away from those beside it, the next one to three steps take seconds each:
   cloth near cloth is looked for as far as it flies.
 - Cloth that begins through other cloth or through itself is brought apart, from the side that less of it is on. What that leaves out:

@@ -1866,7 +1866,10 @@ void drawThreads(JoinedPanels& cloth,
         const double mostLonger = mostPull / stitch.stiffness;
         stitch.caughtNearShutFor =
             stitch.foldIsCaught && apart < settings.foldNearlyShut * stitch.clothBetween ? stitch.caughtNearShutFor + seconds : 0.0;
-        if (stitch.caughtNearShutFor > 0.0 && stitch.caughtNearShutFor < settings.foldSlipsOutFor) {
+        // The seam in the middle of a fold shuts first. Pulled before that, the cloth on both sides of it crumples.
+        const bool waitsForSeam = stitch.throughSeamSide != OpenStitch::none && !cloth.seamSides[stitch.throughSeamSide].bends;
+        const bool slipsOut = stitch.caughtNearShutFor > 0.0 && stitch.caughtNearShutFor < settings.foldSlipsOutFor;
+        if (waitsForSeam || slipsOut) {
             stitch.threadLength = apart;
             stitch.pull = {};
             stitch.drawnInWhole = false;

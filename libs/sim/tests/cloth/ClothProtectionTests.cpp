@@ -1554,6 +1554,17 @@ TEST_CASE("A tuck in flat cloth folds and shuts where a seam runs along its fold
     EXPECT((tuck.seamStandsOut() * (each.fold < 0.0 ? -1.0 : 1.0) > 0.5_cm), "it stands out the way its seam folds, else to the back");
 }
 
+TEST_CASE("A tuck over a seam that is still open stands out as far as over one that is shut",
+          "[protection][flat]") {
+    const auto standsOut = [](double apart) {
+        TuckOverSeam tuck = tuckOverSeam({.what = "", .apart = apart});
+        tuck.sheets.begin();
+        tuck.sheets.step(35);
+        return tuck.seamStandsOut();
+    };
+    CHECK(std::abs(standsOut(2.0_cm) - standsOut(0.0_cm)) < 0.1_cm);
+}
+
 // All of the fold is in the soft cloth, which folds in several places.
 TEST_CASE("A tuck folds and shuts where a seam joins limp cloth to cloth a hundred times as stiff",
           "[protection][flat]") {
