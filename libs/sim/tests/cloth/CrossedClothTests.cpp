@@ -275,6 +275,29 @@ TEST_CASE("Cloth that is held so that it cannot come apart lies still",
     CHECK(last.largestMove < 1e-3_cm);
 }
 
+TEST_CASE("Cloth that could not come apart is not thrown when it is let go",
+          "[crossed]") {
+    const auto level = [](Vec2 at) { return Vec3{at.x, 100.0, at.y}; };
+    const auto leaning = [](Vec2 at) { return Vec3{at.x * 0.8, 100.0 + at.x * 0.6, at.y + 0.3}; };
+    const auto throws = [&](double letBeStretchesAtMost) {
+        Sheets two = laidOut({level, leaning}, {{}, {.side = 12.0_cm}});
+        two.environment.ground.enabled = false;
+        two.begin();
+        pinWhere(two, 0, [](Vec3 at) { return std::abs(at.x) > 9.99; });
+        pinWhere(two, 1, [](Vec3 at) { return std::abs(at.y - 100.0) > 3.59; });
+        two.step(120, {.letBeStretchesAtMost = letBeStretchesAtMost});
+        REQUIRE(std::ranges::all_of(two.world.crossedCloth().lines(), &CrossingLine::isLetBe));
+        two.start = two.world.snapshot()->motion;
+        two.begin();
+        pinWhere(two, 0, [](Vec3 at) { return std::abs(at.x) > 9.99; });
+        return two.step(1).largestMove;
+    };
+    // What is held stretched as hard as it was pulled flies as fast as that stretch makes it.
+    const double stretched = throws(SolverSettings{}.comesApartStretchesAtMost), letBe = throws(SolverSettings{}.letBeStretchesAtMost);
+    CAPTURE(stretched, letBe);
+    CHECK(letBe < stretched / 2.0);
+}
+
 TEST_CASE("Cloth that went through other cloth goes back to the side it was on, however much of it is through",
           "[crossed]") {
     for (const double side : {1.0, -1.0}) {

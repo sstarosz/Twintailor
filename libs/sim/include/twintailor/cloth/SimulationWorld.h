@@ -139,6 +139,7 @@ struct SolverSettings {
     // something moves it again, or cloth is laid anew, sewn, pinned or taken in hand, or the scene is another.
     double comesApartAt = 20.0_cm_per_s;
     double comesApartStretchesAtMost = 0.05;
+    double letBeStretchesAtMost = 0.002;  // enough for its weight: cloth held stretched is thrown when it is let go
     double comesApartWithin = 1.0_s;
     // Sewing. A thread draws the two sides of an open seam together: at this speed at least, and faster by so much each
     // second. One that closes a fold of its own cloth pushes that cloth together, and begins from rest: at a speed from the

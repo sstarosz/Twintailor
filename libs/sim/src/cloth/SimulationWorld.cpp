@@ -3886,8 +3886,9 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             (thicknessThere(pair.surfaceA, pair.particles[0]) + thicknessThere(pair.surfaceB, pair.particles[pair.particlesOfA()])) / 2.0;
         // One that is let be is held where it is, and goes no deeper by the weight of its cloth.
         addContact(pair, line.isLetBe ? 0.0 : settings.comesApartAt,
-                   settings.comesApartStretchesAtMost * std::min(holdsOf(pair.surfaceA), holdsOf(pair.surfaceB)) *
-                       std::max(line.length, settings.seamMeets) / static_cast<double>(line.places));
+                   (line.isLetBe ? settings.letBeStretchesAtMost : settings.comesApartStretchesAtMost) *
+                       std::min(holdsOf(pair.surfaceA), holdsOf(pair.surfaceB)) * std::max(line.length, settings.seamMeets) /
+                       static_cast<double>(line.places));
     }
     if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
         stepInOut.contactsKnownAgain = m_pressureFromBefore.pressOn(m_contactsBefore, m_contacts);
