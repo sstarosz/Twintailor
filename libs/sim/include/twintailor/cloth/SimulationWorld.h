@@ -429,6 +429,7 @@ struct ClothContact {
     double thinnerBy = 0.0_cm;             // how much less they need now, where two parts of the skin squeeze them
     double solvedApart = 0.0_cm;           // how far the last solve took them apart, beyond what their fabrics need
     double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what holds the two places back
+    double stiffnessBelowMost = 0.0;       // g: as stiffness, which is 0 while it pushes as hard as it may (mostPushes)
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
     bool isNew = true;                     // it has not taken part in a part of a step yet
     bool presses = false;                  // in the solve that runs

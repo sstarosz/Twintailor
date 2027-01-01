@@ -112,6 +112,17 @@ Sheets hungThroughEachOther() {
     return two;
 }
 
+// Two sheets hang beside each other; of the second, what is under `until` is behind the first and the rest before it.
+Sheets throughUnder(double until,
+                    double inFront,
+                    double behind) {
+    const auto first = [](Vec2 at) { return Vec3{at.x, 100.0 + at.y, 0.0}; };
+    const auto second = [=](Vec2 at) { return Vec3{at.x + 0.3, 100.0 + at.y, 100.0 + at.y < until ? -behind : inFront}; };
+    Sheets two = laidOut({first, second}, {{}, {}});
+    two.environment.ground.enabled = false;
+    return two;
+}
+
 }  // namespace
 
 TEST_CASE("Two free sheets that begin through each other come apart, and do not move each other away",
@@ -204,6 +215,21 @@ TEST_CASE("Cloth that is held so that it cannot come apart lies still",
     CAPTURE(last.largestMove, last.crossingLines);
     CHECK(last.crossingLines > 0);
     CHECK(last.largestMove < 1e-3_cm);
+}
+
+TEST_CASE("Cloth that is held beside where it is through other cloth is not thrown as it comes past that",
+          "[crossed]") {
+    Sheets two = throughUnder(100.5, 0.1_cm, 0.03_cm);
+    two.environment.air.density = 0.0;
+    two.begin();
+    pinWhere(two, 0, [](Vec3) { return true; });
+    pinWhere(two, 1, [](Vec3 at) { return at.y > 109.99; });
+    double fastest = 0.0;
+    for (int step = 0; step < 30; ++step) {
+        two.step(1);
+        fastest = std::max(fastest, two.farthestFromVelocity(1, {}));
+    }
+    CHECK(fastest < 4.0 * SolverSettings{}.comesApartAt);
 }
 
 TEST_CASE("Cloth that goes through nothing is not taken apart",

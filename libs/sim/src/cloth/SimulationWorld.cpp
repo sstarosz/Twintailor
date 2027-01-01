@@ -1730,9 +1730,12 @@ bool pressuresChange(std::span<ClothContact> contactsInOut,
         const double pushes = contact.pressure - contact.stiffness * contact.solvedApart;
         const double least = contact.stiffness * tolerance;
         if (contact.presses && contact.stiffness > 0.0 && pushes > most) {
-            // As hard as it may be pushed: from now on it is, however far it goes.
+            // As hard as it may be pushed: so it is, as long as that does not take it farther than it is to go.
             contact.pressure = most;
             contact.stiffness = 0.0;
+            changed = true;
+        } else if (contact.presses && contact.stiffness == 0.0 && contact.solvedApart > tolerance) {
+            contact.stiffness = contact.stiffnessBelowMost;
             changed = true;
         } else if (contact.presses) {
             const double next = std::max(0.0, pushes);
@@ -2207,7 +2210,7 @@ void proposePart(std::span<JoinedPanels> cloths,
         beginPart(cloths[which], p, parts, part, environment, settings, handAt, stepInOut, clock);
     }
     for (ClothContact& contact : contacts) {
-        contact.stiffness = settings.clothPushesBack / easeOf(contact, cloths);
+        contact.stiffness = contact.stiffnessBelowMost = settings.clothPushesBack / easeOf(contact, cloths);
         contact.thinnerBy = thinnerBetweenSkins(contact, cloths);
         if (contact.passesAt > 0.0) {
             double began = 0.0;
@@ -3826,7 +3829,17 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             return;
         }
         if (passesAt > 0.0) {
-            contact.passesAt = passesAt;
+            // A place near particles that are held has its others as on a lever: they would go many times as far as it goes. So
+            // it goes as fast as lets none of them go faster than that.
+            double most = 0.0, squares = 0.0;
+            for (std::size_t i = 0; i < contact.shares.size(); ++i) {
+                if (contact.cloths[i] != ClothContact::doesNotMove &&
+                    m_cloths[contact.cloths[i]].inverseMasses[contact.particles[i]] > 0.0) {
+                    most = std::max(most, std::abs(contact.shares[i]));
+                    squares += contact.shares[i] * contact.shares[i];
+                }
+            }
+            contact.passesAt = passesAt * std::min(1.0, most > 0.0 ? squares / most : 0.0);
             contact.passesUntil = contact.thicknessLessUnmoved;
             contact.mostPushes = mostPushes;
             drawn = true;
