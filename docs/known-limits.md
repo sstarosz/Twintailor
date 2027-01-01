@@ -736,6 +736,15 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   16 times as fine leave a twentieth of that with cotton, and a quarter where one side is 100 times as stiff.
 - Where a particle flies faster than about 30 m a second away from those beside it, the next one to three steps take seconds each:
   cloth near cloth is looked for as far as it flies.
+- Cloth that begins through other cloth or through itself is brought apart, from the side that less of it is on. What that leaves out:
+  - Cloth that is held so that it cannot come apart is pulled for a second and then left crossed, at rest. It is tried again when it is
+    taken in hand, pinned, sewn or laid anew.
+  - Which side is right is told from the cloth beside the crossing alone. Two sheets that stand half through each other come apart to
+    either side, and a jacket that is more than half under its shirt would end under it: the order of garments is not asked.
+  - Each crossing goes one straight way. Cloth that is wound round other cloth comes apart only as far as such ways undo it.
+  - A rolled up edge can come free crumpled, and friction can then hold it so: 1 of about 20 tries.
+  - Cloth that is brought out of a body can be taken through the cloth beside it. Where three sheets hang between two arms that leave
+    them 5 mm they go through each other so, again and again, and do not come to rest.
 
 ## FAB: fabrics
 

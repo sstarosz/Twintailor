@@ -92,6 +92,8 @@ It becomes a set-up when its turn comes, and its line then goes.
 
 | Set up | Right answer | From |
 | --- | --- | --- |
+| A strip is stuck through the middle of a hung sheet, a longer part on one side | it comes out on the longer side and falls to the floor | the repair of crossed cloth, 1 January 2027 |
+| Two sheets, each held at two opposite edges, go through each other | they cannot come apart: they lie still, hardly stretched | the repair of crossed cloth, 1 January 2027 |
 | Three to five sheets with small tilts that start through each other and fall on the floor, 36 random stacks | they come apart and lie on each other; today 5 of the 16 worst do not | the solver at real speed, 25 December 2026 |
 | Two or three panels arranged in exactly one place, upright, that fall in a heap | they start a layer apart, and none goes through another | the Mirrored sleeve sample, 25 December 2026 |
 | A hand pushes cloth hard through other cloth and lets go | the other cloth gives way, and none is through it afterwards; the pushed curtain asks a part of this | the owner, 22 December 2026 |
