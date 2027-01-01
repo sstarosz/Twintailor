@@ -306,9 +306,11 @@ bool CrossedCloth::isNew(const std::array<uint32_t, 4>& what) {
 
 // Seen along the way, each place where a particle of one side lies over a triangle of the other, or a side of a triangle over a
 // side, leads on to the triangles round it. Where the first side is still behind the other there they have to pass.
+// Each of the amounts only grows as it goes on, so it ends as soon as one is over what is asked for.
 CrossedCloth::ToPass CrossedCloth::follow(std::span<const ClothSurface> surfaces,
                                           uint32_t line,
-                                          Vec3 way) {
+                                          Vec3 way,
+                                          const AtMost& atMost) {
     const Across across(way);
     startToFollow();
     m_toFollow.clear();
@@ -322,6 +324,10 @@ CrossedCloth::ToPass CrossedCloth::follow(std::span<const ClothSurface> surfaces
     // Above every surface: so what was seen of particles and sides is told from what was seen of triangles.
     constexpr uint32_t ofParticle = 0x80000000, ofSides = 0xc0000000;
     for (std::size_t next = 0; next < m_toFollow.size(); ++next) {
+        if (next > atMost.trianglesSeen || toPass.onTheWrongSide() > atMost.onTheWrongSide || toPass.takes() > atMost.takes) {
+            toPass.isAll = false;
+            break;
+        }
         const Two two = m_toFollow[next];
         const auto goOn = [&](uint32_t first, uint32_t second) {
             if (isNew({two.surfaces[0], first, two.surfaces[1], second})) {
@@ -503,14 +509,14 @@ CrossedCloth::Way CrossedCloth::shortestWay(std::span<const ClothSurface> surfac
     constexpr double endless = std::numeric_limits<double>::infinity();
     constexpr double muchLess = 0.5;
     const std::size_t placesBefore = m_places.size();
-    const auto attempt = [&](Vec3 way) {
-        const ToPass toPass = follow(surfaces, line, way);
+    const auto attempt = [&](Vec3 way, const AtMost& atMost) {
+        const ToPass toPass = follow(surfaces, line, way, atMost);
         m_places.resize(placesBefore);
         return toPass;
     };
     Way best{.way = wayBefore, .takes = endless};
     if (dot(wayBefore, wayBefore) > 0.0) {
-        best.takes = muchLess * attempt(wayBefore).takes();
+        best.takes = muchLess * attempt(wayBefore, {}).takes();
     }
     const auto axes = axesOf(spread);
     const Vec3 betweenMiddles = areas[0] > 0.0 && areas[1] > 0.0 ? middles[1] * (1.0 / areas[1]) - middles[0] * (1.0 / areas[0]) : Vec3{};
@@ -519,12 +525,37 @@ CrossedCloth::Way CrossedCloth::shortestWay(std::span<const ClothSurface> surfac
         if (dot(way, way) == 0.0) {
             continue;
         }
-        const ToPass forth = attempt(way), back = attempt(way * -1.0);
         // A line that comes apart already goes on to the same side.
         const double alongBefore = dot(way, wayBefore);
-        const bool goesBack = alongBefore != 0.0 ? alongBefore < 0.0 : back.onTheWrongSide() < forth.onTheWrongSide();
-        if (const double takes = (goesBack ? back : forth).takes(); takes < best.takes) {
-            best = {goesBack ? way * -1.0 : way, takes};
+        const auto take = [&](Vec3 goes, double takes) {
+            if (takes < best.takes) {
+                best.way = goes;
+                best.takes = takes;
+            }
+        };
+        if (alongBefore != 0.0) {
+            const Vec3 goes = alongBefore < 0.0 ? way * -1.0 : way;
+            if (const ToPass toPass = attempt(goes, {.takes = best.takes}); toPass.isAll) {
+                take(goes, toPass.takes());
+            }
+            continue;
+        }
+        // The one of the two that is through with less is found with no more work than that one takes, a few times over: along
+        // the other way all of a large cloth may have to pass.
+        ToPass forth{.isAll = false}, back{.isAll = false};
+        for (std::size_t seen = 64; !forth.isAll && !back.isAll && (forth.takes() <= best.takes || back.takes() <= best.takes); seen *= 4) {
+            forth = attempt(way, {.trianglesSeen = seen});
+            back = attempt(way * -1.0, {.trianglesSeen = seen});
+        }
+        if (forth.isAll && !back.isAll) {
+            back = attempt(way * -1.0, {.onTheWrongSide = forth.onTheWrongSide()});
+        } else if (back.isAll && !forth.isAll) {
+            forth = attempt(way, {.onTheWrongSide = back.onTheWrongSide()});
+        }
+        if (back.isAll && (!forth.isAll || back.onTheWrongSide() < forth.onTheWrongSide())) {
+            take(way * -1.0, back.takes());
+        } else if (forth.isAll) {
+            take(way, forth.takes());
         }
     }
     return best;
@@ -561,9 +592,6 @@ void CrossedCloth::find(std::span<const ClothSurface> surfaces,
     m_marks.clear();
     m_marked.clear();
     m_places.clear();
-    for (uint32_t line = 0; line < m_lines.size(); ++line) {
-        m_ways[line] = shortestWay(surfaces, line, m_ways[line].way);
-    }
     // The longest first. Where the cloth on the wrong side of a line ends at another line, that one comes apart with it, and
     // has no way of its own: two ways would hold each other.
     m_order.resize(m_lines.size());
@@ -571,11 +599,15 @@ void CrossedCloth::find(std::span<const ClothSurface> surfaces,
     std::ranges::sort(m_order, {}, [&](uint32_t line) { return std::pair{-m_lines[line].length, line}; });
     m_comesAlong.assign(m_lines.size(), 0);
     for (const uint32_t line : m_order) {
-        if (m_comesAlong[line] != 0 || !std::isfinite(m_ways[line].takes)) {
+        if (m_comesAlong[line] != 0) {
+            continue;
+        }
+        m_ways[line] = shortestWay(surfaces, line, m_ways[line].way);
+        if (!std::isfinite(m_ways[line].takes)) {
             continue;
         }
         const std::size_t first = m_places.size();
-        m_lines[line].takes = follow(surfaces, line, m_ways[line].way).takes();
+        m_lines[line].takes = follow(surfaces, line, m_ways[line].way, {}).takes();
         m_lines[line].way = m_ways[line].way;
         m_lines[line].places = m_places.size() - first;
         for (const Cut& cut : m_cuts) {

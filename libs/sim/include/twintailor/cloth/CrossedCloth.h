@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -99,9 +100,17 @@ private:
         double line = 0.0;     // cm, its length
         double deepest = 0.0;  // cm
         double area = 0.0;     // cm², of both sides
+        bool isAll = true;     // false: not all was followed, and it is more than this
         // With the cloth beside the line that is drawn along as far as the two go.
         double onTheWrongSide() const { return area + deepest * line; }
         double takes() const { return deepest * deepest * onTheWrongSide(); }
+    };
+
+    // More than that is not asked for.
+    struct AtMost {
+        double onTheWrongSide = std::numeric_limits<double>::infinity();
+        double takes = std::numeric_limits<double>::infinity();
+        std::size_t trianglesSeen = std::numeric_limits<std::size_t>::max();
     };
 
     std::vector<Connected> m_connected;
@@ -134,7 +143,8 @@ private:
     // What has to pass for the line's first side to come past the other along a way. Its places are added to m_places.
     ToPass follow(std::span<const ClothSurface> surfaces,
                   uint32_t line,
-                  Vec3 way);
+                  Vec3 way,
+                  const AtMost& atMost);
     Way shortestWay(std::span<const ClothSurface> surfaces,
                     uint32_t line,
                     Vec3 wayBefore);
