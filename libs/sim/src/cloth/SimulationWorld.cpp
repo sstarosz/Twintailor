@@ -1660,7 +1660,8 @@ bool pressuresChange(std::span<ClothContact> contactsInOut,
                      double tolerance) {
     bool changed = false;
     for (ClothContact& contact : contactsInOut) {
-        const double pushes = contact.pressure - contact.stiffness * apartOf(contact, cloths);
+        contact.solvedApart = apartOf(contact, cloths);
+        const double pushes = contact.pressure - contact.stiffness * contact.solvedApart;
         const double least = contact.stiffness * tolerance;
         if (contact.presses) {
             const double next = std::max(0.0, pushes);
@@ -2131,14 +2132,15 @@ void proposePart(std::span<JoinedPanels> cloths,
     }
 }
 
-// The pressure of a contact is what the solve found where it took the cloth. Where a way was shortened the cloth did not
-// come there, and a solve that ended before its pressures were settled may have them press on cloth that it had moved
-// apart. So two places that are farther apart than they need to be, where the cloth is now, do not press. How hard those
-// press that are as near as they need to be, or nearer, the next solve finds from what they press with now.
+// The pressure of a contact is what the solve found where it took the cloth. Two places that are farther apart than they
+// need to be, where the cloth is now, press less. Where a way was shortened the cloth did not come where the solve took
+// it: they do not press at all. Where the solve itself left them apart, as it ended before all pressures were settled,
+// they press as much less as it takes to bring them so near: to take all of it from places that are a hair apart has a
+// pile sink and rise again for good. How hard those press that are near enough the next solve finds.
 // Returns how many press no more. O(contacts).
 std::size_t letGoOfPressure(std::span<ClothContact> contactsInOut,
                             std::span<const JoinedPanels> cloths,
-                            double tolerance) {
+                            const SolverSettings& settings) {
     std::size_t letGo = 0;
     for (ClothContact& contact : contactsInOut) {
         if (!(contact.pressure > 0.0)) {
@@ -2150,10 +2152,11 @@ std::size_t letGoOfPressure(std::span<ClothContact> contactsInOut,
                 apart += contact.shares[i] * dot(contact.fromBToA, cloths[contact.cloths[i]].positions[contact.particles[i]]);
             }
         }
-        if (apart > tolerance) {
-            contact.pressure = 0.0;
-            contact.presses = false;
-            ++letGo;
+        if (apart > settings.thicknessTolerance) {
+            const bool asSolved = apart - contact.solvedApart <= settings.thicknessTolerance;
+            contact.pressure = asSolved ? std::max(0.0, contact.pressure - contact.stiffness / settings.clothPushesBack * apart) : 0.0;
+            contact.presses = contact.pressure > 0.0;
+            letGo += contact.presses ? 0 : 1;
         }
     }
     return letGo;
@@ -3455,7 +3458,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         }
         clock = std::chrono::steady_clock::now();
         keepClothFromCloth(p, parts, settings, diagnostics);
-        diagnostics.pressuresLetGo += letGoOfPressure(m_contacts, m_cloths, settings.thicknessTolerance);
+        diagnostics.pressuresLetGo += letGoOfPressure(m_contacts, m_cloths, settings);
         addTime(diagnostics, StepPart::Protection, clock);
         if (m_watcher) {
             m_watcher(Moved::ByAPart);

@@ -91,7 +91,7 @@ TEST_CASE("Two sheets that meet in empty space keep what they had of speed toget
     const Vec3 before = two.momentum();
     two.step(60);
     const Vec3 after = two.momentum();
-    CHECK(length(after - before) < 1e-4 * length(before));  // as near as the solve of the lengths goes
+    CHECK(length(after - before) < 1e-4 * length(before));        // as near as the solve of the lengths goes
     CHECK(two.heightOf(1) - two.heightOf(0) > 0.1_cm - 0.01_cm);  // the lower one did not go through the upper
 }
 
@@ -185,6 +185,32 @@ TEST_CASE("A pile of ten sheets does not begin to move by itself",
     CHECK(last.largestMove < 2e-3_cm);
 }
 
+TEST_CASE("Sheets that fall on each other somewhat aside come to rest, and take one solve in a small step then",
+          "[contact]") {
+    // A few of their thousands of places end a step a hair apart. Those lost all their pressure: the sheets sank by that
+    // and were pushed up again, step after step, and every solve ended at its limit.
+    std::vector<Sheet> falling;
+    for (int i = 0; i < 5; ++i) {
+        falling.push_back({.height = 0.5_cm + 1.0_cm * i,
+                           .weight = 150.0,
+                           .stiffness = 3.0,
+                           .side = 12.0_cm,
+                           .moved = {2.0_cm * (i % 3), 2.5_cm * (i % 2)},
+                           .particleDistance = 1.0_cm,
+                           .turned = 17.0 * i});
+    }
+    Sheets pile(falling);
+    pile.begin();
+    pile.step(50);
+    for (int step = 0; step < 5; ++step) {
+        const Diagnostics now = pile.step(1);
+        CAPTURE(step, now.contactsPressing);
+        CHECK(now.partsWithPressureUnsettled == 0);
+        CHECK(now.lengthSolves <= 2 * now.smallSteps);
+        CHECK(now.largestMove < 1e-3_cm);
+    }
+}
+
 TEST_CASE("Sheets that lie on each other stay where they lie",
           "[contact]") {
     // Level sheets carry each other straight up, however they lie over each other and however they are meshed. A push
@@ -196,15 +222,13 @@ TEST_CASE("Sheets that lie on each other stay where they lie",
     };
     const cloth::Ground ground;
     const double on = ground.height + ground.clearance;
-    for (const Lying& lying : {Lying{"exactly over each other", 2, {}},
-                               Lying{"five exactly over each other", 5, {}},
-                               Lying{"a thousandth of a mm aside", 2, {.moved = {0.0001, 0}}},
-                               Lying{"half a particle distance aside", 2, {.moved = {1.0, 0}}},
-                               Lying{"a particle distance aside, edge over a row of sides", 2, {.moved = {2.0, 0}}},
-                               Lying{"edge near edge, along it", 2, {.moved = {0.05, 0.7}}},
-                               Lying{"turned by 45 degrees, its corners over the edges", 2, {.turned = 45.0}},
-                               Lying{"meshed finer", 2, {.particleDistance = 1.0}},
-                               Lying{"meshed coarser", 2, {.particleDistance = 3.3}}}) {
+    for (const Lying& lying :
+         {Lying{"exactly over each other", 2, {}}, Lying{"five exactly over each other", 5, {}},
+          Lying{"a thousandth of a mm aside", 2, {.moved = {0.0001, 0}}}, Lying{"half a particle distance aside", 2, {.moved = {1.0, 0}}},
+          Lying{"a particle distance aside, edge over a row of sides", 2, {.moved = {2.0, 0}}},
+          Lying{"edge near edge, along it", 2, {.moved = {0.05, 0.7}}},
+          Lying{"turned by 45 degrees, its corners over the edges", 2, {.turned = 45.0}},
+          Lying{"meshed finer", 2, {.particleDistance = 1.0}}, Lying{"meshed coarser", 2, {.particleDistance = 3.3}}}) {
         std::vector<Sheet> sheets(lying.sheets);
         sheets.back() = lying.top;
         for (int i = 0; i < lying.sheets; ++i) {
@@ -248,16 +272,11 @@ TEST_CASE("A sheet that slides over a larger one keeps its speed",
         Vec3 velocity;
         double particleDistance = 2.0_cm, ofLower = 2.0_cm, side = 10.0_cm;
     };
-    for (const Sliding& sliding : {Sliding{{5.0, 0, 0}},
-                                   Sliding{{-5.0, 0, 0}},
-                                   Sliding{{0, 0, 5.0}},
-                                   Sliding{{3.5, 0, 3.5}},
-                                   Sliding{{3.5, 0, -3.5}},
-                                   Sliding{{5.0, 0, 0}, 1.0_cm, 2.0_cm},
-                                   Sliding{{5.0, 0, 0}, 2.0_cm, 1.0_cm},
-                                   Sliding{{5.0, 0, 0}, 3.3_cm, 2.0_cm},
-                                   // The smallest: a few triangles, with the lower sheet's points coming under its open edge.
-                                   Sliding{{5.0, 0, 0}, 2.0_cm, 2.0_cm, 2.0_cm}}) {
+    for (const Sliding& sliding :
+         {Sliding{{5.0, 0, 0}}, Sliding{{-5.0, 0, 0}}, Sliding{{0, 0, 5.0}}, Sliding{{3.5, 0, 3.5}}, Sliding{{3.5, 0, -3.5}},
+          Sliding{{5.0, 0, 0}, 1.0_cm, 2.0_cm}, Sliding{{5.0, 0, 0}, 2.0_cm, 1.0_cm}, Sliding{{5.0, 0, 0}, 3.3_cm, 2.0_cm},
+          // The smallest: a few triangles, with the lower sheet's points coming under its open edge.
+          Sliding{{5.0, 0, 0}, 2.0_cm, 2.0_cm, 2.0_cm}}) {
         Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 30.0, .particleDistance = sliding.ofLower},
                     {.height = 50.1_cm,
                      .velocity = sliding.velocity,

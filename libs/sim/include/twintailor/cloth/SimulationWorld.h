@@ -413,6 +413,7 @@ struct ClothContact {
     Vec3 fromBToA{};
     double holdsFor = 0.0_cm;              // how far one may slide over the other until fromBToA is asked anew
     double thicknessLessUnmoved = 0.0_cm;  // what the fabrics need, less where the particles that do not move are along fromBToA
+    double solvedApart = 0.0_cm;           // how far the last solve took them apart, beyond what their fabrics need
     double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what holds the two places back
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
     bool isNew = true;                     // it has not taken part in a part of a step yet
