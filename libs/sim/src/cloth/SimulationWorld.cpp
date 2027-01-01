@@ -190,7 +190,6 @@ double turnSeenFirst(const SideAtRest& rest,
 std::size_t beginFolds(JoinedPanels& cloth,
                        double seconds,
                        const SolverSettings& settings) {
-    constexpr double asGoodAsFlat = 0.01_rad;
     std::size_t toBegin = 0;
     for (OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
         const std::span<const uint32_t> sides = std::span(cloth.sidesToFold).subspan(stitch.firstToFold, stitch.sidesToFold);
@@ -211,13 +210,17 @@ std::size_t beginFolds(JoinedPanels& cloth,
         }
         turned = all > 0.0 ? turned / all : 0.0;
         stitch.drawnFlatTo = 0.0_cm;
-        if (all == 0.0 || std::abs(turned) >= settings.foldBegun) {
+        if (stitch.foldsTo == 0.0) {
+            stitch.foldsTo = std::copysign(1.0, creased != 0.0 ? creased : std::abs(turned) > settings.foldLeans ? turned : 1.0);
+        }
+        if (all == 0.0 || turned * stitch.foldsTo >= settings.foldBegun || std::abs(turned) >= settings.foldAsCut) {
             continue;
         }
-        const double way = creased != 0.0 ? creased : std::abs(turned) > asGoodAsFlat ? turned : 1.0;
+        // Its creases turn it by a part of that already.
+        const double stillToTurn = std::copysign(std::max(0.0, settings.foldAsCut - std::abs(creased) / all), stitch.foldsTo);
         for (const uint32_t side : sides) {
             if (cloth.bendsAtRest.sides[side].turn == 0.0) {
-                cloth.stretch.bent[side].turn = cloth.turns[side] - std::copysign(settings.foldAsCut, way) * turnsWith(side);
+                cloth.stretch.bent[side].turn = cloth.turns[side] - stillToTurn * turnsWith(side);
             }
         }
         ++toBegin;

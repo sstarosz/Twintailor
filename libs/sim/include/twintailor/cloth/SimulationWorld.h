@@ -137,9 +137,13 @@ struct SolverSettings {
     double seamMeets = 0.05_cm;
     // Cloth that lies exactly flat has no way to begin a fold, however hard it is squeezed in its plane. Where a thread
     // draws two points of a panel together, the cloth between them bends as if it had been cut with foldAsCut of turn from
-    // the one to the other, until it is turned by foldBegun (beginFolds).
-    double foldAsCut = 1.0_rad;
-    double foldBegun = 0.1_rad;
+    // the one to the other, until it is turned by foldBegun (beginFolds). From a shallow fold it goes on in several at
+    // once, and its own layers come to lie between the two points.
+    double foldAsCut = 2.5_rad;
+    double foldBegun = 0.25_rad;
+    // It folds the way its creases go. Cloth without them goes on the way it is turned by more than this already, and
+    // else to its back. At 0.1 rad a tuck of 4 cm stands 0.05 cm out, half of a usual fabric.
+    double foldLeans = 0.1_rad;
     // Until then the thread draws that cloth taut and no more: squeezed hard it would crumple before it folds, and be in
     // its own way. Cloth that is still flat after bendsAloneFor, as its weight holds it so, is squeezed too: by
     // squeezesToFold of its length each second, down to squeezedToFold of it. Cloth that has no room to fold stays so.
@@ -438,6 +442,7 @@ struct OpenStitch {
     Vec2 throughCloth{};  // 1 long
     uint32_t firstToFold = 0, sidesToFold = 0;
     bool areNeighbours = false;   // no particle is between them: the cloth folds around them, and nothing is in the way
+    double foldsTo = 0.0;         // 1: to the back, -1: to the front, 0: not decided yet
     double flatFor = 0.0_s;       // how long that cloth lies flat while the thread pulls
     double drawnFlatTo = 0.0_cm;  // how near the thread draws them while it does; 0: as near as it can
     bool drawnInWhole = false;

@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -964,14 +965,49 @@ TEST_CASE("A tuck in exactly flat cloth folds the way its crease goes, wherever 
     }
 }
 
+TEST_CASE("A small bulge turns no fold round: not against a crease, and not where there is none",
+          "[protection][flat]") {
+    struct Bulge {
+        double crease, toTheBack;  // degrees, cm
+        double foldsBy;            // 1 to the back, -1 to the front
+    };
+    // Where nothing else says which way, a bulge as high as the fabric is thick does.
+    for (const Bulge& bulge : {Bulge{0.0, -0.03_cm, 1.0}, Bulge{0.0, 0.1_cm, 1.0}, Bulge{0.0, -0.1_cm, -1.0}, Bulge{60.0, -0.03_cm, 1.0},
+                               Bulge{60.0, -0.3_cm, 1.0}, Bulge{-60.0, 0.3_cm, -1.0}}) {
+        CAPTURE(bulge.crease, bulge.toTheBack);
+        Sheets sheets = flatWithATuck();
+        if (bulge.crease != 0.0) {
+            crease(sheets, {}, 6, bulge.crease);
+        }
+        for (uint32_t row = 0; row < rowOfSheet; ++row) {
+            for (uint32_t column = 5; column < 8; ++column) {
+                sheets.start.panels[0].positions[at(row, column)].y += bulge.toTheBack * (column == 6 ? 1.0 : 0.7);
+            }
+        }
+        sheets.begin();
+        const Stepped stepped = stepAndCheck(sheets, 30);
+        EXPECT((stepped.last.stitchesClosing == 0), "it is shut");
+        EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+        EXPECT((standsOutToTheBack(sheets) * bulge.foldsBy > 0.5_cm), "it stands out the way it should");
+    }
+}
+
 TEST_CASE("A tuck across flat cloth that hangs, and that its weight holds flat, folds and shuts",
           "[protection][flat]") {
+    struct Hangs {
+        double weight;  // g/m²
+        uint32_t wide;  // cm
+    };
+    const Hangs each = GENERATE(Hangs{200.0, 4}, Hangs{50.0, 6}, Hangs{200.0, 6}, Hangs{600.0, 6}, Hangs{1000.0, 4}, Hangs{1000.0, 6});
+    CAPTURE(each.weight, each.wide);
     Sheet hangs = flatSheet();
     hangs.lies = Lies::Upright;
+    hangs.weight = each.weight;
     Sheets sheets({hangs}, Laid::Exactly);
     sheets.environment.ground.enabled = false;
     for (uint32_t column = 3; column < 9; ++column) {
-        sheets.restShape.stitches.push_back({.panelA = 0, .pointA = at(4, column), .panelB = 0, .pointB = at(8, column), .seam = {}});
+        sheets.restShape.stitches.push_back(
+            {.panelA = 0, .pointA = at(4, column), .panelB = 0, .pointB = at(4 + each.wide, column), .seam = {}});
     }
     sheets.begin();
     for (uint32_t column = 0; column < rowOfSheet; ++column) {
