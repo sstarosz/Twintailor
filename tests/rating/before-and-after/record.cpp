@@ -73,7 +73,7 @@ Made tuck(double weight, double stiffness, double spacing = 1.0, bool shiftFromC
     for (uint32_t c = 3 * per; c <= 8 * per; ++c) sheets.restShape.stitches.push_back({.panelA = 0, .pointA = 4 * per * row + c, .panelB = 0, .pointB = 10 * per * row + c, .seam = {}});
     Made m = fromSheets(std::move(sheets), {{"hanging cloth", teal}}, {weight}); m.air.ground.enabled = false;
     for (uint32_t c = 0; c < row; ++c) m.pins.push_back({m.rest.panels[0].id, 12 * per * row + c});
-    m.steps = 180; return m;
+    m.steps = 300; return m;
 }
 Made gathers(double strip, bool stiff, double spacing = 1.0, double high = 14.0, bool pinned = true) {
     Fabric band{}; if (stiff) { band.stretchWarp = 0.01; band.stretchWeft = 0.02; band.stretchBias = 0.012; band.stiffnessWarp = band.stiffnessWeft = 100; }
@@ -124,6 +124,26 @@ Made carried(double friction) {
                      {12, 12, 1, soft(150, 3, 0.1, friction), flatAt(1.1, -18, -6, 3), {"carried cloth", coral}}});
     m.air.ground.enabled = false; m.air.gravity = {}; m.steps = 150; return m;
 }
+Made slope(double degrees) {  // a sheet on a sheet that leans and does not move
+    const double a = degrees * std::numbers::pi / 180; const auto leans = [a](Vec3 q) { return Vec3{q.x * std::cos(a) + q.y * std::sin(a), 12 - q.x * std::sin(a) + q.y * std::cos(a), q.z}; };
+    Made m = pieces({{34, 16, 1, soft(200, 20), [=](Vec2 q) { return leans({q.x - 17, 0, q.y - 8}); }, {"slope", grey}, {}, Mobility::Frozen},
+                     {10, 10, 1, soft(), [=](Vec2 q) { return leans({q.x - 14.3, 0.1, q.y - 5.2}); }, {"sheet", coral}}});
+    m.steps = 120; return m;
+}
+Made overAPost(double longer) {  // a strip that hangs over a round bar, on one side much longer
+    const double bar = 4, on = 4.1, half = std::numbers::pi; const auto around = [](double s, double r, double z) { return Vec3{r * std::sin(s / r), 30 + r * std::cos(s / r), z}; };
+    Made m = pieces({{1.96 * half * bar, 8, 0.5, soft(), [=](Vec2 q) { return around(q.x - 0.98 * half * bar, bar, q.y - 4); }, {"fixed bar", grey}, {}, Mobility::Frozen},
+                     {5 + half * on + longer, 4, 1, soft(), [=](Vec2 q) { const double s = q.x - 5 - half * on / 2; return std::abs(s) < half * on / 2 ? around(s, on, q.y - 2) : Vec3{std::copysign(on, s), 30 - std::abs(s) + half * on / 2, q.y - 2}; }, {"strip", coral}}});
+    m.steps = 120; return m;
+}
+Made band() {  // a tight ring of jersey on a post, which nothing but friction holds
+    const double post = 4, on = 4.1, wide = 2 * std::numbers::pi * on / 1.03;
+    const auto around = [](double turn, double r, double y) { return Vec3{r * std::sin(turn), y, r * std::cos(turn)}; };
+    Fabric jersey{.weight = 2000, .stretchWarp = 50, .stretchWeft = 50, .stretchBias = 10};
+    Made m = pieces({{1.99 * std::numbers::pi * post, 20, 0.5, soft(), [=](Vec2 q) { return around(q.x / post, post, q.y); }, {"fixed post", grey}, {}, Mobility::Frozen},
+                     {wide, 4, 0.5, jersey, [=](Vec2 q) { return around(2 * std::numbers::pi * q.x / wide + 0.3, on, 13 + q.y); }, {"waistband", coral}}}, {{1, 3, 1, 1}});
+    m.steps = 90; return m;
+}
 Made skirt() {  // a tube: a waistband ring with a gathered skirt ring of two layers
     const double round = 24, outer = 40, inner = 30; 
     const auto ring = [](double around, double wide, double r, double top) { return [=](Vec2 q) { const double a = 2 * std::numbers::pi * q.x / wide; (void)around; return Vec3{r * std::cos(a), top + q.y, -r * std::sin(a)}; }; };
@@ -141,7 +161,8 @@ const std::map<std::string, std::function<Made()>> scenes{
     {"gather-18-fine", [] { return gathers(18, false, 0.5); }}, {"gather-free", [] { return gathers(18, false, 1, 8, false); }},
     {"seam-fold", [] { return seamFold(5, 0); }}, {"seam-fold-front", [] { return seamFold(5, -60); }}, {"seam-fold-back", [] { return seamFold(5, 60); }}, {"seam-fold-stiffer", [] { return seamFold(50, 0); }}, {"seam-fold-500", [] { return seamFold(500, 0); }},
     {"collide", collide}, {"slide", slide}, {"pile", [] { return pile(false); }}, {"pile-thick", [] { return pile(true); }}, {"over-a-bar", overABar},
-    {"carried", [] { return carried(0.35); }}, {"skirt", skirt}};
+    {"carried", [] { return carried(0.35); }}, {"skirt", skirt},
+    {"gather-24-fine", [] { return gathers(24, false, 0.5); }}, {"slope-hold", [] { return slope(17); }}, {"slope-slide", [] { return slope(28); }}, {"over-a-post", [] { return overAPost(20); }}, {"band-on-a-post", band}};
 
 // ---- what is told of a frame, worked out here from where the particles are, with no code of the solver
 struct Flat { std::vector<Vec3> at; std::vector<std::array<uint32_t, 3>> triangles; std::vector<uint32_t> first; };
