@@ -43,16 +43,21 @@ struct ClothRestShape {
                            const ClothRestShape&) = default;
 };
 
+// Friction between cloth and a surface is the root of the fabric's times the surface's, as between two fabrics
+// (ClothContact::friction): on a surface as rough as the fabric itself it is the fabric's own number.
+inline constexpr double usualFriction = Fabric{}.friction;
+
 struct Ground {
     bool enabled = true;
     double height = 0.0_cm;
+    double friction = usualFriction;
     double clearance = 0.3_cm;
 };
 
 struct Collider {
     Shared<sim::DistanceField> geometry;
     bool enabled = true;
-    double friction = 0.5;
+    double friction = usualFriction;
     double clearance = 0.3_cm;
 };
 

@@ -19,11 +19,29 @@ using namespace twintailor::cloth::tests;
 
 namespace {
 
+constexpr double weight = 981.0_cm_per_s2;
+
 Collider colliderOf(const BodySurface& surface) { return {.geometry = sim::bodyFrom(surface).field}; }
 
 BodySurface ball(Vec3 middle,
                  double radius) {
     return twintailor::tests::limb(middle, middle, radius, radius, 48);
+}
+
+// A box with its sides along the axes.
+BodySurface box(Vec3 low,
+                Vec3 high) {
+    BodySurface surface;
+    for (const double x : {low.x, high.x}) {
+        for (const double y : {low.y, high.y}) {
+            for (const double z : {low.z, high.z}) {
+                surface.points.push_back({x, y, z});
+            }
+        }
+    }
+    surface.triangles = {{0, 1, 3}, {0, 3, 2}, {4, 6, 7}, {4, 7, 5}, {0, 4, 5}, {0, 5, 1},
+                         {2, 3, 7}, {2, 7, 6}, {0, 2, 6}, {0, 6, 4}, {1, 5, 7}, {1, 7, 3}};
+    return surface;
 }
 
 // Two arms along x, side by side, with so much room between them, its middle at z = 0.
@@ -118,6 +136,34 @@ TEST_CASE("Three layers between two parts of the body lie still, however little 
         CHECK(crossings(three) == 0);
         for (std::size_t sheet = 0; sheet < 3; ++sheet) {
             CHECK(nearestToSkin(three, sheet) > 0.0);
+        }
+    }
+}
+
+TEST_CASE("Cloth slides down the body and the floor as the friction of both lets it",
+          "[body][friction]") {
+    constexpr double ofFabric = 0.35, seconds = 0.5;
+    for (const double ofSurface : {0.1, 0.5}) {
+        const double friction = std::sqrt(ofFabric * ofSurface);
+        for (const double degrees : {10.0, 15.0, 21.0, 30.0}) {
+            for (const bool onFloor : {false, true}) {
+                CAPTURE(ofSurface, degrees, onFloor);
+                const double slope = degrees * std::numbers::pi / 180.0;
+                Sheets one({{.height = 0.3_cm, .friction = ofFabric}});
+                one.environment.gravity = {weight * std::sin(slope), -weight * std::cos(slope), 0};
+                one.environment.air.density = 0.0;
+                one.environment.ground.enabled = onFloor;
+                one.environment.ground.friction = ofSurface;
+                if (!onFloor) {
+                    one.environment.colliders = {colliderOf(box({-20, -12, -20}, {120, 0, 40}))};
+                    one.environment.colliders[0].friction = ofSurface;
+                }
+                one.begin();
+                const double began = one.at(0)[0].x;
+                one.step(30);
+                const double right = std::max(0.0, weight * (std::sin(slope) - friction * std::cos(slope))) * seconds * seconds / 2.0;
+                CHECK(std::abs(one.at(0)[0].x - began - right) < 0.15_cm);
+            }
         }
     }
 }

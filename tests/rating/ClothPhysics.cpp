@@ -265,6 +265,8 @@ public:
             into.stitches.push_back({into.panels[s.panelA] + s.pointA, into.panels[s.panelB] + s.pointB});
         }
         m_environment.ground.enabled = setup.ground;
+        // The floor and the body are as rough as the cloth, so friction is what the question says of its fabric.
+        m_environment.ground.friction = into.fabrics.empty() ? cloth::usualFriction : into.fabrics.front().first.friction;
         if (setup.inEmptySpace) {
             m_environment.gravity = {};
             m_environment.air.density = 0.0;
@@ -403,7 +405,8 @@ public:
     const sim::Body& body() const { return m_body; }
     void setBody(sim::Body body) {
         m_body = std::move(body);
-        m_environment.colliders = {cloth::Collider{.geometry = m_body.field, .clearance = m_body.leastClothDistance}};
+        m_environment.colliders = {
+            cloth::Collider{.geometry = m_body.field, .friction = m_environment.ground.friction, .clearance = m_body.leastClothDistance}};
         if (m_now) {
             m_world.apply({m_now->restShape, m_environment});
         }

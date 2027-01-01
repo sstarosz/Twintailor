@@ -981,7 +981,8 @@ Vec3 alongPlane(Vec3 vector,
     return vector - normal * dot(vector, normal);
 }
 
-// Friction pulls each particle back to where it grips with its fabric's friction times what presses it on now, and
+// Friction pulls each particle back to where it grips with the friction between its fabric and the plane's surface times what
+// presses it on now, and
 // with less while it is nearer than `gives` to there. `positions` and `moves` are where the solve puts the particles.
 // One that a thread draws slides: two ends on opposite sides of an arm are pressed onto it by their own thread, and
 // friction would keep them there. Without it they go round the arm to each other.
@@ -997,7 +998,7 @@ bool gripsChange(std::span<HeldOnPlane> heldInOut,
     bool changed = false;
     for (HeldOnPlane& held : heldInOut) {
         const double far = length(alongPlane(positions[held.particle] + moves[held.particle] - held.gripsAt, held.plane.normal));
-        const double friction = drawn[held.particle] != 0 ? 0.0 : frictions[held.particle];
+        const double friction = drawn[held.particle] != 0 ? 0.0 : std::sqrt(frictions[held.particle] * held.plane.friction);
         const double grip = friction * held.pressing() / std::max(far, gives);
         changed = changed || std::abs(grip - held.grip) * far * inverseMasses[held.particle] > tolerance;
         held.grip = grip;
@@ -1038,7 +1039,7 @@ Plane nearestPlane(Vec3 position,
     Plane nearest;
     if (floorInReach && position.y - floorLevel < over) {
         over = position.y - floorLevel;
-        nearest = {.normal = {0, 1, 0}, .level = floorLevel};
+        nearest = {.normal = {0, 1, 0}, .level = floorLevel, .friction = environment.ground.friction};
     }
     for (const Collider& collider : environment.colliders) {
         if (!collider.enabled || !collider.geometry) {
@@ -1048,7 +1049,9 @@ Plane nearestPlane(Vec3 position,
         if (skin.distance - collider.clearance >= over) {
             continue;
         }
-        Plane plane{.normal = skin.outward, .level = dot(skin.outward, position) - skin.distance + collider.clearance};
+        Plane plane{.normal = skin.outward,
+                    .level = dot(skin.outward, position) - skin.distance + collider.clearance,
+                    .friction = collider.friction};
         // The room is divided: where another part of the skin faces this one, as an arm does that lies on the side, cloth keeps
         // a quarter of the room from each, if that is less than it keeps from skin elsewhere. Half of the room is left for it,
         // and for what it is worn with: several layers that all had to be in the middle would have no room there.
