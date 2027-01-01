@@ -17,7 +17,9 @@ for pictures. The times of a step need a free computer.
 - `squeezesToFold` twice as fast: heavy tucks shut later.
 - All threads of a tuck wait together, or only those with near ends: no better. A taut thread that pushes the crest: worse.
 - Sliding along the planes in Protection, instead of a shorter way: no gain that could be measured.
-- Against the sway of 24 cm on 12 cm at 0.5 cm: more iterations and rounds, a softer and a stiffer push, smaller steps, contacts
-  looked up more often.
+- A thread that lets go for as long as it meets its own fold: the cloth falls, waves and is caught again.
+
+**What made gathers sway**, after ten cures that did not help: two sides of triangles half a centimetre apart were taken to touch
+(`NearCloth::faceUnder`). Found by listing each pair that presses with how far its two places really are apart.
 
 What is left open is in docs/known-limits.md, under the cloth solver.
