@@ -4133,13 +4133,6 @@ void SimulationWorld::keepClothFromCloth(int p,
                                          Diagnostics& stepInOut) {
     const double seconds = settings.deltaTime / parts;
     const double mayBeOff = settings.shareOfRoomTaken * settings.clothSeenBeyondThickness / 2.0;
-    for (JoinedPanels& cloth : m_cloths) {
-        const std::span<const Vec3> from = asPartBegan(cloth, p);
-        cloth.wayOfPartAsSolved.resize(from.size());
-        for (std::size_t k = 0; k < from.size(); ++k) {
-            cloth.wayOfPartAsSolved[k] = cloth.positions[k] + cloth.stretch.moves[k] - from[k];
-        }
-    }
     m_unmovedStand.resize(m_unmovedSurfaces.size());
     bool held = false;
     MovesShortened shortened;
@@ -4147,12 +4140,12 @@ void SimulationWorld::keepClothFromCloth(int p,
         m_moving.clear();
         for (JoinedPanels& cloth : m_cloths) {
             const std::span<const Vec3> from = asPartBegan(cloth, p);
-            cloth.wayOfPart = cloth.wayOfPartAsSolved;
+            cloth.wayOfPart.resize(from.size());
             cloth.farFromSearched.resize(from.size());
             for (std::size_t k = 0; k < from.size(); ++k) {
-                if (const double far = length(cloth.wayOfPart[k]); held && far > mayBeOff) {
-                    cloth.wayOfPart[k] = cloth.wayOfPart[k] * (mayBeOff / far);
-                }
+                const Vec3 asSolved = cloth.positions[k] + cloth.stretch.moves[k] - from[k];
+                const double far = held ? length(asSolved) : 0.0;
+                cloth.wayOfPart[k] = far > mayBeOff ? asSolved * (mayBeOff / far) : asSolved;
                 cloth.farFromSearched[k] = length(from[k] - cloth.positionsAsSearched[k]);
             }
             // A push may take cloth farther than the search looked: once the ways are held to that, they are only shortened.
@@ -4197,10 +4190,11 @@ void SimulationWorld::keepClothFromCloth(int p,
     };
     if (held) {
         for (JoinedPanels& cloth : m_cloths) {
+            const std::span<const Vec3> from = asPartBegan(cloth, p);
             for (std::size_t k = 0; k < cloth.positions.size(); ++k) {
+                const Vec3 asSolved = cloth.positions[k] - from[k];
                 arrive(cloth, k);
                 // What the search could not look at is a part of the way that is still to go, and not a push: the speed stays.
-                const Vec3 asSolved = cloth.wayOfPartAsSolved[k];
                 const double far = length(asSolved);
                 cloth.velocities[k] = cloth.velocities[k] + asSolved * (std::max(0.0, 1.0 - mayBeOff / std::max(far, mayBeOff)) / seconds);
             }

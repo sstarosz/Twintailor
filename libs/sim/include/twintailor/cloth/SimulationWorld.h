@@ -630,7 +630,6 @@ struct JoinedPanels {
     std::vector<Vec3> movesUntilNextSearch;  // as its speed and its weight let foresee when cloth near it was looked for
     std::vector<Vec3> positionsAsPartBegan;  // swapped with the positions as a later part of a step begins
     std::vector<Vec3> wayOfPart;             // cm, from where a part began to where it is to end, for Protection
-    std::vector<Vec3> wayOfPartAsSolved;     // before Protection shortened it
     std::vector<Vec3> positionsAsSearched;   // where the particles were when cloth near them was looked for
     std::vector<double> farFromSearched;     // cm, as a part begins
     std::vector<Vec3> midPositions, midVelocities;
