@@ -1028,57 +1028,77 @@ bool planesHoldMore(std::vector<HeldOnPlane>& heldInOut,
     return heldInOut.size() != before;
 }
 
-// The plane of the floor or of the avatar's skin, whichever a point is nearer to, if one is within `reach`.
-// O(1), with one look into the avatar's distances, and two more for a point near the skin.
-Plane nearestPlane(Vec3 position,
-                   const Environment& environment,
-                   bool floorInReach,
-                   double reach) {
-    const double floorLevel = environment.ground.height + environment.ground.clearance;
-    double over = reach;
-    Plane nearest;
-    if (floorInReach && position.y - floorLevel < over) {
-        over = position.y - floorLevel;
-        nearest = {.normal = {0, 1, 0}, .level = floorLevel, .friction = environment.ground.friction};
+// What cloth may not go through, as it is seen from a point: the floor, or the nearest skin of one body.
+struct SeenSurface {
+    double distance = std::numeric_limits<double>::infinity();  // under 0 inside
+    Vec3 outward{0, 1, 0};
+    double clearance = 0.0_cm;
+    double friction = 0.0;
+};
+
+// Calls `see` for the floor and for each body whose skin is known there: farther than the band nobody knows where it is.
+// O(1), with one look into the distances of each body.
+template <class See>
+void eachSurfaceSeen(Vec3 from,
+                     const Environment& environment,
+                     bool floorInReach,
+                     See&& see) {
+    if (floorInReach) {
+        const Ground& floor = environment.ground;
+        see(SeenSurface{.distance = from.y - floor.height, .clearance = floor.clearance, .friction = floor.friction});
     }
     for (const Collider& collider : environment.colliders) {
         if (!collider.enabled || !collider.geometry) {
             continue;
         }
-        const sim::Contact skin = collider.geometry->contact(position);
-        if (skin.distance - collider.clearance >= over || skin.distance >= collider.geometry->band()) {
-            continue;  // farther than the band nobody knows where the skin is
-        }
-        Plane plane{.normal = skin.outward,
-                    .level = dot(skin.outward, position) - skin.distance + collider.clearance,
-                    .friction = collider.friction};
-        // The room is divided: where another part of the skin faces this one, as an arm does that lies on the side, cloth keeps
-        // a quarter of the room from each, if that is less than it keeps from skin elsewhere. Half of the room is left for it,
-        // and for what it is worn with: several layers that all had to be in the middle would have no room there.
-        // The two planes are the same from whichever of the two the particle is nearer to. The skin across is looked for from
-        // two places, as from too far out it may be asked from behind, through a finger. A particle inside is brought out first.
-        const Vec3 onSkin = position - skin.outward * skin.distance;
-        for (double out = collider.clearance;
-             std::abs(skin.distance - collider.clearance) <= collider.clearance && out <= 2.0 * collider.clearance;
-             out += collider.clearance) {
-            const Vec3 from = onSkin + skin.outward * out;
-            const sim::Contact across = collider.geometry->contact(from);
-            if (across.distance < out && dot(across.outward, skin.outward) < 0.0) {
-                plane.normal = normalized(skin.outward - across.outward);
-                const double begins = dot(plane.normal, onSkin);
-                const double ends = dot(plane.normal, from - across.outward * across.distance);
-                const double kept = std::min(collider.clearance, std::max(0.0, ends - begins) / 4.0);
-                plane.level = begins + kept;
-                plane.most = std::max(plane.level, ends - kept);
-                break;
-            }
-        }
-        if (const double overThis = dot(plane.normal, position) - plane.level; overThis < over) {
-            over = overThis;
-            nearest = plane;
+        if (const sim::Contact skin = collider.geometry->contact(from); skin.distance < collider.geometry->band()) {
+            see(SeenSurface{skin.distance, skin.outward, collider.clearance, collider.friction});
         }
     }
-    return nearest;
+}
+
+// The plane of the floor or of a body's skin, whichever a point is nearer to, if one is within `reach`.
+// O(1), with one look at each surface, and two more for a point near one.
+Plane nearestPlane(Vec3 position,
+                   const Environment& environment,
+                   bool floorInReach,
+                   double reach) {
+    SeenSurface nearest;
+    eachSurfaceSeen(position, environment, floorInReach, [&](const SeenSurface& seen) {
+        nearest = seen.distance - seen.clearance < nearest.distance - nearest.clearance ? seen : nearest;
+    });
+    const double clearance = nearest.clearance;
+    if (!(nearest.distance - clearance < reach)) {
+        return {};
+    }
+    const Vec3 onSkin = position - nearest.outward * nearest.distance;
+    Plane plane{.normal = nearest.outward,
+                .level = dot(nearest.outward, onSkin) + clearance,
+                .friction = nearest.friction,
+                .frictionAcross = nearest.friction};
+    // The room is divided: where another surface faces this one, as an arm does that lies on the side, or the floor under a
+    // heel, cloth keeps a quarter of the room from each, if that is less than it keeps from it elsewhere. Half of the room is
+    // left for it, and for what it is worn with: several layers that all had to be in the middle would have no room there.
+    // The two planes are the same from whichever of the two the particle is nearer to. The one across is looked for from two
+    // places, as from too far out it may be asked from behind, through a finger. A particle inside is brought out first.
+    for (double out = clearance; std::abs(nearest.distance - clearance) <= clearance && out <= 2.0 * clearance && !plane.betweenSkins();
+         out += clearance) {
+        const Vec3 from = onSkin + nearest.outward * out;
+        SeenSurface across{.distance = out};
+        eachSurfaceSeen(from, environment, floorInReach, [&](const SeenSurface& seen) {
+            across = seen.distance < across.distance && dot(seen.outward, nearest.outward) < 0.0 ? seen : across;
+        });
+        if (across.distance < out) {
+            plane.normal = normalized(nearest.outward - across.outward);
+            const double begins = dot(plane.normal, onSkin);
+            const double ends = dot(plane.normal, from - across.outward * across.distance);
+            const double quarter = std::max(0.0, ends - begins) / 4.0;
+            plane.level = begins + std::min(clearance, quarter);
+            plane.most = std::max(plane.level, ends - std::min(across.clearance, quarter));
+            plane.frictionAcross = across.friction;
+        }
+    }
+    return dot(plane.normal, position) - plane.level < reach ? plane : Plane{};
 }
 
 // A hand does not take cloth into the floor or the avatar: where it would, its particle stays on the plane, and goes

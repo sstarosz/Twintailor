@@ -140,6 +140,43 @@ TEST_CASE("Three layers between two parts of the body lie still, however little 
     }
 }
 
+TEST_CASE("Three layers between two bodies, or between a body and the floor, lie still too",
+          "[body]") {
+    constexpr double radius = 4.0_cm;
+    const auto arm = [](double height, double z) {
+        return colliderOf(twintailor::tests::limb({-10, height, z}, {30, height, z}, radius, radius, 48));
+    };
+    for (const double room : {0.8_cm, 0.5_cm}) {
+        for (const bool overTheFloor : {false, true}) {
+            CAPTURE(room, overTheFloor);
+            std::vector<Sheet> sheets;
+            for (const double off : {-0.1_cm, 0.0_cm, 0.1_cm}) {
+                sheets.push_back(overTheFloor ? Sheet{.height = room / 2.0 + off}
+                                              : Sheet{.height = 90.0_cm, .moved = {0.0, off}, .lies = Lies::Upright});
+            }
+            Sheets three(sheets, Laid::Exactly);
+            three.environment.ground.enabled = overTheFloor;
+            if (overTheFloor) {
+                three.environment.colliders = {arm(room + radius, 10.0_cm)};
+            } else {
+                three.environment.colliders = {arm(100.0_cm, radius + room / 2.0), arm(100.0_cm, -radius - room / 2.0)};
+            }
+            three.begin();
+            for (std::size_t sheet = 0; sheet < 3 && !overTheFloor; ++sheet) {
+                pinTheTop(three, sheet);
+            }
+            const Diagnostics last = three.step(40);
+            CHECK(last.partsWithPressureUnsettled == 0);
+            CHECK(last.largestMove < 0.005_cm);
+            CHECK(crossings(three) == 0);
+            for (std::size_t sheet = 0; sheet < 3; ++sheet) {
+                CHECK(nearestToSkin(three, sheet) > 0.0);
+                CHECK((!overTheFloor || std::ranges::min(three.at(sheet), {}, &Vec3::y).y > 0.0));
+            }
+        }
+    }
+}
+
 TEST_CASE("Cloth slides down the body and the floor as the friction of both lets it",
           "[body][friction]") {
     constexpr double ofFabric = 0.35, seconds = 0.5;
