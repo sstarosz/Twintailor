@@ -147,6 +147,10 @@ It becomes a set-up when its turn comes, and its line then goes.
 | A sheet of 20 cm held along its top, a corner led 28 to 100 cm away in a second and let go | it falls back and hangs at its own length; today it stays drawn out, still, at particles of 0.9 to 2 cm | the changelog of 0.3, 24 December 2026 |
 | A tube sewn round an arm and a side that meet at a sharp angle, its lower corner drawn into the angle by its seams | no edge longer by more than 15 % once it rests; on the avatar's armpits up to 30 % | a test of a T-shirt that is gone, 27 December 2026 |
 | A strip with creases of 180 degrees at its upper edge that open to 0 towards its lower one, sewn to a band held still | its folds lie shut at the band and fan out evenly below, and it hangs still | a test of a skirt that is gone, 27 December 2026 |
+| A sheet slides down a slope that is rougher or smoother than itself, as the floor and as a body | the friction between two surfaces is the root of the one times the other | friction with the avatar, 1 January 2027 |
+| Three layers hang between two arms, 8, 5 and 3 mm apart | they lie still in their order; today there are at most two in a set-up | cloth against the avatar, 1 January 2027 |
+| Two layers start 1, 2, 4 and 7 cm in a ball | both come out, neither through the other | cloth against the avatar, 1 January 2027 |
+| A sheet flies past a ball, 4 to 5 cm beside it, at 10 and 20 m/s | it goes on as if there were no ball | cloth against the avatar, 1 January 2027 |
 
 ## What it does not say
 

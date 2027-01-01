@@ -728,6 +728,18 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   - Two places grip each other until one of them comes to the next triangle's side; of two sides that cross each other, the grip starts
     anew there.
   - Two sheets that slide over each other lose about 3 % more speed than they should.
+- Cloth grips the floor and the avatar the same way, with the friction of both. The avatar and the floor are as rough as cotton (0.35)
+  and nobody can set it yet, so silk (0.2) slides with 0.26 on them and jersey (0.4) with 0.37.
+- The avatar keeps the cloth's particles out, and not what is straight between them: the edge of a box stands out of the cloth by up
+  to 4 mm with 2 cm between particles, a rod 1 cm thick shows through, and a tip 2 cm thick pokes through a sheet. Finer particles
+  help. To keep points of the triangles off the skin as well was tried: the skin's distances, known every 1 cm, are too coarse
+  for such thin shapes, and the cloth shook or was thrown off. It takes the avatar's own points and edges against the cloth.
+- Where two parts of the skin leave less than 1.2 cm between them, cloth keeps a quarter of that room from each of them, and fabrics
+  there are as thin as five layers need. Where the two parts go into each other there is no room at all, and the layers share one place.
+- Cloth that starts in the avatar comes out with the speed it is brought out at, so on a ball or a rod it swings a little longer.
+- Cloth on an arm that is lifted slips on it by up to 1 cm in 15: where it grips does not go along with the arm.
+- A sleeve whose two edges start exactly beside each other, on another sleeve, closes slowly: up to several seconds for a step, most
+  of it in keeping cloth from going through cloth.
 - Cloth that flies at cloth at 4 m a second hands on all but 1 or 2 % of what it had; the rest is lost where its way is cut short so that
   it does not go through.
 - Cloth that turns freely slows down by itself: once round in 1.3 s, it turns 16 % more slowly after 2 s. The time steps take it,
