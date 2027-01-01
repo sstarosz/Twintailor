@@ -254,7 +254,9 @@ std::size_t beginFolds(JoinedPanels& cloth,
         const double squeezed = std::max(0.0, stitch.flatFor - settings.bendsAloneFor) * settings.squeezesToFold;
         // Squeezed as far as it is to be it goes on as it leans: its weight may hold it short of foldBegun for good.
         const bool leansFarEnough = creased == 0.0 && std::abs(turned) > settings.foldLeans && 1.0 - squeezed <= settings.squeezedToFold;
-        if (all == 0.0 || leansFarEnough || turned * stitch.foldsTo >= settings.foldBegun || std::abs(turned) >= settings.foldAsCut) {
+        // Cloth that lies between the two points is turned on until all of it is on one side of the thread.
+        const bool goesOnByItself = !stitch.foldIsCaught && (leansFarEnough || turned * stitch.foldsTo >= settings.foldBegun);
+        if (all == 0.0 || goesOnByItself || std::abs(turned) >= settings.foldAsCut) {
             continue;
         }
         // Its creases turn it by a part of that already.
@@ -1731,7 +1733,8 @@ bool goesThrough(Vec3 p,
 
 // Cloth that is sewn to itself folds away between the two points. Where it folds in several places at once, some of it
 // comes to lie between them: then a thread that pulls on holds it there, and the harder it pulls the less the cloth can
-// slip out. So such a thread lets go, until its own weight, its bending and what it lies on have taken the cloth out.
+// slip out. So such a thread is drawn in slowly (SolverSettings::seamClosesOverItsFold), and the fold goes on turning to one
+// side (beginFolds). It does not let go: the cloth would fall, wave round the thread, and be caught again.
 // Other cloth does not stop a thread: it is not of the fold, and would be waited for in vain.
 // O(open stitches x triangles of their folds).
 std::size_t findCaught(JoinedPanels& cloth) {
@@ -1767,17 +1770,11 @@ void drawThreads(JoinedPanels& cloth,
         const double apart = length(between);
         const double mostPull = stitch.mostPull * settings.seamStretchesAtMost;
         const double mostLonger = mostPull / stitch.stiffness;
-        if (stitch.foldIsCaught) {
-            stitch.threadLength = apart;
-            stitch.pull = {};
-            stitch.drawnInWhole = false;
-            stitch.holdsAlong = stitch.holdsAcross = 0.0;
-            continue;
-        }
         if (stitch.threadLength > 0.0 || apart > mostLonger) {
             stitch.fromAToB = apart > 0.0 ? between * (1.0 / apart) : Vec3{0, 1, 0};
             const double comesTogether = dot(stitch.fromAToB, cloth.velocities[stitch.a] - cloth.velocities[stitch.b]);
-            const double speed = std::max(settings.seamClosesAt, comesTogether + settings.seamGathers * seconds);
+            const double speed = stitch.foldIsCaught ? settings.seamClosesOverItsFold
+                                                     : std::max(settings.seamClosesAt, comesTogether + settings.seamGathers * seconds);
             const double drawnIn = std::max(0.0, std::min(stitch.threadLength, apart) - speed * seconds);
             // As they go already they come nearer by themselves: the thread pulls for the rest.
             stitch.threadLength = std::max({drawnIn, apart - std::max(comesTogether, 0.0) * seconds - mostLonger,

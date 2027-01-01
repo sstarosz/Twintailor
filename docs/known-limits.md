@@ -708,14 +708,10 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   - Hold changes nothing about a fold yet. A box of soft cloth sewn from flat walls ends crumpled at a corner: its walls go
     through themselves while they are drawn together, and nothing stops cloth from doing so yet. So does cloth that the hand
     snatches away while its seam closes.
-  - Cloth caught in its own fold while a seam closes comes free by itself, but for the limpest of all (a five-hundredth of a
-    cotton's stiffness), chiefly where it is sewn to cloth a hundred times as stiff: there about 1 of 10 starts leaves a stitch open
-    for good, and the others can take 2 to 3 seconds.
+  - Cloth that lies in its own fold while a seam closes slows the seam down: cloth of a five-hundredth of a cotton's stiffness takes
+    up to 2 seconds, and about 1 start in 4 more than one.
   - An edge gathered onto a shorter one is taken up along the seam itself, over 2 cm: the folds right at the seam are finer than the
     particles show, and the cloth there is drawn smaller than it was cut. Farther down it is as it was cut.
-  - Twice as much cloth gathered at particles 0.5 cm apart does not come to rest: folds and seam press on each other in some forty
-    places, the solver stops at Most iterations in nearly every step, and the lower edge goes on swaying by about 10 cm a second. At
-    1 cm it rests. More iterations or rounds, a softer or stiffer push and smaller steps did not cure it.
   - A seam that starts straight through the middle of an arm, to a few millimetres, can stay there, its two sides pressed on the
     arm. Pull one side a little by hand.
   - While a garment is being sewn on an avatar, and until it hangs still, the solver stops at Most iterations in many steps: those

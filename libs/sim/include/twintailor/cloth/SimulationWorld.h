@@ -129,6 +129,8 @@ struct SolverSettings {
     // second.
     double seamClosesAt = 25.0_cm_per_s;
     double seamGathers = 1000.0_cm_per_s2;
+    // The speed while cloth of the fold that the thread closes lies between its ends (findCaught).
+    double seamClosesOverItsFold = 3.0_cm_per_s;
     // Its thread pulls no harder than would stretch the softer of the two cloths by this part of its length. Where that
     // does not bring the sides together the seam stays open, and goes on pulling.
     double seamStretchesAtMost = 0.5;
@@ -230,7 +232,7 @@ struct Diagnostics {
     std::size_t squeezed = 0;         // particles held between two parts of the skin after the step (Plane::squeezed)
     std::size_t stitchesClosing = 0;  // whose thread pulls, after the step
     std::size_t foldsToBegin = 0;     // of those closing: between them the cloth lies flat still (SolverSettings::foldAsCut)
-    std::size_t foldsCaught = 0;      // of those closing: the cloth of their own fold lies between them, and they wait for it
+    std::size_t foldsCaught = 0;      // of those closing: the cloth of their own fold lies between them, and they close slowly
     std::size_t stitchesWaiting = 0;  // between cloth that nothing moves
     std::size_t stitchesShut = 0;     // whose particles are one: nothing of the step is for them
     // Of those closing: near enough to shut, and open because cloth would go through cloth as their two particles become one.
