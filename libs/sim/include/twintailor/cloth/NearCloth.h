@@ -14,6 +14,8 @@
 
 namespace twintailor::cloth {
 
+class CrossedCloth;
+
 struct ClothSurface {
     std::span<const Vec3> positions;                                  // of its particles
     std::span<const std::array<uint32_t, 3>> triangles;               // by their particles
@@ -110,6 +112,18 @@ public:
     const std::vector<NearPair>& pairs() const { return m_pairs; }
     // Every pair that is as near as those of pairs(), by the true distance between the two. O(1).
     const std::vector<PairToProtect>& pairsToProtect() const { return m_pairsToProtect; }
+    // All triangles that may go through each other by the next search: those whose boxes met, each two once, in cloth that
+    // lies open too.
+    struct TriangleOf {
+        uint32_t surface = 0, triangle = 0;
+    };
+    std::size_t trianglesThatMeet() const { return m_met.size(); }
+    std::array<TriangleOf, 2> meeting(std::size_t which) const {
+        const Item &one = m_items[m_met[which].one], &other = m_items[m_met[which].other];
+        return {{{one.surface, one.triangle}, {other.surface, other.triangle}}};
+    }
+    // Takes out of both lists the pairs that are to pass each other. O(pairs).
+    void leaveOutWhatPasses(const CrossedCloth& crossed);
     // Pairs that the boxes let through and that were measured.
     std::size_t measured() const { return m_measured; }
     std::size_t trianglesMet() const { return m_metOutsideOpenCloth; }                 // pairs of triangles whose boxes met

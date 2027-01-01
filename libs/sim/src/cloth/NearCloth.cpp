@@ -5,6 +5,8 @@
 #include <cmath>
 #include <numeric>
 
+#include "twintailor/cloth/CrossedCloth.h"
+
 namespace twintailor::cloth {
 
 namespace {
@@ -927,6 +929,19 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
         measureToProtect(m_items[first], m_items[second], beyondThickness);
     }
     done(Stage::Measuring);
+}
+
+void NearCloth::leaveOutWhatPasses(const CrossedCloth& crossed) {
+    std::erase_if(m_pairs, [&](const NearPair& pair) {
+        const std::span<const uint32_t> particles = pair.particles;
+        return crossed.pass(pair.surfaceA, particles.first(pair.particlesOfA()), pair.surfaceB,
+                            particles.subspan(pair.particlesOfA(), pair.particlesOfB()));
+    });
+    std::erase_if(m_pairsToProtect, [&](const PairToProtect& pair) {
+        const std::span<const uint32_t> particles = pair.particles;
+        const std::size_t ofA = pair.kind == PairToProtect::Kind::ParticleAndTriangle ? 1 : 2;
+        return crossed.pass(pair.surfaceA, particles.first(ofA), pair.surfaceB, particles.subspan(ofA));
+    });
 }
 
 }  // namespace twintailor::cloth

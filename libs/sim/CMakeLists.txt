@@ -16,6 +16,7 @@ twintailor_library(sim
         src/xpbd/Solver.cpp
         src/xpbd/Touching.cpp
         src/cloth/BuildScene.cpp
+        src/cloth/CrossedCloth.cpp
         src/cloth/Material.cpp
         src/cloth/NearCloth.cpp
         src/cloth/Protection.cpp
