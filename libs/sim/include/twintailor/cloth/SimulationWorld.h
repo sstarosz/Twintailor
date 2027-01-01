@@ -166,6 +166,10 @@ struct SolverSettings {
     // that cloth gives as far as the shorter edge is long, and less farther from it, until here (TriangleInGathers).
     // It is taken when the cloth is laid, not in a step.
     double gathersWithin = 2.0_cm;
+    // How wide such a fold is, from crest to crest. Cloth holds against being laid in folds: with its bending stiffness
+    // times (2 pi / width)² on each cm, the load a strip so long between its ends buckles under. Cotton hardly feels it; a
+    // stiff fabric stays as long as it was cut, and a stretchy one that it is sewn to gives instead.
+    double gatherWidth = 1.0_cm;
     // No cloth is flat to the last digit, and only so flat would it be squeezed in its plane and never fold. Its sides
     // beside such a seam are bent by this much to and fro, far too little to see: the squeeze makes folds of it.
     double gathersBegin = 1e-6_rad;
@@ -506,12 +510,14 @@ struct SeamSide {
 
 // A triangle beside a seam that sews a longer edge to a shorter one. The cloth that is too much there lies in folds far
 // finer than the particles can show: it gives when it is squeezed along the seam, down to as short as the other edge, and
-// holds nothing against that. Past that, and pulled longer than it was cut, it holds as any cloth does (giveInGathers).
+// holds against that only what it takes to bend it into those folds (SolverSettings::gatherWidth). Past that, and pulled
+// longer than it was cut, it holds as any cloth does (giveInGathers).
 struct TriangleInGathers {
     uint32_t triangle = 0;  // in JoinedPanels::triangles
     TriangleAtRest asCut{};
     double warp = 0.0, weft = 0.0;  // the way the seam runs, 1 long, along its threads
     double shortest = 1.0;          // of its length as cut, along that way
+    double foldsAt = 0.0;           // squeezed by this part of its length, its threads hold as hard as its folds do
 };
 
 // A panel among those it is joined to: where its points, triangles and sides begin, and its fabric.

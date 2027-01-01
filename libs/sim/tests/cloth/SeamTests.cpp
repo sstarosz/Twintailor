@@ -441,11 +441,12 @@ struct Waistband {
     Waistband(const Fabric& ofBand,
               double stripLength,
               double particleDistance,
-              AirAround air = AirAround::Still) {
+              AirAround air = AirAround::Still,
+              const Fabric& ofStrip = {}) {
         const PanelId band =
             document.add(Panel{.name = "band", .particleDistance = particleDistance, .fabric = document.add(ofBand)});
         const PanelId strip =
-            document.add(Panel{.name = "strip", .particleDistance = particleDistance, .fabric = document.add(Fabric{})});
+            document.add(Panel{.name = "strip", .particleDistance = particleDistance, .fabric = document.add(ofStrip)});
         const OpRef<Rect> above = document.add(band, Rect{.width = 12_cm, .height = 3_cm});
         const OpRef<Rect> below = document.add(strip, Rect{.width = Expr(stripLength), .height = 8_cm});
         document.add(Seam::between({band, above.bottom()}, {strip, below.top()}));
@@ -598,6 +599,79 @@ TEST_CASE("a strip that is gathered onto a waistband of cotton leaves it as long
         REQUIRE(std::abs(cloth.lowerEdgeOfStrip().length / strip - 1.0) < 0.02);
         // And no cloth is pulled longer than a twentieth anywhere for it.
         REQUIRE(cloth.longestSide() < 1.05);
+    }
+}
+
+// To lay canvas in folds of a centimetre takes (2 pi / 1 cm)² times its bending stiffness, 40 N on each metre: 0.8 N on the
+// 2 cm beside the seam. To stretch the whole band by 8 % takes 0.5 N. So the band gives, as an elastic does that a hand
+// draws out to a stiff piece while it is sewn, and the canvas stays as long as it was.
+TEST_CASE("stiff cloth that is sewn to a shorter stretchy band stays as long as it was cut, and the band gives") {
+    const Fabric stretchy{.stiffnessWarp = 2, .stiffnessWeft = 2, .stretchWarp = 50, .stretchWeft = 50, .stretchBias = 20};
+    const Fabric canvas{.weight = 400, .stiffnessWarp = 100, .stiffnessWeft = 100, .stretchWarp = 0.3, .stretchWeft = 0.5, .stretchBias = 0.4};
+    constexpr double strip = 13_cm;
+    for (const double particleDistance : {2_cm, 1_cm, 0.5_cm}) {
+        CAPTURE(particleDistance);
+        Waistband cloth(stretchy, strip, particleDistance, AirAround::Still, canvas);
+        Diagnostics last;
+        for (int step = 0; step < 90; ++step) {
+            last = cloth.world.step({});
+        }
+        REQUIRE(last.stitchesClosing == 0);
+        // Both edges are one line: the band's is as long as the canvas was cut.
+        REQUIRE(std::abs(cloth.sewnEdgeOfBand().length / strip - 1.0) < 0.01);
+    }
+}
+
+// Two pieces that lie flat once they are sewn were cut so that nothing is strained: a round piece in the hole it was cut
+// from, whose edges are curved and as long as each other.
+TEST_CASE("a round piece that is sewn into its own hole lies flat, and none of its cloth is squeezed or pulled") {
+    for (const double particleDistance : {2_cm, 1_cm}) {
+        CAPTURE(particleDistance);
+        constexpr double radius = 5_cm, sweep = 120.0_deg;
+        Document document;
+        const PanelId ring = document.add(Panel{.name = "ring", .particleDistance = particleDistance});
+        const PanelId piece = document.add(Panel{.name = "piece", .particleDistance = particleDistance});
+        const OpRef<RingSector> hole = document.add(ring, RingSector{.innerLength = Expr(radius * radians(sweep)), .sweep = Expr(sweep), .depth = 6_cm});
+        const OpRef<Circle> round = document.add(piece, Circle{.radius = Expr(radius), .sweep = Expr(sweep)});
+        document.add(Seam::between({ring, hole.inner()}, {piece, round.arc()}));
+        ClothMesh mesh = sim::meshOf(document, evaluate(document));
+        ClothRestShape restShape;
+        ClothMotion start{.panels = {}, .seconds = 1.0_s};
+        for (PanelMesh& panel : mesh.panels) {
+            PanelMotion& motion = start.panels.emplace_back(PanelMotion{.id = panel.panel, .positions = {}, .velocities = {}});
+            for (const Vec2 point : panel.points) {
+                motion.positions.push_back({point.x, point.y - (panel.panel == ring ? 1_cm : 0_cm), 0.01_cm * std::sin(1.3 * point.x)});
+            }
+            motion.velocities.assign(motion.positions.size(), Vec3{});
+            restShape.panels.push_back({.id = panel.panel, .mesh = std::make_shared<const PanelMesh>(std::move(panel)), .arrangement = {}});
+        }
+        restShape.stitches = mesh.stitches;
+        Environment environment;
+        environment.ground.enabled = false;
+        environment.gravity = {};
+        Scene scene{std::make_shared<const ClothRestShape>(restShape), environment};
+        const auto from = std::make_shared<const ClothSnapshot>(scene.restShape, start);
+        SimulationWorld world;
+        world.restore(std::move(scene), from);
+        Diagnostics last;
+        for (int step = 0; step < 120; ++step) {
+            last = world.step({});
+        }
+        REQUIRE(last.stitchesClosing == 0);
+        const ClothMotion now = world.snapshot()->motion;
+        double shortest = 1.0, longest = 1.0;  // of any side of a triangle, over its length as cut
+        for (std::size_t p = 0; p < restShape.panels.size(); ++p) {
+            const PanelMesh& cut = *restShape.panels[p].mesh;
+            for (const auto& corners : cut.triangles) {
+                for (std::size_t i = 0; i < 3; ++i) {
+                    const uint32_t a = corners[i], b = corners[(i + 1) % 3];
+                    const double is = length(now.panels[p].positions[a] - now.panels[p].positions[b]) / length(cut.points[a] - cut.points[b]);
+                    shortest = std::min(shortest, is), longest = std::max(longest, is);
+                }
+            }
+        }
+        CHECK(shortest > 0.995);
+        CHECK(longest < 1.005);
     }
 }
 

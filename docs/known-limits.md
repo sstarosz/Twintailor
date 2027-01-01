@@ -711,7 +711,9 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   - Cloth that lies in its own fold while a seam closes slows the seam down: cloth of a five-hundredth of a cotton's stiffness takes
     up to 2 seconds, and about 1 start in 4 more than one.
   - An edge gathered onto a shorter one is taken up along the seam itself, over 2 cm: the folds right at the seam are finer than the
-    particles show, and the cloth there is drawn smaller than it was cut. Farther down it is as it was cut.
+    particles show, and the cloth there is drawn smaller than it was cut. What it is drawn in by at the seam is about two fifths of
+    that from 0.5 to 1 cm beside it, a quarter to 1.5 cm and a tenth to 2 cm. Farther down it is as it was cut. How hard a fabric is
+    to gather is worked out for folds 1 cm wide (`SolverSettings::gatherWidth`); finer ones would be harder.
   - A seam that starts straight through the middle of an arm, to a few millimetres, can stay there, its two sides pressed on the
     arm. Pull one side a little by hand.
   - While a garment is being sewn on an avatar, and until it hangs still, the solver stops at Most iterations in many steps: those
