@@ -992,17 +992,20 @@ TEST_CASE("A small bulge turns no fold round: not against a crease, and not wher
     }
 }
 
-TEST_CASE("A tuck across flat cloth that hangs, and that its weight holds flat, folds and shuts",
-          "[protection][flat]") {
-    struct Hangs {
-        double weight;  // g/m²
-        uint32_t wide;  // cm
-    };
-    const Hangs each = GENERATE(Hangs{200.0, 4}, Hangs{50.0, 6}, Hangs{200.0, 6}, Hangs{600.0, 6}, Hangs{1000.0, 4}, Hangs{1000.0, 6});
-    CAPTURE(each.weight, each.wide);
+namespace {
+
+struct HangingTuck {
+    double weight = 200.0;   // g/m²
+    uint32_t wide = 6;       // cm
+    double stiffness = 5.0;  // µN·m
+};
+
+// A sheet that hangs from its upper edge, exactly flat, with a tuck across it.
+Sheets hangingWithATuck(const HangingTuck& each) {
     Sheet hangs = flatSheet();
     hangs.lies = Lies::Upright;
     hangs.weight = each.weight;
+    hangs.stiffness = each.stiffness;
     Sheets sheets({hangs}, Laid::Exactly);
     sheets.environment.ground.enabled = false;
     for (uint32_t column = 3; column < 9; ++column) {
@@ -1013,9 +1016,32 @@ TEST_CASE("A tuck across flat cloth that hangs, and that its weight holds flat, 
     for (uint32_t column = 0; column < rowOfSheet; ++column) {
         sheets.world.pin({sheets.restShape.panels[0].id, at(12, column)});
     }
+    return sheets;
+}
+
+}  // namespace
+
+TEST_CASE("A tuck across flat cloth that hangs, and that its weight holds flat, folds and shuts",
+          "[protection][flat]") {
+    const HangingTuck each =
+        GENERATE(HangingTuck{200.0, 4}, HangingTuck{50.0, 6}, HangingTuck{200.0, 6}, HangingTuck{600.0, 6}, HangingTuck{1000.0, 4},
+                 HangingTuck{1000.0, 6});
+    CAPTURE(each.weight, each.wide);
+    Sheets sheets = hangingWithATuck(each);
     const Stepped stepped = stepAndCheck(sheets, 60);
     EXPECT((stepped.last.stitchesClosing == 0), "it is shut");
     EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+}
+
+// Known to fail: the cloth folds in several places, its own layers come to lie between the two edges, and the thread
+// holds them there.
+TEST_CASE("A wide tuck folds and shuts in cloth that is very heavy or limp and hangs",
+          "[protection][flat][!shouldfail]") {
+    const HangingTuck each = GENERATE(HangingTuck{.weight = 2000.0}, HangingTuck{.stiffness = 0.01});
+    Sheets sheets = hangingWithATuck(each);
+    const Stepped stepped = stepAndCheck(sheets, 60);
+    REQUIRE((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0));
+    REQUIRE(stepped.last.stitchesClosing == 0);
 }
 
 TEST_CASE("Flat cloth that is sewn to flat cloth, and needs no fold, stays as it is",

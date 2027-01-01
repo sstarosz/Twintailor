@@ -442,7 +442,8 @@ struct Waistband {
             PanelMotion& motion = start.panels.emplace_back(PanelMotion{.id = panel.panel, .positions = {}, .velocities = {}});
             for (const Vec2 point : panel.points) {
                 const double x = point.x - (left.x + right.x) / 2.0;
-                motion.positions.push_back({x, panel.panel == band ? point.y - low.y + 1_cm : point.y - high.y, 0.01_cm * std::sin(1.3 * x)});
+                const double y = panel.panel == band ? point.y - low.y + 1_cm : point.y - high.y;
+                motion.positions.push_back({x, y, 0.01_cm * std::sin(1.3 * x)});
             }
             motion.velocities.assign(motion.positions.size(), Vec3{});
             restShape.panels.push_back({.id = panel.panel, .mesh = std::make_shared<const PanelMesh>(std::move(panel)), .arrangement = {}});
