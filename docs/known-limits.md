@@ -732,6 +732,8 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   it does not go through.
 - Cloth that turns freely slows down by itself: once round in 1.3 s, it turns 16 % more slowly after 2 s. The time steps take it,
   more the faster it turns. Cloth that hangs or is worn hardly turns.
+  In the same way a fold that snaps shut in empty space starts to turn as a whole by itself, the more the stiffer the cloth. Time steps
+  16 times as fine leave a twentieth of that with cotton, and a quarter where one side is 100 times as stiff.
 - Where a particle flies faster than about 30 m a second away from those beside it, the next one to three steps take seconds each:
   cloth near cloth is looked for as far as it flies.
 
