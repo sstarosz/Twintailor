@@ -1033,10 +1033,9 @@ TEST_CASE("A tuck across flat cloth that hangs, and that its weight holds flat, 
     EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
 }
 
-// Known to fail: the cloth folds in several places, its own layers come to lie between the two edges, and the thread
-// holds them there.
+// The cloth folds in several places, and its own layers come to lie between the two edges: the threads wait for them.
 TEST_CASE("A wide tuck folds and shuts in cloth that is very heavy or limp and hangs",
-          "[protection][flat][!shouldfail]") {
+          "[protection][flat]") {
     const HangingTuck each = GENERATE(HangingTuck{.weight = 2000.0}, HangingTuck{.stiffness = 0.01});
     Sheets sheets = hangingWithATuck(each);
     const Stepped stepped = stepAndCheck(sheets, 60);

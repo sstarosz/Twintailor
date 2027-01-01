@@ -221,6 +221,7 @@ struct Diagnostics {
     std::size_t squeezed = 0;         // particles held between two parts of the skin after the step (Plane::squeezed)
     std::size_t stitchesClosing = 0;  // whose thread pulls, after the step
     std::size_t foldsToBegin = 0;     // of those closing: between them the cloth lies flat still (SolverSettings::foldAsCut)
+    std::size_t foldsCaught = 0;      // of those closing: the cloth of their own fold lies between them, and they wait for it
     std::size_t stitchesWaiting = 0;  // between cloth that nothing moves
     std::size_t stitchesShut = 0;     // whose particles are one: nothing of the step is for them
     // Of those closing: near enough to shut, and open because cloth would go through cloth as their two particles become one.
@@ -449,6 +450,10 @@ struct OpenStitch {
     uint32_t throughSeamSide = none;  // in JoinedPanels::seamSides: it folds once the cloth bends there
     static constexpr uint32_t none = 0xffffffff;
     bool areNeighbours = false;   // no particle is between them: the cloth folds around them, and nothing is in the way
+    // The cloth that goes into that fold: in JoinedPanels::trianglesOfFolds. While any of it lies between the two
+    // particles the thread would only press it together there, so it does not pull (findCaught).
+    uint32_t firstOfFold = 0, trianglesOfFold = 0;
+    bool foldIsCaught = false;
     double foldsTo = 0.0;         // 1: to the back, -1: to the front, 0: not decided yet
     double flatFor = 0.0_s;       // how long that cloth lies flat while the thread pulls
     double drawnFlatTo = 0.0_cm;  // how near the thread draws them while it does; 0: as near as it can
@@ -548,6 +553,7 @@ struct JoinedPanels {
     std::vector<double> turns;  // of each side
 
     std::vector<SideToFold> sidesToFold;  // of one open stitch after the other: OpenStitch::firstToFold
+    std::vector<uint32_t> trianglesOfFolds;  // the same: OpenStitch::firstOfFold
     std::vector<SeamSide> seamSides;
     std::vector<uint32_t> seamSideOf;  // of each side: its place in `seamSides`, or notOfASeam
     static constexpr uint32_t notOfASeam = 0xffffffff;

@@ -1548,6 +1548,42 @@ void moveBySolve(JoinedPanels& cloth,
     }
 }
 
+// Whether the straight way from p to q goes through a triangle, or through a side or a corner of it. O(1).
+bool goesThrough(Vec3 p,
+                 Vec3 q,
+                 Vec3 a,
+                 Vec3 b,
+                 Vec3 c) {
+    const Vec3 normal = cross(b - a, c - a);
+    const double over = dot(normal, p - a), under = dot(normal, q - a);
+    if (over * under > 0.0 || over == under) {
+        return false;
+    }
+    const Vec3 at = p + (q - p) * (over / (over - under));
+    return dot(cross(b - a, at - a), normal) >= 0.0 && dot(cross(c - b, at - b), normal) >= 0.0 && dot(cross(a - c, at - c), normal) >= 0.0;
+}
+
+// Cloth that is sewn to itself folds away between the two points. Where it folds in several places at once, some of it
+// comes to lie between them: then a thread that pulls on holds it there, and the harder it pulls the less the cloth can
+// slip out. So such a thread lets go, until its own weight, its bending and what it lies on have taken the cloth out.
+// Other cloth does not stop a thread: it is not of the fold, and would be waited for in vain.
+// O(open stitches x triangles of their folds).
+std::size_t findCaught(JoinedPanels& cloth) {
+    std::size_t caught = 0;
+    for (OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
+        const Vec3 p = cloth.positions[stitch.a], q = cloth.positions[stitch.b];
+        const auto isBetween = [&](uint32_t triangle) {
+            const auto& [a, b, c] = cloth.triangles[triangle];
+            const auto isAnEnd = [&](uint32_t corner) { return corner == stitch.a || corner == stitch.b; };
+            return !isAnEnd(a) && !isAnEnd(b) && !isAnEnd(c) && goesThrough(p, q, cloth.positions[a], cloth.positions[b], cloth.positions[c]);
+        };
+        stitch.foldIsCaught =
+            std::ranges::any_of(std::span(cloth.trianglesOfFolds).subspan(stitch.firstOfFold, stitch.trianglesOfFold), isBetween);
+        caught += stitch.foldIsCaught ? 1 : 0;
+    }
+    return caught;
+}
+
 // The thread of each open stitch is drawn in for the next part of the step, and pulls as hard as it is longer then than
 // it is to be. It is drawn in as fast as its ends come together already and faster by what a seam gathers, which is what
 // makes it a pull and not an even creep; where something holds the ends apart, only at the least speed. A thread also
@@ -1565,6 +1601,13 @@ void drawThreads(JoinedPanels& cloth,
         const double apart = length(between);
         const double mostPull = stitch.mostPull * settings.seamStretchesAtMost;
         const double mostLonger = mostPull / stitch.stiffness;
+        if (stitch.foldIsCaught) {
+            stitch.threadLength = apart;
+            stitch.pull = {};
+            stitch.drawnInWhole = false;
+            stitch.holdsAlong = stitch.holdsAcross = 0.0;
+            continue;
+        }
         if (stitch.threadLength > 0.0 || apart > mostLonger) {
             stitch.fromAToB = apart > 0.0 ? between * (1.0 / apart) : Vec3{0, 1, 0};
             const double comesTogether = dot(stitch.fromAToB, cloth.velocities[stitch.a] - cloth.velocities[stitch.b]);
@@ -1989,12 +2032,28 @@ void findSidesToFold(JoinedPanels& cloth,
             }
         }
     };
+    // The cloth of the fold: what lies between the two ends of the way, and no farther beside it than the way is long.
+    const auto takeTriangles = [&](uint32_t index, const auto& laid) {
+        const JoinedPanel& panel = cloth.panels[index];
+        for (uint32_t t = panel.firstTriangle; t < panel.firstTriangle + panel.triangles; ++t) {
+            const auto& [a, b, c] = cloth.cornersInPattern[t];
+            const Vec2 off = laid((a + b + c) * (1.0 / 3.0)) - between->begins;
+            const double along = dot(off, between->way) / far;
+            if (along > 0.0 && along < far && std::abs(cross(between->way, off)) < far * far) {
+                cloth.trianglesOfFolds.push_back(t);
+            }
+        }
+    };
+    open->firstOfFold = static_cast<uint32_t>(cloth.trianglesOfFolds.size());
+    takeTriangles(between->from, std::identity{});
     takeSides(between->from, curveOf(here, curvesHere), std::identity{});
     if (throughSeam) {
         // A turn has its sign by the front of the cloth at the stitch's first point.
         const SeamSide& through = cloth.seamSides[between->throughSeamSide];
         const double facesAsHere = through.run == SidesRun::AlongEachOther ? -1.0 : 1.0;
-        takeSides(between->to, curveOf(beyond, facesAsHere * curvesBeyond), [&](Vec2 each) { return between->beside.lay(each); });
+        const auto laidBeside = [&](Vec2 each) { return between->beside.lay(each); };
+        takeTriangles(between->to, laidBeside);
+        takeSides(between->to, curveOf(beyond, facesAsHere * curvesBeyond), laidBeside);
         for (const SeamSide& each : cloth.seamSides) {
             if (each.left.triangle == TriangleBendAtRest::noSide || each.right.triangle == TriangleBendAtRest::noSide ||
                 each.seam != through.seam) {
@@ -2014,6 +2073,7 @@ void findSidesToFold(JoinedPanels& cloth,
         }
     }
     open->sidesToFold = static_cast<uint32_t>(cloth.sidesToFold.size()) - open->firstToFold;
+    open->trianglesOfFold = static_cast<uint32_t>(cloth.trianglesOfFolds.size()) - open->firstOfFold;
 }
 
 // The stitches whose thread pulls first, those that wait after them. When something is held or let go. O(particles).
@@ -3002,6 +3062,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         m_watcher(Moved::OutOfABody);
     }
     for (JoinedPanels& cloth : m_cloths) {
+        diagnostics.foldsCaught += findCaught(cloth);
         std::swap(cloth.positions, cloth.positionsBefore);  // no copy: where the particles are becomes where they were
         cloth.velocitiesBefore = cloth.velocities;
         // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
