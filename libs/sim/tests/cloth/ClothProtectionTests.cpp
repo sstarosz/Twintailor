@@ -1061,6 +1061,107 @@ TEST_CASE("A tuck in exactly flat cloth folds and shuts beside a seam that is se
     }
 }
 
+namespace {
+
+// Two flat sheets that lie edge to edge, the last row of the first sewn to the first row of the second.
+Sheets sewnEdgeToEdge() {
+    Sheets two({flatSheet(), flatSheet({0, 12.0_cm})}, Laid::Exactly);
+    two.environment.ground.enabled = false;
+    two.environment.gravity = {};
+    for (uint32_t column = 0; column < rowOfSheet; ++column) {
+        two.restShape.stitches.push_back({.panelA = 0, .pointA = at(12, column), .panelB = 1, .pointB = at(0, column), .seam = {}});
+    }
+    return two;
+}
+
+// An edge of 12 cm of a flat sheet, sewn to one of `length` that lies 2 cm from it, in its plane, with as many particles.
+// The first sheet has waves as high as `wave`.
+Sheets gathered(double length,
+                double wave) {
+    Sheet shorter = flatSheet({(12.0_cm - length) / 2.0, 14.0_cm});
+    shorter.side = length;
+    shorter.particleDistance = length / 12.0;
+    Sheets two({flatSheet(), shorter}, Laid::Exactly);
+    two.environment.ground.enabled = false;
+    two.environment.gravity = {};
+    for (uint32_t column = 0; column < rowOfSheet; ++column) {
+        two.restShape.stitches.push_back({.panelA = 0, .pointA = at(12, column), .panelB = 1, .pointB = at(0, column), .seam = {}});
+    }
+    for (Vec3& each : two.start.panels[0].positions) {
+        each.y += wave * std::sin(1.3 * each.x + 0.7 * each.z);
+    }
+    return two;
+}
+
+double heightOfGathers(const Sheets& sheets) {
+    const std::vector<Vec3> now = sheets.at(0);
+    const auto [low, high] = std::ranges::minmax(now, {}, &Vec3::y);
+    return high.y - low.y;
+}
+
+}  // namespace
+
+TEST_CASE("A tuck in flat cloth folds and shuts across a seam that is sewn already",
+          "[protection][flat]") {
+    for (const uint32_t wide : {4U, 6U}) {
+        CAPTURE(wide);
+        Sheets two = sewnEdgeToEdge();
+        for (uint32_t row = 9; row < 13; ++row) {
+            two.restShape.stitches.push_back({.panelA = 0, .pointA = at(row, 4), .panelB = 0, .pointB = at(row, 4 + wide), .seam = {}});
+        }
+        for (uint32_t row = 1; row < 4; ++row) {
+            two.restShape.stitches.push_back({.panelA = 1, .pointA = at(row, 4), .panelB = 1, .pointB = at(row, 4 + wide), .seam = {}});
+        }
+        two.begin();
+        const Stepped stepped = stepAndCheck(two, 25);
+        EXPECT((stepped.last.stitchesClosing == 0), "it is shut");
+        EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+        for (uint32_t column = 0; column < rowOfSheet; ++column) {
+            CHECK(two.at(0)[at(12, column)] == two.at(1)[at(0, column)]);
+        }
+    }
+}
+
+// Known to fail: the start of a fold is for two points of one panel. The thread pulls fully from the first step on, and
+// the cloth folds in several places at once.
+TEST_CASE("A tuck in flat cloth folds and shuts where the seam runs along its fold",
+          "[protection][flat][!shouldfail]") {
+    Sheets two = sewnEdgeToEdge();
+    for (uint32_t column = 3; column < 9; ++column) {
+        two.restShape.stitches.push_back({.panelA = 0, .pointA = at(10, column), .panelB = 1, .pointB = at(2, column), .seam = {}});
+    }
+    two.begin();
+    const Stepped stepped = stepAndCheck(two, 25);
+    REQUIRE((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0));
+    REQUIRE(stepped.last.stitchesClosing == 0);
+}
+
+TEST_CASE("A long edge is gathered onto a shorter one",
+          "[protection][flat]") {
+    for (const double length : {9.0_cm, 6.0_cm}) {
+        for (const double wave : {0.0_cm, 0.01_cm}) {
+            CAPTURE(length, wave);
+            Sheets two = gathered(length, wave);
+            two.begin();
+            const Stepped stepped = stepAndCheck(two, 20);
+            EXPECT((stepped.last.stitchesClosing == 0), "it is sewn");
+            EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
+            if (wave > 0.0) {
+                EXPECT((heightOfGathers(two) > 1.0_cm), "what is too long stands out of the plane");
+            }
+        }
+    }
+}
+
+// Known to fail: exactly flat cloth stays in its plane and is squeezed there, for good.
+TEST_CASE("A long edge of exactly flat cloth stands in gathers on a shorter one",
+          "[protection][flat][!shouldfail]") {
+    Sheets two = gathered(9.0_cm, 0.0_cm);
+    two.begin();
+    REQUIRE(stepAndCheck(two, 20).last.stitchesClosing == 0);
+    REQUIRE(heightOfGathers(two) > 1.0_cm);
+}
+
 TEST_CASE("A tuck with other cloth in the way of its fold goes through none of it",
           "[protection][flat]") {
     const auto frozen = [](double height) {
