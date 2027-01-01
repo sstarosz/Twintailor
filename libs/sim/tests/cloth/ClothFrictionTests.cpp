@@ -45,7 +45,8 @@ struct Pieces {
     ClothRestShape restShape;
     SimulationWorld world;
 
-    explicit Pieces(const std::vector<Cut>& cuts) {
+    explicit Pieces(const std::vector<Cut>& cuts,
+                    const cloth::Air& air = {}) {
         Document document;
         std::vector<PanelId> panels;
         for (const Cut& cut : cuts) {
@@ -74,6 +75,7 @@ struct Pieces {
         restShape.stitches = mesh.stitches;
         Scene scene{std::make_shared<const ClothRestShape>(restShape), Environment{}};
         scene.environment.ground.enabled = false;
+        scene.environment.air = air;
         const auto from = std::make_shared<const ClothSnapshot>(scene.restShape, start);
         world.restore(std::move(scene), from);
     }
@@ -126,6 +128,40 @@ TEST_CASE("A sheet on cloth that slopes more than friction holds slides down it 
         const double gained = weight * (std::sin(angle) - friction * std::cos(angle)) * 0.25_s;
         CAPTURE(slope, gained, length(two.velocityOf(1) - before));
         CHECK(length(two.velocityOf(1) - before - Vec3{-std::cos(angle), -std::sin(angle), 0} * gained) < 0.05 * gained);
+    }
+}
+
+TEST_CASE("A sheet that slides down cloth at more than four metres a second goes on as fast as its weight draws it",
+          "[friction]") {
+    // In a part of a step it goes over a whole triangle and more.
+    const double angle = halfTurn / 4.0;
+    const Vec3 down{std::cos(angle), -std::sin(angle), 0}, out{std::sin(angle), std::cos(angle), 0};
+    for (const double grips : {0.0, friction}) {
+        const Fabric fabric{.friction = grips};
+        Pieces sheet({{.wide = 400.0_cm,
+                       .high = 20.0_cm,
+                       .particleDistance = 2.0_cm,
+                       .fabric = fabric,
+                       .mobility = Mobility::Frozen,
+                       .lies = [&](Vec2 at) { return down * at.x + Vec3{0, 0, at.y}; }},
+                      {.wide = 10.0_cm,
+                       .high = 10.0_cm,
+                       .particleDistance = 2.0_cm,
+                       .fabric = fabric,
+                       .lies = [&](Vec2 at) { return down * (at.x + 5.3) + out * 0.1 + Vec3{0, 0, at.y + 5.2}; }}},
+                     cloth::Air{.density = 0.0});
+        const double gained = weight * (std::sin(angle) - grips * std::cos(angle));  // each second
+        const double seconds = 450.0 / gained;
+        for (int i = 0; i < std::lround(seconds * 60.0); ++i) {
+            sheet.world.step({});
+        }
+        const Shared<ClothSnapshot> now = sheet.world.snapshot();
+        double mostOff = 0.0;
+        for (const Vec3 velocity : now->motion.panels[1].velocities) {
+            mostOff = std::max(mostOff, std::abs(dot(velocity, down) - 450.0));
+        }
+        CAPTURE(grips, mostOff);
+        CHECK(mostOff < 0.05 * 450.0);
     }
 }
 

@@ -382,17 +382,19 @@ struct StretchSolve {
     std::vector<Plane> nearestPlanes;  // of each particle, as the part of the step begins
 };
 
-// Cloth that is near cloth (NearPair), for a step: the two places keep what their fabrics need between them, and are
-// pushed apart by no more than that takes. The same for cloth on itself, on another panel and on another garment.
+// Cloth that is near cloth (NearPair), for a step or what is left of it: the two places keep what their fabrics need between
+// them, and are pushed apart by no more than that takes. The same for cloth on itself, on another panel and on another garment.
 struct ClothContact {
     static constexpr uint32_t doesNotMove = 0xffffffff;
     std::array<uint32_t, NearPair::mostParticles> cloths{};  // of each particle: in SimulationWorld's cloths, or doesNotMove
     std::array<uint32_t, NearPair::mostParticles> particles{};  // as NearPair's
     std::array<double, NearPair::mostParticles> shares{};       // as NearPair's, those of B under 0
     Vec3 fromBToA{};
+    double holdsFor = 0.0_cm;              // how far one may slide over the other until fromBToA is asked anew
     double thicknessLessUnmoved = 0.0_cm;  // what the fabrics need, less where the particles that do not move are along fromBToA
     double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what holds the two places back
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
+    bool isNew = true;                     // it has not taken part in a part of a step yet
     bool presses = false;                  // in the solve that runs
     // Friction holds the two places where they grip each other, as it holds a particle on a plane (HeldOnPlane): each pulls
     // the other along with `grip` for each cm that one has slid over the other.
@@ -685,6 +687,11 @@ private:
                        Diagnostics& stepInOut);
     void measureSurfaces(const SolverSettings& settings,
                          Diagnostics& stepInOut);
+    bool contactsSlidAway() const;
+    void findContactsAgain(int p,
+                           int parts,
+                           const SolverSettings& settings,
+                           Diagnostics& stepInOut);
     void findNearClothInPart(int p,
                              int parts,
                              Foreseen foreseen,

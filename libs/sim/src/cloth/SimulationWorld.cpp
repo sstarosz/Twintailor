@@ -251,7 +251,10 @@ std::size_t beginFolds(JoinedPanels& cloth,
         if (stitch.foldsTo == 0.0) {
             stitch.foldsTo = std::copysign(1.0, creased != 0.0 ? creased : std::abs(turned) > settings.foldLeans ? turned : 1.0);
         }
-        if (all == 0.0 || turned * stitch.foldsTo >= settings.foldBegun || std::abs(turned) >= settings.foldAsCut) {
+        const double squeezed = std::max(0.0, stitch.flatFor - settings.bendsAloneFor) * settings.squeezesToFold;
+        // Squeezed as far as it is to be it goes on as it leans: its weight may hold it short of foldBegun for good.
+        const bool leansFarEnough = creased == 0.0 && std::abs(turned) > settings.foldLeans && 1.0 - squeezed <= settings.squeezedToFold;
+        if (all == 0.0 || leansFarEnough || turned * stitch.foldsTo >= settings.foldBegun || std::abs(turned) >= settings.foldAsCut) {
             continue;
         }
         // Its creases turn it by a part of that already.
@@ -267,7 +270,6 @@ std::size_t beginFolds(JoinedPanels& cloth,
         // little as flat cloth from the one point to the other. Its thread would hang slack, and the seam stay open for good.
         const bool foldsAlready = length(positions[stitch.b] - positions[stitch.a]) < stitch.clothBetween * settings.squeezedToFold;
         if (!stitch.areNeighbours && !foldsAlready) {
-            const double squeezed = std::max(0.0, stitch.flatFor - settings.bendsAloneFor) * settings.squeezesToFold;
             stitch.drawnFlatTo = stitch.clothBetween * std::max(settings.squeezedToFold, 1.0 - squeezed);
         }
     }
@@ -1984,16 +1986,18 @@ void proposePart(std::span<JoinedPanels> cloths,
     for (ClothContact& contact : contacts) {
         contact.stiffness = settings.clothPushesBack / easeOf(contact, cloths);
     }
-    if (p == 0) {
-        for (ClothContact& contact : contacts) {
-            contact.pressure = contact.pushes * part * part;
-            contact.presses = contact.pressure - contact.stiffness * apartOf(contact, cloths) > 0.0;
-            if (!contact.presses) {
-                contact.pressure = 0.0;  // the two places part: what pressed between them is gone
-            }
+    for (ClothContact& contact : contacts) {
+        if (!contact.isNew) {
+            continue;
         }
-        clothGripsChange(contacts, cloths, p, settings.gripGives, settings.planeTolerance);
+        contact.isNew = false;
+        contact.pressure = contact.pushes * part * part;
+        contact.presses = contact.pressure - contact.stiffness * apartOf(contact, cloths) > 0.0;
+        if (!contact.presses) {
+            contact.pressure = 0.0;  // the two places part: what pressed between them is gone
+        }
     }
+    clothGripsChange(contacts, cloths, p, settings.gripGives, settings.planeTolerance);
     for (int round = 0;; ++round) {
         const LengthSolve solved = keepLengths(cloths, group, contacts, p, settings);
         ++stepInOut.lengthSolves;
@@ -3317,6 +3321,9 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     }
     const double part = settings.deltaTime / parts;
     for (int p = 0; p < parts; ++p) {
+        if (p > 0 && contactsSlidAway()) {
+            findContactsAgain(p, parts, settings, diagnostics);
+        }
         for (const ClothsTogether& group : m_groups) {
             proposePart(m_cloths, std::span(m_clothsByGroup).subspan(group.firstCloth, group.cloths),
                         std::span(m_contacts).subspan(group.firstContact, group.contacts), p, parts, m_scene.environment, settings,
@@ -3496,7 +3503,7 @@ std::size_t PressureFromBefore::pressOn(std::span<const ClothContact> before,
 // The pairs of the last search become the contacts of this step, each with the pressure it ended the step before with
 // where it is known again (SolverSettings::pressureBegins), and the cloths that have one between them a group
 // that is solved together. Which way a contact presses, and where on its triangle or its sides, stays as the search found
-// it for the whole step.
+// it until the next search.
 // No contact between two places that a thread of an open seam draws together: there the cloths are to meet.
 // O(pairs x log contacts that pressed + cloths), and O(open stitches x log) for the threads.
 void SimulationWorld::makeContacts(const SolverSettings& settings,
@@ -3560,6 +3567,12 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
         if (!anyMoves) {
             continue;
         }
+        const auto cornerOfB = [&](std::size_t corner) {
+            const uint32_t particle = pair.particles[ofA + corner];
+            return pair.surfaceB < cloths ? m_cloths[pair.surfaceB].positions[particle]
+                                          : m_unmoved.panels[m_unmovedSurfaces[pair.surfaceB - cloths]].positions[particle];
+        };
+        contact.holdsFor = length(cornerOfB(1) - cornerOfB(0));
         // Between the two fabrics, and none where one of them has none.
         contact.friction = drawn ? 0.0 : std::sqrt(frictions[0] * frictions[1]);
         bool sewn = false;
@@ -3967,6 +3980,50 @@ void SimulationWorld::findNearCloth(Foreseen foreseen,
                               cloth.movesUntilNextSearch, cloth.pressedOn});
     }
     measureSurfaces(settings, stepInOut);
+}
+
+// Whether two places that press on each other have slid past each other, since they were found, by the length of a triangle's
+// side: there is other cloth by now, and it may face another way. Pressed on along the old way, cloth that slides at 3 m
+// a second or more begins to ripple, until a ripple stops it. O(contacts).
+bool SimulationWorld::contactsSlidAway() const {
+    return std::ranges::any_of(m_contacts, [&](const ClothContact& contact) {
+        Vec3 slid;
+        for (std::size_t i = 0; i < contact.shares.size(); ++i) {
+            if (contact.cloths[i] != ClothContact::doesNotMove) {
+                const JoinedPanels& cloth = m_cloths[contact.cloths[i]];
+                const uint32_t k = contact.particles[i];
+                slid = slid + (cloth.positions[k] - cloth.positionsAsSearched[k]) * contact.shares[i];
+            }
+        }
+        return contact.pressure > 0.0 && length(alongPlane(slid, contact.fromBToA)) > contact.holdsFor;
+    });
+}
+
+// The contacts for the rest of a step, before its part p: looked for where the cloth is now, and foreseen to go on by its
+// speed. They begin with what pressed there until now. O(a search + makeContacts).
+void SimulationWorld::findContactsAgain(int p,
+                                        int parts,
+                                        const SolverSettings& settings,
+                                        Diagnostics& stepInOut) {
+    const double part = settings.deltaTime / parts;
+    for (ClothContact& contact : m_contacts) {
+        contact.pushes = contact.pressure / (part * part);
+    }
+    m_surfaces.clear();
+    m_partOfSearch = p;
+    for (JoinedPanels& cloth : m_cloths) {
+        for (std::size_t k = 0; k < cloth.positions.size(); ++k) {
+            cloth.movesUntilNextSearch[k] = cloth.velocities[k] * (part * (parts - p));
+        }
+        cloth.positionsAsSearched = cloth.positions;
+        m_surfaces.push_back({cloth.positions, cloth.triangles, cloth.panelOfTriangle, cloth.thicknessOfPanel, cloth.cornersInPattern,
+                              cloth.movesUntilNextSearch, cloth.pressedOn});
+    }
+    measureSurfaces(settings, stepInOut);
+    ++stepInOut.searchesInParts;
+    auto clock = std::chrono::steady_clock::now();
+    makeContacts(settings, stepInOut);
+    addTime(stepInOut, StepPart::ClothOnCloth, clock);
 }
 
 // Cloth near cloth where a part of a step began, for the rest of the step: each particle is foreseen to go on as the

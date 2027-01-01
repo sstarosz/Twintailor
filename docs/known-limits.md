@@ -708,10 +708,27 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   - Hold changes nothing about a fold yet. A box of soft cloth sewn from flat walls ends crumpled at a corner: its walls go
     through themselves while they are drawn together, and nothing stops cloth from doing so yet. So does cloth that the hand
     snatches away while its seam closes.
+  - Cloth caught in its own fold while a seam closes comes free by itself, but for the limpest of all (a five-hundredth of a
+    cotton's stiffness), chiefly where it is sewn to cloth a hundred times as stiff: there about 1 of 10 starts leaves a stitch open
+    for good, and the others can take 2 to 3 seconds.
+  - An edge gathered onto a shorter one is taken up along the seam itself, over 2 cm: the folds right at the seam are finer than the
+    particles show, and the cloth there is drawn smaller than it was cut. Farther down it is as it was cut.
+  - Twice as much cloth gathered at particles 0.5 cm apart does not come to rest: folds and seam press on each other in some forty
+    places, the solver stops at Most iterations in nearly every step, and the lower edge goes on swaying by about 10 cm a second. At
+    1 cm it rests. More iterations or rounds, a softer or stiffer push and smaller steps did not cure it.
   - A seam that starts straight through the middle of an arm, to a few millimetres, can stay there, its two sides pressed on the
     arm. Pull one side a little by hand.
   - While a garment is being sewn on an avatar, and until it hangs still, the solver stops at Most iterations in many steps: those
     steps are slow.
+- Cloth grips cloth with the friction of both (the root of the one times the other). What that leaves out:
+  - Cloth hooks on a sharp open edge of cloth that cannot move: a sheet with 12 of its 20 cm over such an edge should slide off and
+    stays ("A sheet with more than half of it over a sharp edge" in ClothFrictionTests.cpp, a test known to fail). Round a bar it
+    slides and holds within 5 % of the right answer.
+  - Two places grip each other until one of them comes to the next triangle's side; of two sides that cross each other, the grip starts
+    anew there.
+  - Two sheets that slide over each other lose about 3 % more speed than they should.
+- Cloth that flies at cloth at 4 m a second hands on all but 1 or 2 % of what it had; the rest is lost where its way is cut short so that
+  it does not go through.
 
 ## FAB: fabrics
 
