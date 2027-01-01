@@ -96,6 +96,41 @@ int partsOfAStep(double fastestSpeed,
 
 constexpr double stiffest = 1e10;  // dyn/cm: what a fabric that does not give at all is taken as
 
+// What the cloth in gathers is as long as along its seam (TriangleInGathers), as it lies where the part of the step
+// begins: its threads hold it from there. So the folds are made and undone with no force, in as many parts as that takes.
+// O(those triangles).
+void giveInGathers(JoinedPanels& cloth,
+                   std::span<const Vec3> positions) {
+    for (const TriangleInGathers& each : cloth.trianglesInGathers) {
+        TriangleAtRest& rest = cloth.trianglesAtRest[each.triangle];
+        if (rest.area <= 0.0) {
+            continue;
+        }
+        const auto& [a, b, c] = cloth.triangles[each.triangle];
+        const Threads threads = threadsOf(each.asCut, positions[a], positions[b], positions[c]);
+        const double isLong = std::clamp(length(threads.warp * each.warp + threads.weft * each.weft), each.shortest, 1.0);
+        // As if it had been cut so much shorter that way, and as wide as it is across.
+        const double more = 1.0 / isLong - 1.0;
+        const double alongB = more * (each.warp * each.asCut.warpB + each.weft * each.asCut.weftB);
+        const double alongC = more * (each.warp * each.asCut.warpC + each.weft * each.asCut.weftC);
+        rest.warpB = each.asCut.warpB + alongB * each.warp, rest.warpC = each.asCut.warpC + alongC * each.warp;
+        rest.weftB = each.asCut.weftB + alongB * each.weft, rest.weftC = each.asCut.weftC + alongC * each.weft;
+    }
+}
+
+// The bends that the folds of gathers begin from (SolverSettings::gathersBegin). Made by the fabric's own bending: what
+// one particle gets, its neighbours get back. O(triangles in gathers).
+void beginGathers(JoinedPanels& cloth,
+                  const SolverSettings& settings) {
+    for (const TriangleInGathers& each : cloth.trianglesInGathers) {
+        for (const uint32_t side : cloth.bendsAtRest.triangles[each.triangle].sides) {
+            if (side != TriangleBendAtRest::noSide) {
+                cloth.stretch.bent[side].turn += side % 2 == 0 ? settings.gathersBegin : -settings.gathersBegin;
+            }
+        }
+    }
+}
+
 // Every triangle where the particles are now, and what it holds in a part of a step of `seconds`. O(triangles).
 void strainTriangles(JoinedPanels& cloth,
                      std::span<const Vec3> positions,
@@ -1773,8 +1808,10 @@ void beginPart(JoinedPanels& cloth,
     // right for.
     // TODO(refactor/solver): the threads are not damped yet. Damped as the bends are, the solve of a large cloth
     // needs 260 iterations where it has 50, and the cloth never rests; it waits for a solve that ends sooner.
+    giveInGathers(cloth, from);
     strainTriangles(cloth, from, seconds);
     bendSides(cloth.stretch.bent, cloth.turns, cloth.bendsAtRest.sides, from);
+    beginGathers(cloth, settings);
     const std::size_t toBegin = beginFolds(cloth, from, seconds, settings);
     stepInOut.foldsToBegin = p == parts - 1 ? stepInOut.foldsToBegin + toBegin : 0;
     drawThreads(cloth, from, settings, seconds);
@@ -2794,6 +2831,36 @@ std::vector<FoundSeamSide> seamSidesOf(const ClothRestShape& restShape) {
     return found;
 }
 
+// The cloth of a panel that is sewn to a shorter edge `beside` it gives along the seam: at the seam down to the length of
+// that edge, and less the farther it is from it, up to `width`. The side is the triangle's of the panel. Adds to the
+// triangles of the cloth that has the panel. O(triangles of the panel).
+void gatherBeside(JoinedPanels& cloth,
+                  const JoinedPanel& panel,
+                  const PanelMesh& mesh,
+                  const OutlineTriangle& side,
+                  double shortest,
+                  double width) {
+    const Vec2 from = mesh.points[mesh.triangles[side.triangle][side.side]];
+    const Vec2 to = mesh.points[mesh.triangles[side.triangle][(side.side + 1) % 3]];
+    const double isLong = length(to - from);
+    const Vec2 along = (to - from) * (1.0 / isLong);
+    const auto [warp, weft] = threadsOfPattern(mesh);
+    for (uint32_t t = 0; t < mesh.triangles.size(); ++t) {
+        const auto& [a, b, c] = mesh.triangles[t];
+        const Vec2 middle = (mesh.points[a] + mesh.points[b] + mesh.points[c]) * (1.0 / 3.0);
+        const Vec2 nearest = from + along * std::clamp(dot(middle - from, along), 0.0, isLong);
+        const double far = t == side.triangle ? 0.0 : length(middle - nearest) / width;
+        const uint32_t triangle = panel.firstTriangle + t;
+        if (far < 1.0 && cloth.trianglesAtRest[triangle].area > 0.0) {
+            cloth.trianglesInGathers.push_back({.triangle = triangle,
+                                                .asCut = cloth.trianglesAtRest[triangle],
+                                                .warp = dot(along, warp),
+                                                .weft = dot(along, weft),
+                                                .shortest = shortest + (1.0 - shortest) * far});
+        }
+    }
+}
+
 // How hard a fabric is to stretch, for the thread that sews it; one that does not give at all, as in strainTriangles.
 double stiffestThread(const StretchStiffness& stiffness) { return std::min(std::max(stiffness.warp, stiffness.weft), stiffest); }
 
@@ -2942,6 +3009,22 @@ void SimulationWorld::prepare(ClothMotion motion) {
             }
         }
         cloth.seamSides.push_back(side);
+        const auto lengthOf = [&](const OutlineTriangle& at) {
+            const std::array<uint32_t, 3>& corners = at.mesh->triangles[at.triangle];
+            return length(at.mesh->points[corners[at.side]] - at.mesh->points[corners[(at.side + 1) % 3]]);
+        };
+        const std::array<double, 2> lengths{lengthOf(found.at[0]), lengthOf(found.at[1])};
+        const std::size_t longer = lengths[0] > lengths[1] ? 0 : 1;
+        constexpr double asLong = 1e-3;  // two edges that the mesher cut alike, but for its rounding
+        if (const double shortest = lengths[1 - longer] / lengths[longer]; shortest < 1.0 - asLong && m_places[found.panels[longer]].cloth == which) {
+            gatherBeside(cloth, cloth.panels[m_places[found.panels[longer]].index], *panels[found.panels[longer]].mesh, found.at[longer],
+                         shortest, SolverSettings{}.gathersWithin);
+        }
+    }
+    for (JoinedPanels& cloth : m_cloths) {  // beside two sides, as much as the one that gathers it more
+        std::ranges::sort(cloth.trianglesInGathers, {}, [](const TriangleInGathers& each) { return std::pair{each.triangle, each.shortest}; });
+        const auto twice = std::ranges::unique(cloth.trianglesInGathers, {}, &TriangleInGathers::triangle);
+        cloth.trianglesInGathers.erase(twice.begin(), twice.end());
     }
 
     for (std::size_t c = 0; c < m_cloths.size(); ++c) {

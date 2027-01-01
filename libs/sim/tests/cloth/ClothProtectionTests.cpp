@@ -1376,13 +1376,15 @@ TEST_CASE("A long edge is gathered onto a shorter one",
     }
 }
 
-// Known to fail: exactly flat cloth stays in its plane and is squeezed there, for good.
 TEST_CASE("A long edge of exactly flat cloth stands in gathers on a shorter one",
-          "[protection][flat][!shouldfail]") {
-    Sheets two = gathered(9.0_cm, 0.0_cm);
-    two.begin();
-    REQUIRE(stepAndCheck(two, 20).last.stitchesClosing == 0);
-    REQUIRE(heightOfGathers(two) > 1.0_cm);
+          "[protection][flat]") {
+    for (const double length : {10.0_cm, 9.0_cm, 8.0_cm}) {
+        CAPTURE(length);
+        Sheets two = gathered(length, 0.0_cm);
+        two.begin();
+        REQUIRE(stepAndCheck(two, 20).last.stitchesClosing == 0);
+        REQUIRE(heightOfGathers(two) > 1.0_cm);
+    }
 }
 
 TEST_CASE("A tuck with other cloth in the way of its fold goes through none of it",

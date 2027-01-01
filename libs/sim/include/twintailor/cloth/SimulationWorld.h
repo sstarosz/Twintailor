@@ -150,6 +150,13 @@ struct SolverSettings {
     double bendsAloneFor = 0.2_s;
     double squeezesToFold = 0.05;
     double squeezedToFold = 0.98;
+    // A longer edge that is sewn to a shorter one lies there in folds finer than the particles can show: along the seam
+    // that cloth gives as far as the shorter edge is long, and less farther from it, until here (TriangleInGathers).
+    // It is taken when the cloth is laid, not in a step.
+    double gathersWithin = 2.0_cm;
+    // No cloth is flat to the last digit, and only so flat would it be squeezed in its plane and never fold. Its sides
+    // beside such a seam are bent by this much to and fro, far too little to see: the squeeze makes folds of it.
+    double gathersBegin = 1e-6_rad;
     // Cloth is seen by other cloth from this far beyond what their fabrics need between them.
     double clothSeenBeyondThickness = 0.5_cm;
     // Two cloths that are this much nearer than their fabrics need, or less, are as near as they need to be: the
@@ -471,6 +478,16 @@ struct SeamSide {
     bool bends = false;
 };
 
+// A triangle beside a seam that sews a longer edge to a shorter one. The cloth that is too much there lies in folds far
+// finer than the particles can show: it gives when it is squeezed along the seam, down to as short as the other edge, and
+// holds nothing against that. Past that, and pulled longer than it was cut, it holds as any cloth does (giveInGathers).
+struct TriangleInGathers {
+    uint32_t triangle = 0;         // in JoinedPanels::triangles
+    TriangleAtRest asCut{};
+    double warp = 0.0, weft = 0.0;  // the way the seam runs, 1 long, along its threads
+    double shortest = 1.0;         // of its length as cut, along that way
+};
+
 // A panel among those it is joined to: where its points, triangles and sides begin, and its fabric.
 struct JoinedPanel {
     uint32_t panel = 0;  // in ClothRestShape::panels
@@ -539,6 +556,7 @@ struct JoinedPanels {
     std::vector<std::array<uint32_t, 3>> triangles;  // by their particles
     std::vector<uint32_t> panelOfTriangle;           // in `panels`
     std::vector<TriangleAtRest> trianglesAtRest;
+    std::vector<TriangleInGathers> trianglesInGathers;  // by their triangles
     BendsAtRest bendsAtRest;    // its sides by their particles
     std::vector<double> turns;  // of each side
 
