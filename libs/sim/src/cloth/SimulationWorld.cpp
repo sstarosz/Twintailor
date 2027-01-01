@@ -3705,7 +3705,7 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             // What presses on a triangle is known again without it: it goes from one to the next.
             .places = {pair.surfaceA, pair.surfaceB, pair.featureA, pair.kind == NearPair::Kind::SideAndSide ? pair.featureB : 0},
             .kind = pair.kind};
-        bool anyMoves = false;
+        double sharesThatMove = 0.0;
         bool drawn = false;                              // by a thread: then it slides, as on a plane (gripsChange)
         std::array<double, 2> frictions{};               // of the fabrics of A and of B
         contact.cloths.fill(ClothContact::doesNotMove);  // those past the pair's particles take no part
@@ -3714,7 +3714,7 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             contact.shares[i] = i < ofA ? pair.shares[i] : -pair.shares[i];
             if (surface < cloths) {
                 contact.cloths[i] = surface;
-                anyMoves = anyMoves || (contact.shares[i] != 0.0 && m_cloths[surface].inverseMasses[pair.particles[i]] > 0.0);
+                sharesThatMove += m_cloths[surface].inverseMasses[pair.particles[i]] > 0.0 ? pair.shares[i] : 0.0;
                 drawn = drawn || (contact.shares[i] != 0.0 && m_cloths[surface].drawn[pair.particles[i]] != 0);
                 frictions[i < ofA ? 0 : 1] += m_cloths[surface].frictions[pair.particles[i]] * pair.shares[i];
             } else {
@@ -3725,7 +3725,10 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
                 contact.thicknessLessUnmoved -= contact.shares[i] * dot(pair.fromBToA, at);
             }
         }
-        if (!anyMoves) {
+        // A place that only fixed particles carry can't give way. One that they nearly carry can, but the free particle beside
+        // it would be thrown for it: a hundred times as far as the place is to go.
+        constexpr double leastThatMoves = 0.01;
+        if (sharesThatMove < leastThatMoves) {
             return;
         }
         if (passesAt > 0.0) {

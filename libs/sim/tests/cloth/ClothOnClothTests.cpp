@@ -473,3 +473,25 @@ TEST_CASE("Cloth that is taken off cloth leaves no pressure behind",
     CHECK(lifted.contactsPressing == 0);
     CHECK(lifted.clothPressesOnCloth == 0.0);
 }
+
+TEST_CASE("Sheets that hang from their pins with no more between them than their thickness hang still",
+          "[pile]") {
+    std::vector<Sheet> sheets;
+    for (const double z : {-0.1_cm, 0.0_cm, 0.1_cm}) {
+        sheets.push_back({.height = 90.0_cm, .side = 30.0_cm, .moved = {3.0 * z, z}, .lies = Lies::Upright});
+    }
+    Sheets three(sheets, Laid::Exactly);
+    three.environment.ground.enabled = false;
+    three.begin();
+    for (std::size_t sheet = 0; sheet < 3; ++sheet) {
+        const std::vector<Vec3> at = three.at(sheet);
+        for (uint32_t k = 0; k < at.size(); ++k) {
+            if (at[k].y > 119.99_cm) {
+                three.world.pin({three.restShape.panels[sheet].id, k});
+            }
+        }
+    }
+    for (int i = 0; i < 20; ++i) {
+        REQUIRE(three.world.step({}).largestMove < 0.01_cm);
+    }
+}
