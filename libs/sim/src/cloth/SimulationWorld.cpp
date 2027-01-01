@@ -1657,13 +1657,20 @@ LengthSolve keepLengths(std::span<JoinedPanels> cloths,
 // pulled: then the lengths are solved again. O(contacts).
 bool pressuresChange(std::span<ClothContact> contactsInOut,
                      std::span<const JoinedPanels> cloths,
+                     double seconds,
                      double tolerance) {
     bool changed = false;
     for (ClothContact& contact : contactsInOut) {
         contact.solvedApart = apartOf(contact, cloths);
+        const double most = contact.mostPushes * seconds * seconds;
         const double pushes = contact.pressure - contact.stiffness * contact.solvedApart;
         const double least = contact.stiffness * tolerance;
-        if (contact.presses) {
+        if (contact.presses && contact.stiffness > 0.0 && pushes > most) {
+            // As hard as it may be pushed: from now on it is, however far it goes.
+            contact.pressure = most;
+            contact.stiffness = 0.0;
+            changed = true;
+        } else if (contact.presses) {
             const double next = std::max(0.0, pushes);
             changed = changed || std::abs(next - contact.pressure) > least || pushes < -least;
             contact.pressure = next;
@@ -2051,6 +2058,7 @@ void solvePart(std::span<JoinedPanels> cloths,
                std::span<const uint32_t> group,
                std::span<ClothContact> contacts,
                int p,
+               double seconds,
                const Environment& environment,
                const SolverSettings& settings,
                Diagnostics& stepInOut,
@@ -2069,7 +2077,7 @@ void solvePart(std::span<JoinedPanels> cloths,
             others = planesChange(cloths[which], environment, settings) || others;
         }
         addTime(stepInOut, StepPart::Ground, clock);
-        const bool pressed = pressuresChange(contacts, cloths, settings.thicknessTolerance);
+        const bool pressed = pressuresChange(contacts, cloths, seconds, settings.thicknessTolerance);
         others = clothGripsChange(contacts, cloths, p, settings.gripGives, settings.planeTolerance) || others;
         stepInOut.solvesForPressure += pressed ? 1 : 0;
         addTime(stepInOut, StepPart::ClothOnCloth, clock);
@@ -2102,6 +2110,15 @@ void proposePart(std::span<JoinedPanels> cloths,
     }
     for (ClothContact& contact : contacts) {
         contact.stiffness = settings.clothPushesBack / easeOf(contact, cloths);
+        if (contact.passesAt > 0.0) {
+            double began = 0.0;
+            for (std::size_t i = 0; i < contact.shares.size(); ++i) {
+                if (contact.cloths[i] != ClothContact::doesNotMove) {
+                    began += contact.shares[i] * dot(contact.fromBToA, asPartBegan(cloths[contact.cloths[i]], p)[contact.particles[i]]);
+                }
+            }
+            contact.thicknessLessUnmoved = std::min(contact.passesUntil, began + contact.passesAt * part);
+        }
     }
     for (ClothContact& contact : contacts) {
         if (!contact.isNew) {
@@ -2115,7 +2132,7 @@ void proposePart(std::span<JoinedPanels> cloths,
         }
     }
     clothGripsChange(contacts, cloths, p, settings.gripGives, settings.planeTolerance);
-    solvePart(cloths, group, contacts, p, environment, settings, stepInOut, clock);
+    solvePart(cloths, group, contacts, p, part, environment, settings, stepInOut, clock);
     for (int look = 0; look < settings.mostLooksAgain; ++look) {
         bool looked = false;
         for (const uint32_t which : group) {
@@ -2128,7 +2145,7 @@ void proposePart(std::span<JoinedPanels> cloths,
             break;
         }
         ++stepInOut.looksAgain;
-        solvePart(cloths, group, contacts, p, environment, settings, stepInOut, clock);
+        solvePart(cloths, group, contacts, p, part, environment, settings, stepInOut, clock);
     }
 }
 
@@ -2944,6 +2961,7 @@ void SimulationWorld::pin(const Pin& pin) {
         return;
     }
     m_pins.push_back(pin);
+    m_comingApart = {};
     const uint32_t particle = cloth.particleOfPoint[panel.firstPoint + pin.particle];
     cloth.pinned[particle] = 1;
     holdStill(cloth, particle);
@@ -3076,6 +3094,9 @@ double stiffestThread(const StretchStiffness& stiffness) { return std::min(std::
 void SimulationWorld::prepare(ClothMotion motion) {
     const std::vector<PanelRestShape>& panels = m_scene.restShape->panels;
     m_seconds = motion.seconds;
+    m_mayBeCrossed = true;
+    m_crossed.forget();
+    m_comingApart = {};
     m_cloths.clear();
     m_places.assign(panels.size(), Place{});
     m_stitches = 0;
@@ -3418,6 +3439,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
             auto clock = std::chrono::steady_clock::now();
             diagnostics.broughtOut += bringOut(cloth.positions, cloth.broughtOut, cloth.inverseMasses, cloth.triangles, m_scene.environment,
                                                settings.comesOutAt * settings.deltaTime, settings.planeTolerance);
+            m_mayBeCrossed = m_mayBeCrossed || diagnostics.broughtOut > 0;
             addTime(diagnostics, StepPart::Repair, clock);
         } else {
             cloth.broughtOut.leavesBy.clear();
@@ -3491,6 +3513,7 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
             m_watcher(Moved::ByBecomingOne);
         }
         m_contacts.clear();  // the triangles are others: no place is known again
+        m_mayBeCrossed = true;
         findNearCloth(Foreseen::AsItWent, settings, diagnostics);
     }
     for (const JoinedPanels& cloth : m_cloths) {
@@ -3498,6 +3521,13 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         diagnostics.stitchesWaiting += cloth.openStitches.size() - cloth.closing;
     }
     diagnostics.stitchesShut -= diagnostics.stitchesClosing + diagnostics.stitchesWaiting;
+    if (!m_crossed.any() || m_grab || diagnostics.stitchesClosing > 0) {
+        m_comingApart = {};
+    } else if (constexpr double clearlyLess = 0.9; m_crossed.takes() < clearlyLess * m_comingApart.tookLeast) {
+        m_comingApart = {.tookLeast = m_crossed.takes()};
+    } else {
+        m_comingApart.secondsInVain += settings.deltaTime;
+    }
     m_seconds += settings.deltaTime;
     diagnostics.seconds = m_seconds;
     const double whole = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
@@ -3657,15 +3687,16 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
     std::swap(m_contacts, m_contactsBefore);
     m_contacts.clear();
     findPairsThatSayTheSame();
-    for (std::size_t each = 0; each < m_nearCloth.pairs().size(); ++each) {
-        const NearPair& pair = m_nearCloth.pairs()[each];
-        if (!pair.pressesApart) {
-            continue;
+    const auto thicknessThere = [&](uint32_t surface, uint32_t particle) {
+        if (surface >= cloths) {
+            return m_scene.restShape->panels[m_unmovedSurfaces[surface - cloths]].mesh->thickness;
         }
-        if (m_pairSaysTheSame[each]) {
-            ++stepInOut.pairsThatSayTheSame;
-            continue;
-        }
+        const JoinedPanels& cloth = m_cloths[surface];
+        const uint32_t point = cloth.aPointThere[particle];
+        const auto its = std::ranges::find_if(cloth.panels, [&](const JoinedPanel& each) { return point < each.firstPoint + each.points; });
+        return cloth.thicknessOfPanel[static_cast<std::size_t>(its - cloth.panels.begin())];
+    };
+    const auto addContact = [&](const NearPair& pair, double passesAt, double mostPushes) {
         const std::size_t ofA = pair.particlesOfA();
         ClothContact contact{
             .particles = pair.particles,
@@ -3695,7 +3726,13 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             }
         }
         if (!anyMoves) {
-            continue;
+            return;
+        }
+        if (passesAt > 0.0) {
+            contact.passesAt = passesAt;
+            contact.passesUntil = contact.thicknessLessUnmoved;
+            contact.mostPushes = mostPushes;
+            drawn = true;
         }
         const auto cornerOfB = [&](std::size_t corner) {
             const uint32_t particle = pair.particles[ofA + corner];
@@ -3715,13 +3752,35 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             }
         }
         if (sewn) {
-            continue;
+            return;
         }
         m_contacts.push_back(contact);
         if (pair.surfaceA < cloths && pair.surfaceB < cloths) {
             m_groupOfCloth[std::max(groupOf(pair.surfaceA), groupOf(pair.surfaceB))] =
                 std::min(groupOf(pair.surfaceA), groupOf(pair.surfaceB));
         }
+    };
+    for (std::size_t each = 0; each < m_nearCloth.pairs().size(); ++each) {
+        if (const NearPair& pair = m_nearCloth.pairs()[each]; pair.pressesApart && m_pairSaysTheSame[each]) {
+            ++stepInOut.pairsThatSayTheSame;
+        } else if (pair.pressesApart) {
+            addContact(pair, 0.0, std::numeric_limits<double>::infinity());
+        }
+    }
+    const auto holdsOf = [&](uint32_t surface) {  // dyn/cm
+        const auto ofPanel = [](const JoinedPanel& panel) { return stiffestThread(panel.stretchStiffness); };
+        return surface < cloths ? std::ranges::min(m_cloths[surface].panels | std::views::transform(ofPanel))
+                                : std::numeric_limits<double>::infinity();
+    };
+    const bool inVain = m_comingApart.secondsInVain > settings.comesApartWithin;
+    for (const PlacesToPass& places : inVain ? std::span<const PlacesToPass>{} : m_crossed.places()) {
+        const CrossingLine& line = m_crossed.lines()[places.line];
+        NearPair pair = places.pair;
+        pair.thickness =
+            (thicknessThere(pair.surfaceA, pair.particles[0]) + thicknessThere(pair.surfaceB, pair.particles[pair.particlesOfA()])) / 2.0;
+        addContact(pair, settings.comesApartAt,
+                   settings.comesApartStretchesAtMost * std::min(holdsOf(pair.surfaceA), holdsOf(pair.surfaceB)) *
+                       std::max(line.length, settings.seamMeets) / static_cast<double>(line.places));
     }
     if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
         stepInOut.contactsKnownAgain = m_pressureFromBefore.pressOn(m_contactsBefore, m_contacts);
@@ -4070,7 +4129,7 @@ double SimulationWorld::farthestFromForeseen(int p,
 
 // All that a step keeps for each pair has as much room as the pairs have: it asks for memory only when they did. O(cloths).
 void SimulationWorld::makeRoomForNearCloth() {
-    const std::size_t pairs = m_nearCloth.pairs().capacity();
+    const std::size_t pairs = m_nearCloth.pairs().capacity() + m_crossed.places().size();
     m_contacts.reserve(pairs);
     m_contactsBefore.reserve(pairs);
     m_pressureFromBefore.makeRoom(pairs);
@@ -4112,6 +4171,21 @@ void SimulationWorld::findNearCloth(Foreseen foreseen,
                               cloth.movesUntilNextSearch, cloth.pressedOn});
     }
     measureSurfaces(settings, stepInOut);
+    findCrossedCloth(stepInOut);
+}
+
+// O(1) while no cloth is through cloth.
+void SimulationWorld::findCrossedCloth(Diagnostics& stepInOut) {
+    if (m_mayBeCrossed) {
+        auto clock = std::chrono::steady_clock::now();
+        m_crossed.find(m_surfaces, m_nearCloth);
+        m_mayBeCrossed = m_crossed.any();
+        m_nearCloth.leaveOutWhatPasses(m_crossed);
+        makeRoomForNearCloth();
+        addTime(stepInOut, StepPart::Repair, clock);
+    }
+    stepInOut.crossingLines = m_crossed.lines().size();
+    stepInOut.placesToPass = m_crossed.places().size();
 }
 
 // Whether two places that press on each other have slid past each other, since they were found, by the length of a triangle's
@@ -4152,6 +4226,7 @@ void SimulationWorld::findContactsAgain(int p,
                               cloth.movesUntilNextSearch, cloth.pressedOn});
     }
     measureSurfaces(settings, stepInOut);
+    findCrossedCloth(stepInOut);
     ++stepInOut.searchesInParts;
     auto clock = std::chrono::steady_clock::now();
     makeContacts(settings, stepInOut);
@@ -4178,6 +4253,9 @@ void SimulationWorld::findNearClothInPart(int p,
                               cloth.movesUntilNextSearch, cloth.pressedOn});
     }
     measureSurfaces(settings, stepInOut);
+    if (m_crossed.any()) {
+        m_nearCloth.leaveOutWhatPasses(m_crossed);
+    }
 }
 
 // The search itself, over the cloths that are in m_surfaces and the panels that do not move.

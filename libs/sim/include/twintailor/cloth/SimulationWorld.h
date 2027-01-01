@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "twintailor/cloth/CrossedCloth.h"
 #include "twintailor/cloth/Material.h"
 #include "twintailor/cloth/NearCloth.h"
 #include "twintailor/cloth/Protection.h"
@@ -131,6 +132,13 @@ struct SolverSettings {
     double gripGives = 0.005_cm;
     // A repair, not physics: how fast cloth that is under the floor or inside the avatar is brought out.
     double comesOutAt = 20.0_cm_per_s;
+    // A repair as well: how fast cloth that is through cloth is brought past it at least (CrossedCloth), and how hard: as what
+    // stretches the softer of the two, as wide as they go through each other, by this part of its length. Cloth that is
+    // held on both sides does not come apart: where nothing was won for so long it is let be, and lies still, until it is
+    // laid anew, sewn, pinned or taken in hand.
+    double comesApartAt = 20.0_cm_per_s;
+    double comesApartStretchesAtMost = 0.05;
+    double comesApartWithin = 1.0_s;
     // Sewing. A thread draws the two sides of an open seam together: at this speed at least, and faster by so much each
     // second. One that closes a fold of its own cloth pushes that cloth together, and begins from rest: at a speed from the
     // start it would crumple a fold that has only begun.
@@ -244,6 +252,8 @@ struct Diagnostics {
     // can tell. SolverSettings::lengthTolerance is what a solve that ends by itself leaves.
     double farthestOffAtLimit = 0.0_cm;
     std::size_t broughtOut = 0;       // particles that the repair moved out of the floor or the avatar
+    std::size_t crossingLines = 0;    // along which cloth goes through cloth after the step
+    std::size_t placesToPass = 0;     // of cloth on the wrong side of other cloth
     std::size_t squeezed = 0;         // particles held between two parts of the skin after the step (Plane::squeezed)
     std::size_t stitchesClosing = 0;  // whose thread pulls, after the step
     std::size_t foldsToBegin = 0;     // of those closing: between them the cloth lies flat still (SolverSettings::foldAsCut)
@@ -418,6 +428,11 @@ struct ClothContact {
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
     bool isNew = true;                     // it has not taken part in a part of a step yet
     bool presses = false;                  // in the solve that runs
+    // For cloth that is on the wrong side of the other (PlacesToPass), else 0 and without end: how fast the two go past each
+    // other at least, until they are as far apart as they need, and how hard they are pushed at most.
+    double passesAt = 0.0_cm_per_s;
+    double passesUntil = 0.0_cm;  // as thicknessLessUnmoved, which then is what this part of the step is to reach
+    double mostPushes = std::numeric_limits<double>::infinity();  // dyn
     // Friction holds the two places where they grip each other, as it holds a particle on a plane (HeldOnPlane): each pulls
     // the other along with `grip` for each cm that one has slid over the other.
     double friction = 0.0;  // of the two fabrics; none where a thread draws one of the places (gripsChange)
@@ -647,6 +662,8 @@ public:
     }
 
     Diagnostics step(const SolverSettings& settings);
+    // Of the last look at it.
+    const CrossedCloth& crossedCloth() const { return m_crossed; }
     Shared<ClothSnapshot> snapshot() const;  // null for an empty world
     // For tests: called in a step each time cloth was moved, before anything else is worked out. snapshot() has where it is.
     void watch(std::function<void(Moved)> watcher) { m_watcher = std::move(watcher); }
@@ -671,6 +688,15 @@ private:
     // Its surfaces are the cloths, and after them the panels that do not move but are there, in their order.
     NearCloth m_nearCloth;
     Protection m_protection;
+    CrossedCloth m_crossed;
+    // Cloth that is through nothing stays so (Protection). It is looked for where the cloth was laid, or brought out of a body, and
+    // until none is found.
+    bool m_mayBeCrossed = true;
+    struct ComingApart {
+        double tookLeast = std::numeric_limits<double>::infinity();  // CrossedCloth::takes()
+        double secondsInVain = 0.0_s;                                // since that was clearly less than ever before
+    };
+    ComingApart m_comingApart;
     int m_partOfSearch = 0;  // the part of the step that began where cloth near cloth was last looked for
     std::function<void(Moved)> m_watcher;
     std::vector<SurfaceThatMoves> m_moving;         // the surfaces of m_nearCloth, in a part of a step
@@ -713,6 +739,7 @@ private:
                        Diagnostics& stepInOut);
     void measureSurfaces(const SolverSettings& settings,
                          Diagnostics& stepInOut);
+    void findCrossedCloth(Diagnostics& stepInOut);
     bool contactsSlidAway() const;
     void findContactsAgain(int p,
                            int parts,
