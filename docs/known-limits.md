@@ -730,6 +730,10 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   - Two sheets that slide over each other lose about 3 % more speed than they should.
 - Cloth that flies at cloth at 4 m a second hands on all but 1 or 2 % of what it had; the rest is lost where its way is cut short so that
   it does not go through.
+- Cloth that turns freely slows down by itself: once round in 1.3 s, it turns 16 % more slowly after 2 s. The time steps take it,
+  more the faster it turns. Cloth that hangs or is worn hardly turns.
+- Where a particle flies faster than about 30 m a second away from those beside it, the next one to three steps take seconds each:
+  cloth near cloth is looked for as far as it flies.
 
 ## FAB: fabrics
 
