@@ -3459,6 +3459,27 @@ double SimulationWorld::farthestFromForeseen(int p,
     return std::sqrt(farthestSquared);
 }
 
+// All that a step keeps for each pair has as much room as the pairs have: it asks for memory only when they did. O(cloths).
+void SimulationWorld::makeRoomForNearCloth() {
+    const std::size_t pairs = m_nearCloth.pairs().capacity();
+    m_contacts.reserve(pairs);
+    m_contactsBefore.reserve(pairs);
+    m_pairSaysTheSame.reserve(pairs);
+    m_nearestOnTriangles.reserve(pairs);
+    const std::size_t toProtect = m_nearCloth.pairsToProtect().capacity();
+    m_pairsOfEnds.reserve(std::tuple_size_v<decltype(PairToProtect::particles)> * toProtect);
+    std::size_t particles = 0;
+    std::size_t mostOfACloth = 0;
+    for (const JoinedPanels& cloth : m_cloths) {
+        particles += cloth.positions.size();
+        mostOfACloth = std::max(mostOfACloth, cloth.positions.size());
+    }
+    m_protection.makeRoom(toProtect, particles);
+    m_togetherWith.reserve(mostOfACloth);
+    m_endsTogether.reserve(mostOfACloth);
+    m_endsOfOne.reserve(mostOfACloth);
+}
+
 // Cloth near cloth where it is, for the step that comes. Cloth that took a step is foreseen to go on as it went in it,
 // and to change its speed again as it did: so cloth that lies is foreseen to lie, and cloth that falls to fall, each as
 // they do. By its speed and weight alone, cloth that lies would be foreseen to fall, step after step.
@@ -3515,6 +3536,7 @@ void SimulationWorld::measureSurfaces(const SolverSettings& settings,
         m_surfaces.push_back({m_unmoved.panels[panel].positions, mesh.triangles, {}, {&mesh.thickness, 1}, m_unmovedCornersInPattern[i]});
     }
     m_nearCloth.find(m_surfaces, settings.clothSeenBeyondThickness);
+    makeRoomForNearCloth();
     stepInOut.pairsMeasured = m_nearCloth.measured();
     stepInOut.pairsNear = m_nearCloth.pairs().size();
     stepInOut.pairsToProtect = m_nearCloth.pairsToProtect().size();

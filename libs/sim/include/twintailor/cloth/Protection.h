@@ -64,7 +64,9 @@ bool goFreely(PairToProtect::Kind kind,
 // way is shortened: cloth that flies together is not held by the room between it.
 class Protection {
 public:
-    // O(pairs + particles) a round. Asks for memory only while there are more pairs or particles than before.
+    void makeRoom(std::size_t pairs,
+                  std::size_t particles);
+    // O(pairs + particles) a round. Asks for no memory for as many pairs and particles as there was room made for.
     MovesShortened shorten(std::span<const PairToProtect> pairs,
                            std::span<const SurfaceThatMoves> surfaces,
                            double neverNearerThan,

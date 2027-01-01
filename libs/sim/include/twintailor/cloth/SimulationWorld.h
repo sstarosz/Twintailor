@@ -622,6 +622,7 @@ private:
         TheWaysOfThePart,  // on as the part of the step takes it that is under way
         Nothing,           // it stays
     };
+    void makeRoomForNearCloth();
     void findNearCloth(Foreseen foreseen,
                        const SolverSettings& settings,
                        Diagnostics& stepInOut);

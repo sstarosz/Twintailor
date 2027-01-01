@@ -248,6 +248,12 @@ void Protection::findWhatAllGo(std::span<const PairToProtect> pairs,
     }
 }
 
+void Protection::makeRoom(std::size_t pairs,
+                          std::size_t particles) {
+    m_planeIsSet.reserve(pairs);
+    m_shortened.reserve(particles);
+}
+
 MovesShortened Protection::shorten(std::span<const PairToProtect> pairs,
                                    std::span<const SurfaceThatMoves> surfaces,
                                    double neverNearerThan,

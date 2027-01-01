@@ -4,7 +4,6 @@
 #include <chrono>
 #include <cmath>
 #include <numeric>
-#include <tuple>
 
 namespace twintailor::cloth {
 
@@ -132,7 +131,7 @@ bool NearCloth::know(std::span<const ClothSurface> surfaces) {
     bool others = m_known.size() != surfaces.size();
     m_known.resize(surfaces.size());
     m_rooms.resize(surfaces.size());
-    std::vector<std::tuple<uint32_t, uint32_t, uint32_t, std::uint8_t>> sides;  // its two particles, its triangle, which side
+    std::vector<SideOfTriangle>& sides = m_sides;
     for (std::size_t s = 0; s < surfaces.size(); ++s) {
         const ClothSurface& surface = surfaces[s];
         Known& known = m_known[s];
@@ -172,7 +171,8 @@ bool NearCloth::know(std::span<const ClothSurface> surfaces) {
             }
         }
         std::ranges::sort(sides);
-        std::vector<std::uint8_t> particleAtEdge(surface.positions.size(), 0);
+        std::vector<std::uint8_t>& particleAtEdge = m_particleAtEdge;
+        particleAtEdge.assign(surface.positions.size(), 0);
         known.cornersAtEdge.assign(surface.triangles.size(), 0);
         known.sidesAtEdge.assign(surface.triangles.size(), 0);
         known.cornerAcross.assign(surface.triangles.size(), {ofNone, ofNone, ofNone});
@@ -259,8 +259,8 @@ uint32_t NearCloth::build(uint32_t first,
 // the branch. `metAbove` are the piece's triangles and `bordersAbove` its borders that reach into the box of the
 // branch above. O(triangles x borders) at worst, for a piece.
 void NearCloth::findWaysThatStay(uint32_t node,
-                                 std::span<const uint32_t> metAbove,
-                                 std::span<const Border> bordersAbove,
+                                 Stretch metAbove,
+                                 Stretch bordersAbove,
                                  bool stayAbove) {
     Node& made = m_nodes[node];
     if (made.left == 0) {
@@ -283,21 +283,25 @@ void NearCloth::findWaysThatStay(uint32_t node,
         }
         return least.x <= high.x && low.x <= most.x && least.y <= high.y && low.y <= most.y;
     };
-    std::vector<uint32_t> met;
-    for (const uint32_t item : metAbove) {
+    // What is met is added to the lists for the branches below, and taken off again after them.
+    const std::size_t metBefore = m_metOnWays.size();
+    const std::size_t bordersBefore = m_borders.size();
+    for (std::size_t i = metAbove.first; i < metAbove.end; ++i) {
+        const uint32_t item = m_metOnWays[i];
         if (const auto& [a, b, c] = m_cornersInPattern[item]; reachesIn({a, b, c})) {
-            met.push_back(item);
+            m_metOnWays.push_back(item);
         }
     }
-    std::vector<Border> borders;
+    const Stretch met{metBefore, m_metOnWays.size()};
     bool stay = stayAbove;
     if (!stayAbove) {
         stay = true;
-        for (const Border& border : bordersAbove) {
+        for (std::size_t each = bordersAbove.first; each < bordersAbove.end; ++each) {
+            const Border border = m_borders[each];
             if (!reachesIn({border.from, border.to})) {
                 continue;
             }
-            borders.push_back(border);
+            m_borders.push_back(border);
             for (uint32_t i = made.first; stay && i < made.first + made.count; ++i) {
                 for (const Vec2& corner : m_cornersInPattern[m_order[i]]) {
                     stay = stay && cross(border.to - border.from, corner - border.from) * border.inside >= -border.slack;
@@ -305,10 +309,12 @@ void NearCloth::findWaysThatStay(uint32_t node,
             }
         }
     }
+    const Stretch borders{bordersBefore, m_borders.size()};
     made.waysStayInPiece = stay;
     if (stay) {
         made.firstBeside = static_cast<uint32_t>(m_beside.size());
-        for (const uint32_t item : met) {
+        for (std::size_t i = met.first; i < met.end; ++i) {
+            const uint32_t item = m_metOnWays[i];
             if (m_placeInOrder[item] < made.first || m_placeInOrder[item] >= made.first + made.count) {
                 m_beside.push_back(item);
             }
@@ -319,6 +325,8 @@ void NearCloth::findWaysThatStay(uint32_t node,
     const uint32_t right = made.right;
     findWaysThatStay(left, met, borders, stay);
     findWaysThatStay(right, met, borders, stay);
+    m_metOnWays.resize(metBefore);
+    m_borders.resize(bordersBefore);
 }
 
 // Whether the cloth lies open between any two places of a branch whose ways stay in the piece. With the two ways of
@@ -697,6 +705,11 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
     }
     done(Stage::Boxes);
     if (others) {
+        // Room for the pairs of a garment. Cloth that lies on cloth everywhere takes about 25 for a triangle, and a heap
+        // more: that much is asked for once it is there.
+        constexpr std::size_t pairsOfATriangle = 4;
+        m_pairs.reserve(pairsOfATriangle * m_items.size());
+        m_pairsToProtect.reserve(pairsOfATriangle * m_items.size());
         // The trees anew: of each surface its triangles piece after piece, each piece with a tree of its own.
         m_order.resize(m_items.size());
         std::ranges::iota(m_order, 0U);
@@ -706,7 +719,6 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
         m_nodes.clear();
         m_roots.clear();
         m_beside.clear();
-        std::vector<Border> borders;
         uint32_t first = 0;
         for (std::size_t s = 0; s < surfaces.size(); ++s) {
             const ClothSurface& surface = surfaces[s];
@@ -716,8 +728,9 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
             }
             const auto end = first + static_cast<uint32_t>(surface.triangles.size());
             const auto pieceOf = [&](uint32_t item) { return surface.pieceOfTriangle.empty() ? 0U : surface.pieceOfTriangle[item - first]; };
-            std::stable_sort(m_order.begin() + first, m_order.begin() + end,
-                             [&](uint32_t one, uint32_t other) { return pieceOf(one) < pieceOf(other); });
+            std::sort(m_order.begin() + first, m_order.begin() + end, [&](uint32_t one, uint32_t other) {
+                return std::pair{pieceOf(one), one} < std::pair{pieceOf(other), other};
+            });
             for (uint32_t from = first; from < end;) {
                 uint32_t to = from + 1;
                 while (to < end && pieceOf(m_order[to]) == pieceOf(m_order[from])) {
@@ -725,7 +738,7 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
                 }
                 const uint32_t root = build(from, to - from);
                 m_roots.push_back(root);
-                borders.clear();
+                m_borders.clear();
                 Vec2 low = m_inPattern[m_order[from]];
                 Vec2 high = low;
                 for (uint32_t i = from; i < to; ++i) {
@@ -740,14 +753,15 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
                     for (std::size_t k = 0; k < 3; ++k) {
                         if (m_known[s].sidesAtBorder[m_order[i] - first] >> k & 1U) {
                             const Vec2 along = corners[(k + 1) % 3] - corners[k];
-                            borders.push_back({.from = corners[k],
-                                               .to = corners[(k + 1) % 3],
-                                               .inside = cross(along, corners[(k + 2) % 3] - corners[k]) >= 0.0 ? 1.0 : -1.0,
-                                               .slack = 1e-9 * length(along) * length(high - low)});
+                            m_borders.push_back({.from = corners[k],
+                                                 .to = corners[(k + 1) % 3],
+                                                 .inside = cross(along, corners[(k + 2) % 3] - corners[k]) >= 0.0 ? 1.0 : -1.0,
+                                                 .slack = 1e-9 * length(along) * length(high - low)});
                         }
                     }
                 }
-                findWaysThatStay(root, std::span{m_order}.subspan(from, to - from), borders, false);
+                m_metOnWays.assign(m_order.begin() + from, m_order.begin() + to);
+                findWaysThatStay(root, {0, m_metOnWays.size()}, {0, m_borders.size()}, false);
                 from = to;
             }
             first = end;

@@ -6,6 +6,7 @@
 #include <limits>
 #include <numbers>
 #include <span>
+#include <tuple>
 #include <vector>
 
 #include "twintailor/core/Math.h"
@@ -189,6 +190,16 @@ private:
     std::vector<Vec2> m_inPattern;
     std::vector<std::array<Vec2, 3>> m_cornersInPattern;
     std::vector<uint32_t> m_placeInOrder;
+    // For findWaysThatStay: of the branch it is at and of those above it, one after the other.
+    struct Stretch {
+        std::size_t first = 0, end = 0;
+    };
+    std::vector<uint32_t> m_metOnWays;  // items
+    std::vector<Border> m_borders;
+    // For know: of each side of each triangle its two particles, the triangle and which side; and of each particle.
+    using SideOfTriangle = std::tuple<uint32_t, uint32_t, uint32_t, std::uint8_t>;
+    std::vector<SideOfTriangle> m_sides;
+    std::vector<std::uint8_t> m_particleAtEdge;
     // Pairs of nodes, and of items with the lower first. In cloth that lies open they are only for pairsToProtect().
     struct Two {
         uint32_t one = 0, other = 0;
@@ -204,8 +215,8 @@ private:
     uint32_t build(uint32_t first,
                    uint32_t count);
     void findWaysThatStay(uint32_t node,
-                          std::span<const uint32_t> metAbove,
-                          std::span<const Border> bordersAbove,
+                          Stretch metAbove,
+                          Stretch bordersAbove,
                           bool stayAbove);
     bool liesOpen(const Node& node) const;
     void measure(const Item& one,
