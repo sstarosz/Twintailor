@@ -601,6 +601,30 @@ TEST_CASE("a strip that is gathered onto a waistband of cotton leaves it as long
     }
 }
 
+// The folds right at the seam lie close beside each other, and nothing but their weight moves them.
+TEST_CASE("a strip that is gathered onto a waistband comes to rest") {
+    struct Case {
+        double strip, particleDistance;
+    };
+    for (const auto& [strip, particleDistance] : {Case{18_cm, 1_cm}, Case{24_cm, 1_cm}, Case{24_cm, 0.5_cm}}) {
+        CAPTURE(strip, particleDistance);
+        Waistband cloth({}, strip, particleDistance);
+        for (int step = 0; step < 240; ++step) {
+            cloth.world.step({});
+        }
+        const ClothMotion before = cloth.world.snapshot()->motion;
+        cloth.world.step({});
+        const ClothMotion after = cloth.world.snapshot()->motion;
+        double fastest = 0.0;  // cm/s
+        for (std::size_t p = 0; p < after.panels.size(); ++p) {
+            for (std::size_t i = 0; i < after.panels[p].positions.size(); ++i) {
+                fastest = std::max(fastest, length(after.panels[p].positions[i] - before.panels[p].positions[i]) * 60.0);
+            }
+        }
+        CHECK(fastest < 1.0);
+    }
+}
+
 TEST_CASE("cloth that was gathered and is taken up again lies as it lay") {
     Waistband cloth({}, 18_cm, 1_cm);
     for (int step = 0; step < 240; ++step) {

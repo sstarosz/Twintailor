@@ -9,6 +9,7 @@
 #include <numeric>
 #include <random>
 #include <set>
+#include <span>
 #include <tuple>
 #include <vector>
 
@@ -971,6 +972,43 @@ TEST_CASE("The search tells how near, which way and how much of each particle", 
         }
     }
     EXPECT(seen, "the corner over the lower triangle is found, with how much of each of its corners is under it");
+}
+
+TEST_CASE("A side is as far from a side across from its own end as their two places are", "[cloth][near]") {
+    // Two triangles that have one particle together, each shape by chance. A side from that particle touches the face of the
+    // other triangle there, wherever the rest of it goes: that it does says nothing of how near the side across is.
+    const std::vector<std::array<uint32_t, 3>> triangles{{0, 1, 2}, {0, 3, 4}};
+    const std::vector<std::array<Vec2, 3>> inPattern{{Vec2{0, 0}, Vec2{1, 0}, Vec2{1, 1}}, {Vec2{0, 0}, Vec2{-1, 0}, Vec2{-1, -1}}};
+    const double thickness = 0.1;
+    std::mt19937 chance(1);
+    std::uniform_real_distribution<double> within(-0.6, 0.6);
+    int sides = 0;
+    for (int shape = 0; shape < 500; ++shape) {
+        std::vector<Vec3> positions(5);
+        for (std::size_t k = 1; k < positions.size(); ++k) {
+            positions[k] = {within(chance), within(chance), within(chance)};
+        }
+        NearCloth near;
+        near.find(std::vector<ClothSurface>{{positions, triangles, {}, {&thickness, 1}, inPattern}}, 0.5);
+        for (const NearPair& pair : near.pairs()) {
+            if (pair.kind != NearPair::Kind::SideAndSide || std::ranges::count(std::span(pair.particles).first(4), 0U) == 0) {
+                continue;
+            }
+            const auto placeOf = [&](std::size_t first) {
+                return positions[pair.particles[first]] * pair.shares[first] + positions[pair.particles[first + 1]] * pair.shares[first + 1];
+            };
+            const bool aHasTheEnd = pair.particles[0] == 0 || pair.particles[1] == 0;
+            const Vec3 across = placeOf(aHasTheEnd ? 2 : 0);
+            // The side across may itself stand over the face that the side from the end is an edge of.
+            const uint32_t itsTriangle = pair.particles[aHasTheEnd ? 0 : 2] + pair.particles[aHasTheEnd ? 1 : 3] > 2 ? 1 : 0;
+            const auto& [a, b, c] = triangles[itsTriangle];
+            const double toFace = toTriangle(across, positions[a], positions[b], positions[c]);
+            CAPTURE(shape, pair.distance, toFace);
+            CHECK(std::min(std::abs(pair.distance - length(placeOf(0) - placeOf(2))), std::abs(pair.distance - toFace)) < 1e-9);
+            ++sides;
+        }
+    }
+    CHECK(sides > 20);
 }
 
 TEST_CASE("The search gives the same pairs in the same order each time", "[cloth][near]") {

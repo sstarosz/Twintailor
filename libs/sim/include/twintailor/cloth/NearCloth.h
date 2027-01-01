@@ -156,6 +156,10 @@ private:
         std::uint8_t sidesWithCornerAcross = 0;                       // a bit for each
         std::array<Vec3, 3> cornerAcrossAt{};  // of each such side: where the third corner of the triangle beyond it is
     };
+    // A side by its two particles.
+    struct SideOf {
+        uint32_t surface = 0, from = 0, to = 0;
+    };
     // What of a surface does not change while its triangles stay the same. A particle and a side are measured for one
     // of the triangles they are of only, the lowest.
     struct Known {
@@ -228,9 +232,11 @@ private:
     void measureToProtect(const Item& one,
                           const Item& other,
                           double beyondThickness);
-    static Vec3 faceUnder(const Item& triangle,
-                          uint32_t side,
-                          Vec3 toPlace);
+    Vec3 faceUnder(const Item& triangle,
+                   uint32_t side,
+                   double nearest,
+                   Vec3 toPlace,
+                   const SideOf& placeIsOn) const;
     static bool onOpenEdge(const Item& triangle,
                            const std::array<double, 3>& shares);
     void measureInnerPoints(const Item& one,

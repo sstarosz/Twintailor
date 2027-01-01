@@ -405,17 +405,28 @@ void NearCloth::keep(NearPair pair,
 }
 
 // A side is what is nearest to a place only while the place is beyond it for both triangles that have it. Where the place
-// is over the inside of one of them, that triangle's face is what it is near: its normal, towards the place. Of both
-// where it is over both, as in a fold; nothing where the side itself is nearest.
+// stands straight over one of them, that triangle's face is what it is near: its normal, towards the place. Of both
+// where it stands over both, as in a fold; nothing where the side itself is nearest. `nearest` is how far along the side its
+// own nearest place is, of 1. And no triangle that the place's own side
+// hangs on by a corner: that place lies as good as in its face however far it is from the side.
 Vec3 NearCloth::faceUnder(const Item& triangle,
                           uint32_t side,
-                          Vec3 toPlace) {
+                          double nearest,
+                          Vec3 toPlace,
+                          const SideOf& placeIsOn) const {
     const Vec3& from = triangle.at[side];
     const Vec3 along = triangle.at[(side + 1) % 3] - from;
     Vec3 faces;
-    const auto add = [&](Vec3 third) {
-        const Vec3 inwards = (third - from) - along * (dot(third - from, along) / dot(along, along));
-        if (dot(toPlace, inwards) <= 0.0) {
+    const auto add = [&](uint32_t corner, Vec3 third) {
+        if (triangle.surface == placeIsOn.surface && (corner == placeIsOn.from || corner == placeIsOn.to)) {
+            return;
+        }
+        const double thirdAlong = dot(third - from, along) / dot(along, along);
+        const Vec3 inwards = (third - from) - along * thirdAlong;
+        // What each corner is of the point of the face that the place stands over.
+        const double ofThird = dot(toPlace, inwards) / dot(inwards, inwards);
+        const double ofTo = nearest + dot(toPlace, along) / dot(along, along) - ofThird * thirdAlong;
+        if (!(ofThird > 0.0 && ofTo >= 0.0 && ofThird + ofTo <= 1.0)) {
             return;
         }
         const Vec3 normal = cross(along, third - from);
@@ -424,9 +435,9 @@ Vec3 NearCloth::faceUnder(const Item& triangle,
             faces = faces + normal * ((towards > 0.0 ? 1.0 : -1.0) / size);
         }
     };
-    add(triangle.at[(side + 2) % 3]);
+    add(triangle.corners[(side + 2) % 3], triangle.at[(side + 2) % 3]);
     if (triangle.sidesWithCornerAcross >> side & 1U) {
-        add(triangle.cornerAcrossAt[side]);
+        add(m_known[triangle.surface].cornerAcross[triangle.triangle][side], triangle.cornerAcrossAt[side]);
     }
     return faces;
 }
@@ -630,7 +641,7 @@ void NearCloth::measure(const Item& one,
             const Vec3 ofA = fromA + (toA - fromA) * along.first;
             const Vec3 ofB = fromB + (toB - fromB) * along.second;
             if (const Vec3 between = ofA - ofB; dot(between, between) < seenSquared) {
-                const Vec3 faces = faceUnder(other, j, between) - faceUnder(one, i, between * -1.0);
+                const Vec3 faces = faceUnder(other, j, along.second, between, {one.surface, a0, a1}) - faceUnder(one, i, along.first, between * -1.0, {other.surface, b0, b1});
                 const double size = length(faces);
                 const Vec3 fromFaces = size > 0.0 ? faces * (1.0 / size) : Vec3{};
                 keep({.kind = NearPair::Kind::SideAndSide,
