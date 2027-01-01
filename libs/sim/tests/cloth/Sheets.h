@@ -43,6 +43,7 @@ struct Sheet {
     Lies lies = Lies::Flat;
     double slope = 0.0;  // degrees: all of it and its speed turned about the z axis, after the rest
     Meshed meshed = Meshed::Evenly;
+    double friction = Fabric{}.friction;
 };
 
 enum class Laid : std::uint8_t {
@@ -67,7 +68,8 @@ struct Sheets {
                                                      .fabric = document.add(Fabric{.thickness = sheet.thickness,
                                                                                            .weight = sheet.weight,
                                                                                            .stiffnessWarp = sheet.stiffness,
-                                                                                           .stiffnessWeft = sheet.stiffness})});
+                                                                                           .stiffnessWeft = sheet.stiffness,
+                                                                                           .friction = sheet.friction})});
             document.add(panel, Rect{.width = Expr(sheet.side), .height = Expr(sheet.side)});
         }
         ClothMesh mesh = sim::meshOf(document, evaluate(document));

@@ -263,7 +263,8 @@ TEST_CASE("A sheet that slides over a larger one keeps its speed",
                      .velocity = sliding.velocity,
                      .side = sliding.side,
                      .moved = {10.3, 10.7},
-                     .particleDistance = sliding.particleDistance}});
+                     .particleDistance = sliding.particleDistance,
+                     .friction = 0.0}});
         two.environment.ground.enabled = false;
         two.environment.air.density = 0.0;
         two.begin();
@@ -292,7 +293,7 @@ TEST_CASE("A sheet on a slope of cloth slides down it as fast as its weight draw
     // Without friction: 981 cm/s² times the sine of the slope, along it, and nothing across it.
     constexpr double slope = 20.0;
     Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen, .side = 40.0, .slope = slope},
-                {.height = 50.1_cm, .side = 10.0_cm, .moved = {25.3, 14.7}, .slope = slope}});
+                {.height = 50.1_cm, .side = 10.0_cm, .moved = {25.3, 14.7}, .slope = slope, .friction = 0.0}});
     two.environment.ground.enabled = false;
     two.environment.air.density = 0.0;
     two.begin();
@@ -416,9 +417,9 @@ TEST_CASE("What presses on one layer of a fold is not taken to press on the othe
     CHECK(std::abs(two.heightOf(1) - 50.2_cm) < 0.005_cm);
 }
 
-TEST_CASE("A sheet that lies on another for less than half of it falls off",
+TEST_CASE("A sheet that lies on another for less than half of it falls off where nothing grips it",
           "[contact]") {
-    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen}, {.height = 50.1_cm, .moved = {12.0, 0}}});
+    Sheets two({{.height = 50.0_cm, .mobility = Mobility::Frozen}, {.height = 50.1_cm, .moved = {12.0, 0}, .friction = 0.0}});
     two.environment.ground.enabled = false;
     two.begin();
     two.step(60);

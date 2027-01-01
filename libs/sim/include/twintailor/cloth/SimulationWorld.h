@@ -394,6 +394,11 @@ struct ClothContact {
     double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what holds the two places back
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
     bool presses = false;                  // in the solve that runs
+    // Friction holds the two places where they grip each other, as it holds a particle on a plane (HeldOnPlane): each pulls
+    // the other along with `grip` for each cm that one has slid over the other.
+    double friction = 0.0;  // of the two fabrics; none where a thread draws one of the places (gripsChange)
+    Vec3 slid{};            // cm, A over B from where they grip each other, as the part of the step begins
+    double grip = 0.0;      // g: as a weight in the equations
     double pushes = 0.0;                   // dyn: the pressure as the step before ended with it, and then as this one does
     // Which two places of the cloth it is between: the same from step to step until a seam shuts.
     // The surfaces of A and B, NearPair's featureA, and its featureB for two sides: 0 for what presses on a triangle.
