@@ -1734,7 +1734,8 @@ bool goesThrough(Vec3 p,
 // Cloth that is sewn to itself folds away between the two points. Where it folds in several places at once, some of it
 // comes to lie between them: then a thread that pulls on holds it there, and the harder it pulls the less the cloth can
 // slip out. So such a thread is drawn in slowly (SolverSettings::seamClosesOverItsFold), and the fold goes on turning to one
-// side (beginFolds). It does not let go: the cloth would fall, wave round the thread, and be caught again.
+// side (beginFolds). It does not let go: the cloth would fall, wave round the thread, and be caught again. Only where its
+// ends are nearly together it does for a moment, for the cloth between them to slip out.
 // Other cloth does not stop a thread: it is not of the fold, and would be waited for in vain.
 // O(open stitches x triangles of their folds).
 std::size_t findCaught(JoinedPanels& cloth) {
@@ -1770,6 +1771,14 @@ void drawThreads(JoinedPanels& cloth,
         const double apart = length(between);
         const double mostPull = stitch.mostPull * settings.seamStretchesAtMost;
         const double mostLonger = mostPull / stitch.stiffness;
+        stitch.caughtNearShutFor = stitch.foldIsCaught && apart < settings.foldNearlyShut * stitch.clothBetween ? stitch.caughtNearShutFor + seconds : 0.0;
+        if (stitch.caughtNearShutFor > 0.0 && stitch.caughtNearShutFor < settings.foldSlipsOutFor) {
+            stitch.threadLength = apart;
+            stitch.pull = {};
+            stitch.drawnInWhole = false;
+            stitch.holdsAlong = stitch.holdsAcross = 0.0;
+            continue;
+        }
         if (stitch.threadLength > 0.0 || apart > mostLonger) {
             stitch.fromAToB = apart > 0.0 ? between * (1.0 / apart) : Vec3{0, 1, 0};
             const double comesTogether = dot(stitch.fromAToB, cloth.velocities[stitch.a] - cloth.velocities[stitch.b]);

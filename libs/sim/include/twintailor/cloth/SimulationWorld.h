@@ -131,6 +131,9 @@ struct SolverSettings {
     double seamGathers = 1000.0_cm_per_s2;
     // The speed while cloth of the fold that the thread closes lies between its ends (findCaught).
     double seamClosesOverItsFold = 3.0_cm_per_s;
+    // Where the ends are nearer than this part of the cloth between them, the thread first lets go for so long.
+    double foldNearlyShut = 0.25;
+    double foldSlipsOutFor = 0.3_s;
     // Its thread pulls no harder than would stretch the softer of the two cloths by this part of its length. Where that
     // does not bring the sides together the seam stays open, and goes on pulling.
     double seamStretchesAtMost = 0.5;
@@ -460,6 +463,7 @@ struct OpenStitch {
     // particles the thread would only press it together there, so it does not pull (findCaught).
     uint32_t firstOfFold = 0, trianglesOfFold = 0;
     bool foldIsCaught = false;
+    double caughtNearShutFor = 0.0_s;  // SolverSettings::foldNearlyShut
     double foldsTo = 0.0;         // 1: to the back, -1: to the front, 0: not decided yet
     double flatFor = 0.0_s;       // how long that cloth lies flat while the thread pulls
     double drawnFlatTo = 0.0_cm;  // how near the thread draws them while it does; 0: as near as it can

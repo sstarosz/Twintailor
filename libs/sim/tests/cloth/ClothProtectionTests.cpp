@@ -1116,18 +1116,10 @@ TEST_CASE("Very heavy or limp cloth that hangs comes free of its own folds, and 
     }
 }
 
-TEST_CASE("A wide tuck folds and shuts within a second in cloth that is very heavy and hangs",
+TEST_CASE("A wide tuck folds and shuts in cloth that is very heavy or limp and hangs",
           "[protection][flat]") {
-    Sheets sheets = hangingWithATuck({.weight = 2000.0});
-    const Stepped stepped = stepAndCheck(sheets, 60);
-    REQUIRE((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0));
-    REQUIRE(stepped.last.stitchesClosing == 0);
-}
-
-// Of cloth that hardly holds against bending about one start in four needs longer: whether this one does is chance.
-TEST_CASE("A wide tuck folds and shuts within a second in cloth that is very limp and hangs",
-          "[protection][flat][!mayfail]") {
-    Sheets sheets = hangingWithATuck({.stiffness = 0.01});
+    const HangingTuck each = GENERATE(HangingTuck{.weight = 2000.0}, HangingTuck{.stiffness = 0.01});
+    Sheets sheets = hangingWithATuck(each);
     const Stepped stepped = stepAndCheck(sheets, 60);
     REQUIRE((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0));
     REQUIRE(stepped.last.stitchesClosing == 0);
@@ -1328,9 +1320,20 @@ TEST_CASE("A tuck in flat cloth folds and shuts where a seam runs along its fold
 // All of the fold is in the soft cloth, which folds in several places.
 TEST_CASE("A tuck folds and shuts where a seam joins limp cloth to cloth a hundred times as stiff",
           "[protection][flat]") {
-    TuckOverSeam tuck = tuckOverSeam({.what = "", .stiffness = 500.0});
+    const auto [before, beyond] = GENERATE(std::pair{2U, 2U}, std::pair{3U, 1U}, std::pair{3U, 3U});
+    CAPTURE(before, beyond);
+    TuckOverSeam tuck = tuckOverSeam({.what = "", .before = before, .beyond = beyond, .stiffness = 500.0});
     tuck.sheets.begin();
     REQUIRE(stepAndCheck(tuck.sheets, 40).last.stitchesClosing == 0);
+}
+
+// Known to fail: the stiff cloth stays flat, and the soft cloth, which is shorter, comes to lie between the two edges.
+TEST_CASE("A tuck folds and shuts where most of its fold is in cloth a hundred times as stiff as the rest",
+          "[protection][flat][!shouldfail]") {
+    const uint32_t before = GENERATE(1U, 2U);
+    TuckOverSeam tuck = tuckOverSeam({.what = "", .before = before, .beyond = 3, .stiffness = 500.0});
+    tuck.sheets.begin();
+    REQUIRE(stepAndCheck(tuck.sheets, 180).last.stitchesClosing == 0);
 }
 
 TEST_CASE("Two sheets that lie on each other are sewn at two edges as they lie: their cloth is folded at a seam already",

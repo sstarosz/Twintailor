@@ -710,6 +710,8 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
     snatches away while its seam closes.
   - Cloth that lies in its own fold while a seam closes slows the seam down: cloth of a five-hundredth of a cotton's stiffness takes
     up to 2 seconds, and about 1 start in 4 more than one.
+  - A tuck over a seam to cloth a hundred times as stiff stays about 1 cm open where more of the fold is in the stiff cloth than in
+    the soft: the stiff cloth stays flat, and the soft cloth lies between the edges.
   - An edge gathered onto a shorter one is taken up along the seam itself, over 2 cm: the folds right at the seam are finer than the
     particles show, and the cloth there is drawn smaller than it was cut. Farther down it is as it was cut.
   - A seam that starts straight through the middle of an arm, to a few millimetres, can stay there, its two sides pressed on the
