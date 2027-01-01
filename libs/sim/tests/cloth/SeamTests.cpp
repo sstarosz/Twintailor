@@ -416,6 +416,93 @@ TEST_CASE("sewing pushes the cloth nowhere: its middle by weight stays") {
     REQUIRE(length(middleByWeight(cloth) - before) < 2_mm);
 }
 
+namespace {
+
+// A waistband, 12 cm by 3 cm, and a strip of cotton that is longer, its upper edge gathered onto the band's lower one.
+struct Waistband {
+    Document document;
+    ClothRestShape restShape;  // the band first
+    SimulationWorld world;
+
+    Waistband(const Fabric& ofBand,
+              double stripLength,
+              double particleDistance) {
+        const PanelId band =
+            document.add(Panel{.name = "band", .particleDistance = particleDistance, .fabric = document.add(ofBand)});
+        const PanelId strip =
+            document.add(Panel{.name = "strip", .particleDistance = particleDistance, .fabric = document.add(Fabric{})});
+        const OpRef<Rect> above = document.add(band, Rect{.width = 12_cm, .height = 3_cm});
+        const OpRef<Rect> below = document.add(strip, Rect{.width = Expr(stripLength), .height = 8_cm});
+        document.add(Seam::between({band, above.bottom()}, {strip, below.top()}));
+        ClothMesh mesh = sim::meshOf(document, evaluate(document));
+        ClothMotion start{.panels = {}, .seconds = 1.0_s};
+        for (PanelMesh& panel : mesh.panels) {
+            const auto [left, right] = std::ranges::minmax(panel.points, {}, &Vec2::x);
+            const auto [low, high] = std::ranges::minmax(panel.points, {}, &Vec2::y);
+            PanelMotion& motion = start.panels.emplace_back(PanelMotion{.id = panel.panel, .positions = {}, .velocities = {}});
+            for (const Vec2 point : panel.points) {
+                const double x = point.x - (left.x + right.x) / 2.0;
+                motion.positions.push_back({x, panel.panel == band ? point.y - low.y + 1_cm : point.y - high.y, 0.01_cm * std::sin(1.3 * x)});
+            }
+            motion.velocities.assign(motion.positions.size(), Vec3{});
+            restShape.panels.push_back({.id = panel.panel, .mesh = std::make_shared<const PanelMesh>(std::move(panel)), .arrangement = {}});
+        }
+        restShape.stitches = mesh.stitches;
+        Environment environment;
+        environment.ground.enabled = false;
+        environment.gravity = {};
+        Scene scene{std::make_shared<const ClothRestShape>(restShape), environment};
+        const auto from = std::make_shared<const ClothSnapshot>(scene.restShape, start);
+        world.restore(std::move(scene), from);
+    }
+
+    struct SewnEdge {
+        double length = 0.0_cm, asCut = 0.0_cm;
+    };
+    SewnEdge sewnEdgeOfBand() const {
+        const std::vector<Vec3> now = world.snapshot()->motion.panels[0].positions;
+        const std::vector<Vec2>& flat = restShape.panels[0].mesh->points;
+        SewnEdge edge;
+        for (std::size_t i = 1; i < restShape.stitches.size(); ++i) {
+            const uint32_t from = restShape.stitches[i - 1].pointA, to = restShape.stitches[i].pointA;
+            edge.length += length(now[to] - now[from]);
+            edge.asCut += length(flat[to] - flat[from]);
+        }
+        return edge;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("a strip that is gathered onto a waistband that hardly gives leaves it as long as it was cut") {
+    for (const double particleDistance : {2_cm, 1_cm}) {
+        for (const double stripLength : {18_cm, 24_cm}) {
+            CAPTURE(particleDistance, stripLength);
+            Waistband cloth({.stretchWarp = 0.01, .stretchWeft = 0.02, .stretchBias = 0.012}, stripLength, particleDistance);
+            Diagnostics last;
+            for (int step = 0; step < 60; ++step) {
+                last = cloth.world.step({});
+            }
+            REQUIRE(last.stitchesClosing == 0);
+            const Waistband::SewnEdge edge = cloth.sewnEdgeOfBand();
+            REQUIRE(std::abs(edge.asCut - 12_cm) < 1e-6);
+            REQUIRE(std::abs(edge.length / edge.asCut - 1.0) < 0.01);
+        }
+    }
+}
+
+// Known to fail: both edges have the same particles, each sewn to one, so they end equally long. The band is pulled to
+// 14.1 cm and the strip's edge is squeezed to that.
+TEST_CASE("a strip that is gathered onto a waistband of cotton leaves it as long as it was cut",
+          "[!shouldfail]") {
+    Waistband cloth({}, 18_cm, 1_cm);
+    for (int step = 0; step < 60; ++step) {
+        cloth.world.step({});
+    }
+    const Waistband::SewnEdge edge = cloth.sewnEdgeOfBand();
+    REQUIRE(std::abs(edge.length / edge.asCut - 1.0) < 0.02);
+}
+
 TEST_CASE("a drape that was sewn is sewn when it is taken up again, and goes on as it would have") {
     TwoPieces cloth(5_cm);
     cloth.pinTheTop();

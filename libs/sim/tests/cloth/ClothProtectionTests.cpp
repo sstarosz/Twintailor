@@ -1260,7 +1260,7 @@ TEST_CASE("A long edge is gathered onto a shorter one",
             EXPECT((stepped.last.stitchesClosing == 0), "it is sewn");
             EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
             if (wave > 0.0) {
-                EXPECT((heightOfGathers(two) > 1.0_cm), "what is too long stands out of the plane");
+                EXPECT((heightOfGathers(two) > 1.0_cm), "it stands out of the plane; how long its edges are is asked in SeamTests");
             }
         }
     }
