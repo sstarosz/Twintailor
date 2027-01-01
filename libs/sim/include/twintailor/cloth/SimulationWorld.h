@@ -285,6 +285,7 @@ struct StrainedTriangle {
     Vec3 shearByWarp, shearByWeft;  // how the shear grows as the warp thread moves, and as the weft thread does
     Strain strain;
     double warp = 0.0, weft = 0.0, shear = 0.0;  // against more of each strain
+    double pullsBack = 0.0;                      // from the shear it has, g: with what it locks (StretchStiffness::locked)
     // Against a move across a thread that is under pull: that is what lets a wave run across pulled cloth. None for a
     // thread that is pushed.
     double acrossWarp = 0.0, acrossWeft = 0.0;

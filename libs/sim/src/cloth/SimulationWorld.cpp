@@ -155,6 +155,8 @@ void strainTriangles(JoinedPanels& cloth,
         const double by = rest.area * seconds * seconds;
         const double holdsWarp = std::min(stiffness.warp, stiffest) * by;
         const double holdsWeft = std::min(stiffness.weft, stiffest) * by;
+        const double holdsShear = std::min(stiffness.shear, stiffest) * by;
+        const double holdsLocked = std::abs(sine) > locksAt ? std::min(stiffness.locked, stiffest) * by : 0.0;
         strained[t] = {.alongWarp = alongWarp,
                        .alongWeft = alongWeft,
                        .shearByWarp = (alongWeft - alongWarp * sine) * (1.0 / warp),
@@ -162,7 +164,8 @@ void strainTriangles(JoinedPanels& cloth,
                        .strain = {warp - 1.0, weft - 1.0, sine},
                        .warp = holdsWarp,
                        .weft = holdsWeft,
-                       .shear = std::min(stiffness.shear, stiffest) * by,
+                       .shear = holdsShear + holdsLocked,
+                       .pullsBack = holdsShear * sine + holdsLocked * (sine - std::copysign(locksAt, sine)),
                        .acrossWarp = holdsWarp * std::max(warp - 1.0, 0.0) / warp,
                        .acrossWeft = holdsWeft * std::max(weft - 1.0, 0.0) / weft};
     }
@@ -588,7 +591,7 @@ void fillPulls(JoinedPanels& cloth,
         addPair(12, beyond[0] * stiffness[0][1], beyond[1]);
         addPair(13, beyond[1] * stiffness[1][2], beyond[2]);
         addPair(14, beyond[2] * stiffness[2][0], beyond[0]);
-        const double sheared = now.shear * now.strain.shear;
+        const double sheared = now.pullsBack;
         addToCorners(pulled, cloth.triangles[t], rest, (now.alongWarp * (now.warp * now.strain.warp) + now.shearByWarp * sheared) * -1.0,
                      (now.alongWeft * (now.weft * now.strain.weft) + now.shearByWeft * sheared) * -1.0);
         const std::array<double, 3> warp{-rest.warpB - rest.warpC, rest.warpB, rest.warpC};

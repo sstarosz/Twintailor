@@ -1294,6 +1294,40 @@ TEST_CASE("A tuck across flat cloth that hangs, and that its weight holds flat, 
     EXPECT((stepped.met.crossings == 0 && stepped.asSewn.crossings == 0), "no cloth went through cloth");
 }
 
+namespace {
+
+// Of every triangle, beside how it was cut: its shortest side and its area.
+std::pair<double, double> leastOf(const Sheets& sheets) {
+    const PanelMesh& cut = *sheets.restShape.panels[0].mesh;
+    const std::vector<Vec3> now = sheets.at(0);
+    double side = 1.0, area = 1.0;
+    for (const auto& [a, b, c] : cut.triangles) {
+        for (const auto& [from, to] : {std::pair{a, b}, std::pair{b, c}, std::pair{c, a}}) {
+            side = std::min(side, length(now[to] - now[from]) / length(cut.points[to] - cut.points[from]));
+        }
+        const Vec2 ab = cut.points[b] - cut.points[a], ac = cut.points[c] - cut.points[a];
+        area = std::min(area, length(cross(now[b] - now[a], now[c] - now[a])) / std::abs(ab.x * ac.y - ab.y * ac.x));
+    }
+    return {side, area};
+}
+
+}  // namespace
+
+TEST_CASE("The cloth of a tuck that has shut is not crushed",
+          "[protection][flat]") {
+    for (const auto& [each, least] : {std::pair{HangingTuck{}, 0.98}, std::pair{HangingTuck{.stiffness = 0.01}, 0.65},
+                                      std::pair{HangingTuck{.weight = 1000.0, .stiffness = 0.01}, 0.65}}) {
+        for (const unsigned start : {0U, 3U, 4U, 5U, 6U}) {
+            CAPTURE(each.weight, each.stiffness, start);
+            Sheets sheets = hangingWithATuck(each, start);
+            sheets.step(100);
+            const auto [side, area] = leastOf(sheets);
+            CHECK(side > least);
+            CHECK(area > least);
+        }
+    }
+}
+
 // The cloth folds in several places, and its own layers come to lie between the two edges: the threads are drawn in slowly then.
 TEST_CASE("Very heavy or limp cloth that hangs comes free of its own folds, and its tuck shuts within two seconds",
           "[protection][flat]") {

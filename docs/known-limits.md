@@ -732,7 +732,8 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
 ## FAB: fabrics
 
 - A fabric stretches in proportion to the pull, however far: a real one gets
-  stiffer the further it is stretched or sheared, and stops.
+  stiffer the further it is stretched, and stops. Sheared, every fabric locks at 40
+  degrees; real weaves do at 30 to 60, and a knit hardly does.
 - On the bias cloth gives less than its number says: a strip of a fabric of 4 %
   gets 2.7 % longer at 1 and at 2 cm between particles. Along the warp and the
   weft it is as measured.
