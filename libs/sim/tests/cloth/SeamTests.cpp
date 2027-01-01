@@ -443,10 +443,8 @@ struct Waistband {
               double particleDistance,
               AirAround air = AirAround::Still,
               const Fabric& ofStrip = {}) {
-        const PanelId band =
-            document.add(Panel{.name = "band", .particleDistance = particleDistance, .fabric = document.add(ofBand)});
-        const PanelId strip =
-            document.add(Panel{.name = "strip", .particleDistance = particleDistance, .fabric = document.add(ofStrip)});
+        const PanelId band = document.add(Panel{.name = "band", .particleDistance = particleDistance, .fabric = document.add(ofBand)});
+        const PanelId strip = document.add(Panel{.name = "strip", .particleDistance = particleDistance, .fabric = document.add(ofStrip)});
         const OpRef<Rect> above = document.add(band, Rect{.width = 12_cm, .height = 3_cm});
         const OpRef<Rect> below = document.add(strip, Rect{.width = Expr(stripLength), .height = 8_cm});
         document.add(Seam::between({band, above.bottom()}, {strip, below.top()}));
@@ -525,7 +523,8 @@ struct Waistband {
             for (const auto& corners : mesh.triangles) {
                 for (std::size_t i = 0; i < 3; ++i) {
                     const uint32_t a = corners[i], b = corners[(i + 1) % 3];
-                    longest = std::max(longest, length(now.panels[p].positions[a] - now.panels[p].positions[b]) / length(mesh.points[a] - mesh.points[b]));
+                    longest = std::max(longest, length(now.panels[p].positions[a] - now.panels[p].positions[b]) /
+                                                    length(mesh.points[a] - mesh.points[b]));
                 }
             }
         }
@@ -607,7 +606,8 @@ TEST_CASE("a strip that is gathered onto a waistband of cotton leaves it as long
 // draws out to a stiff piece while it is sewn, and the canvas stays as long as it was.
 TEST_CASE("stiff cloth that is sewn to a shorter stretchy band stays as long as it was cut, and the band gives") {
     const Fabric stretchy{.stiffnessWarp = 2, .stiffnessWeft = 2, .stretchWarp = 50, .stretchWeft = 50, .stretchBias = 20};
-    const Fabric canvas{.weight = 400, .stiffnessWarp = 100, .stiffnessWeft = 100, .stretchWarp = 0.3, .stretchWeft = 0.5, .stretchBias = 0.4};
+    const Fabric canvas{
+        .weight = 400, .stiffnessWarp = 100, .stiffnessWeft = 100, .stretchWarp = 0.3, .stretchWeft = 0.5, .stretchBias = 0.4};
     constexpr double strip = 13_cm;
     for (const double particleDistance : {2_cm, 1_cm, 0.5_cm}) {
         CAPTURE(particleDistance);
@@ -631,7 +631,8 @@ TEST_CASE("a round piece that is sewn into its own hole lies flat, and none of i
         Document document;
         const PanelId ring = document.add(Panel{.name = "ring", .particleDistance = particleDistance});
         const PanelId piece = document.add(Panel{.name = "piece", .particleDistance = particleDistance});
-        const OpRef<RingSector> hole = document.add(ring, RingSector{.innerLength = Expr(radius * radians(sweep)), .sweep = Expr(sweep), .depth = 6_cm});
+        const OpRef<RingSector> hole =
+            document.add(ring, RingSector{.innerLength = Expr(radius * radians(sweep)), .sweep = Expr(sweep), .depth = 6_cm});
         const OpRef<Circle> round = document.add(piece, Circle{.radius = Expr(radius), .sweep = Expr(sweep)});
         document.add(Seam::between({ring, hole.inner()}, {piece, round.arc()}));
         ClothMesh mesh = sim::meshOf(document, evaluate(document));
@@ -665,7 +666,8 @@ TEST_CASE("a round piece that is sewn into its own hole lies flat, and none of i
             for (const auto& corners : cut.triangles) {
                 for (std::size_t i = 0; i < 3; ++i) {
                     const uint32_t a = corners[i], b = corners[(i + 1) % 3];
-                    const double is = length(now.panels[p].positions[a] - now.panels[p].positions[b]) / length(cut.points[a] - cut.points[b]);
+                    const double is =
+                        length(now.panels[p].positions[a] - now.panels[p].positions[b]) / length(cut.points[a] - cut.points[b]);
                     shortest = std::min(shortest, is), longest = std::max(longest, is);
                 }
             }

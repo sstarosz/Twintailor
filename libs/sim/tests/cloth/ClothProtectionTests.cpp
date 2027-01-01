@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <random>
 #include <span>
@@ -971,7 +972,7 @@ TEST_CASE("However two free sheets meet, what keeps them from going through each
         TwoThatMeet two;
         const bool edges = way % 2 == 1;
         const double tilt = edges ? within(chance) : 0.05 * within(chance);
-        const auto by = [&](double most) { return Vec3{most * within(chance), most * within(chance), most * within(chance)}; };
+        const auto by = [&](double upTo) { return Vec3{upTo * within(chance), upTo * within(chance), upTo * within(chance)}; };
         for (std::size_t s = 0; s < 2; ++s) {
             two.sheets[s] = sheetAt(s == 0 ? Vec3{} : Vec3{edges ? 6.15 : 0.7, edges ? 0.0 : 0.4, 0.3}, {});
             if (way / 2 % 2 == 1) {  // cut across the other way
@@ -1012,7 +1013,7 @@ TEST_CASE("However two free sheets meet, what keeps them from going through each
 
 TEST_CASE("What keeps cloth from going through cloth is the same whatever cloth was there before",
           "[protection]") {
-    TwoThatMeet two{.sheets = {sheetAt({0, 0, 0}, {}), sheetAt({0.7, 0.4, 0.3}, {})}};
+    TwoThatMeet two{.sheets = {sheetAt({0, 0, 0}, {}), sheetAt({0.7, 0.4, 0.3}, {})}, .moves = {}, .inverseMasses = {}};
     for (std::size_t s = 0; s < 2; ++s) {
         for (const Vec3 at : two.sheets[s].positions) {
             two.moves[s].push_back(s == 0 ? Vec3{0, 0.3, 0} : Vec3{0.2, -0.8 - 0.05 * at.x, 0.1});
