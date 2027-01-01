@@ -972,7 +972,7 @@ bool planesLetGo(std::vector<HeldOnPlane>& heldInOut,
                  std::span<const Symmetric3> alone,
                  double tolerance) {
     return std::erase_if(heldInOut, [&](const HeldOnPlane& held) {
-               return !held.plane.squeezed && held.left * dot(held.plane.normal, alone[held.particle] * held.plane.normal) > tolerance;
+               return held.left * dot(held.plane.normal, alone[held.particle] * held.plane.normal) > tolerance;
            }) > 0;
 }
 
@@ -1014,18 +1014,21 @@ bool planesHoldMore(std::vector<HeldOnPlane>& heldInOut,
                     double tolerance) {
     const std::size_t before = heldInOut.size();
     for (std::size_t k = 0; k < positions.size(); ++k) {
-        const Plane& plane = nearest[k];
         const Vec3 lands = positions[k] + moves[k];
-        if (const double over = dot(plane.normal, lands) - plane.level;
-            (over < -tolerance || (plane.squeezed && over > tolerance)) && inverseMasses[k] > 0.0) {
-            heldInOut.push_back({.particle = static_cast<uint32_t>(k), .plane = plane, .gripsAt = lands - plane.normal * over});
+        const double height = dot(nearest[k].normal, lands);
+        const bool isUnder = height < nearest[k].level - tolerance;
+        if ((isUnder || height > nearest[k].most + tolerance) && inverseMasses[k] > 0.0) {
+            const Plane plane = isUnder ? nearest[k] : nearest[k].across();
+            heldInOut.push_back({.particle = static_cast<uint32_t>(k),
+                                 .plane = plane,
+                                 .gripsAt = lands - plane.normal * (dot(plane.normal, lands) - plane.level)});
         }
     }
     return heldInOut.size() != before;
 }
 
 // The plane of the floor or of the avatar's skin, whichever a point is nearer to, if one is within `reach`.
-// O(1), with one look into the avatar's distances, and a second one for a point near the skin.
+// O(1), with one look into the avatar's distances, and two more for a point near the skin.
 Plane nearestPlane(Vec3 position,
                    const Environment& environment,
                    bool floorInReach,
@@ -1046,18 +1049,25 @@ Plane nearestPlane(Vec3 position,
             continue;
         }
         Plane plane{.normal = skin.outward, .level = dot(skin.outward, position) - skin.distance + collider.clearance};
-        if (skin.distance < collider.clearance) {
-            // The room is divided: where another part of the skin faces this one from nearer than twice what cloth
-            // keeps from skin, as an arm does that lies on the side, the plane is in the middle between the two. It is
-            // the same plane from whichever of the two the particle is nearer to.
-            const Vec3 onSkin = position - skin.outward * skin.distance;
-            const Vec3 kept = onSkin + skin.outward * collider.clearance;
-            const sim::Contact across = collider.geometry->contact(kept);
-            if (across.distance < collider.clearance && dot(across.outward, skin.outward) < 0.0) {
-                const Vec3 onSkinAcross = kept - across.outward * across.distance;
+        // The room is divided: where another part of the skin faces this one, as an arm does that lies on the side, cloth keeps
+        // a quarter of the room from each, if that is less than it keeps from skin elsewhere. Half of the room is left for it,
+        // and for what it is worn with: several layers that all had to be in the middle would have no room there.
+        // The two planes are the same from whichever of the two the particle is nearer to. The skin across is looked for from
+        // two places, as from too far out it may be asked from behind, through a finger. A particle inside is brought out first.
+        const Vec3 onSkin = position - skin.outward * skin.distance;
+        for (double out = collider.clearance;
+             std::abs(skin.distance - collider.clearance) <= collider.clearance && out <= 2.0 * collider.clearance;
+             out += collider.clearance) {
+            const Vec3 from = onSkin + skin.outward * out;
+            const sim::Contact across = collider.geometry->contact(from);
+            if (across.distance < out && dot(across.outward, skin.outward) < 0.0) {
                 plane.normal = normalized(skin.outward - across.outward);
-                plane.level = dot(plane.normal, (onSkin + onSkinAcross) * 0.5);
-                plane.squeezed = skin.distance >= 0.0;  // one inside the skin is brought out first
+                const double begins = dot(plane.normal, onSkin);
+                const double ends = dot(plane.normal, from - across.outward * across.distance);
+                const double kept = std::min(collider.clearance, std::max(0.0, ends - begins) / 4.0);
+                plane.level = begins + kept;
+                plane.most = std::max(plane.level, ends - kept);
+                break;
             }
         }
         if (const double overThis = dot(plane.normal, position) - plane.level; overThis < over) {
@@ -1072,15 +1082,15 @@ Plane nearestPlane(Vec3 position,
 // along it after the hand.
 Vec3 keptOutByPlane(Vec3 position,
                     const Plane& plane) {
-    const double under = plane.level - dot(plane.normal, position);
-    return under > 0.0 || plane.squeezed ? position + plane.normal * under : position;
+    const double height = dot(plane.normal, position);
+    return position + plane.normal * (std::clamp(height, plane.level, plane.most) - height);
 }
 
 // How far under the floor or inside the avatar a point is; 0 or less outside. O(1).
 double depthUnder(Vec3 position,
                   const Environment& environment) {
     const Plane plane = nearestPlane(position, environment, environment.ground.enabled, 0.0);
-    return plane.squeezed ? 0.0 : plane.level - dot(plane.normal, position);
+    return plane.level - dot(plane.normal, position);
 }
 
 // The way from a point straight along `direction` until it is out of the floor and the avatar, `longest` at most.
@@ -1123,7 +1133,7 @@ std::size_t findWaysOut(BroughtOut& broughtOutInOut,
             continue;
         }
         nearest[k] = nearestPlane(positions[k], environment, environment.ground.enabled, 0.0);
-        if (!nearest[k].squeezed && nearest[k].level - dot(nearest[k].normal, positions[k]) > tolerance) {
+        if (nearest[k].level - dot(nearest[k].normal, positions[k]) > tolerance) {
             pieceOf[k] = static_cast<uint32_t>(k);
             ++under;
         }
@@ -1208,7 +1218,7 @@ bool findNearestPlanes(std::span<Plane> planesOut,
         Plane& plane = planesOut[k];
         plane = nearestPlane(positions[k], environment, floorInReach, reach);
         const double at = dot(plane.normal, positions[k]);
-        if (at >= plane.level || plane.squeezed) {
+        if (at >= plane.level) {
             continue;
         }
         someAreUnder = someAreUnder || at < plane.level - tolerance;
@@ -1225,12 +1235,13 @@ bool findNearestPlanes(std::span<Plane> planesOut,
 }
 
 // A held particle is on the plane that is nearest to it now: the skin is round, and a particle that slides over it
-// comes to another plane. One with no plane near is let go. O(held).
+// comes to another plane. Of two across a room it stays on the one it was on. One with no plane near is let go. O(held).
 void heldFollowPlanes(std::vector<HeldOnPlane>& heldInOut,
                       std::span<const Plane> nearest) {
     std::erase_if(heldInOut, [&](const HeldOnPlane& held) { return !std::isfinite(nearest[held.particle].level); });
     for (HeldOnPlane& held : heldInOut) {
-        held.plane = nearest[held.particle];
+        const Plane& plane = nearest[held.particle];
+        held.plane = plane.betweenSkins() && dot(plane.normal, held.plane.normal) < 0.0 ? plane.across() : plane;
     }
 }
 
@@ -1392,7 +1403,7 @@ std::span<const Vec3> asPartBegan(const JoinedPanels& cloth,
 // of the solve so far. Under 0: nearer than they need. O(1).
 double apartOf(const ClothContact& contact,
                std::span<const JoinedPanels> cloths) {
-    double apart = -contact.thicknessLessUnmoved;
+    double apart = contact.thinnerBy - contact.thicknessLessUnmoved;
     for (std::size_t i = 0; i < contact.shares.size(); ++i) {
         if (contact.cloths[i] != ClothContact::doesNotMove) {
             const JoinedPanels& cloth = cloths[contact.cloths[i]];
@@ -1922,6 +1933,7 @@ void beginPart(JoinedPanels& cloth,
     } else {
         cloth.stretch.onPlanes.clear();
         cloth.someAreUnder = false;
+        std::ranges::fill(cloth.stretch.nearestPlanes, Plane{});
     }
     addTime(stepInOut, StepPart::Ground, clock);
     // The cloth is looked at where it is as the part begins, not where its weight alone would take it: there its
@@ -2031,8 +2043,8 @@ void endStep(JoinedPanels& cloth,
         // What is left along the normal is the push times part²; 1 Pa is 10 dyn/cm².
         const double push = held.pressing() / (seconds * seconds);
         cloth.pressedOn[held.particle] = static_cast<float>(push / cloth.areas[held.particle] * 0.1);
-        cloth.squeezed[held.particle] = held.plane.squeezed ? 1 : 0;
-        stepInOut.squeezed += held.plane.squeezed ? 1 : 0;
+        cloth.squeezed[held.particle] = held.plane.betweenSkins() ? 1 : 0;
+        stepInOut.squeezed += held.plane.betweenSkins() ? 1 : 0;
     }
     cloth.lowestHeight = lowestHeight;
     cloth.fastestSpeed = std::sqrt(fastestSquared);
@@ -2058,6 +2070,22 @@ double easeOf(const ClothContact& contact,
         }
     }
     return ease;
+}
+
+// cm, how much less room the two fabrics of a contact get than they need. Where two parts of the skin leave cloth little room
+// (Plane::betweenSkins), as under an arm that lies on the side, fabrics are as thin as five layers have to be to fit in it: else
+// the skin would push them together and they each other apart, as hard as it takes and with no end. O(1).
+double thinnerBetweenSkins(const ClothContact& contact,
+                           std::span<const JoinedPanels> cloths) {
+    double room = std::numeric_limits<double>::infinity();
+    for (std::size_t i = 0; i < contact.shares.size(); ++i) {
+        if (contact.cloths[i] != ClothContact::doesNotMove && contact.shares[i] != 0.0) {
+            const Plane& plane = cloths[contact.cloths[i]].stretch.nearestPlanes[contact.particles[i]];
+            room = std::min(room, plane.most - plane.level);
+        }
+    }
+    constexpr double gapsBetweenLayers = 4.0;
+    return std::max(0.0, contact.thickness - room / gapsBetweenLayers);
 }
 
 // The lengths are solved, and solved again each time the floor, the avatar or the pressure between two cloths come out
@@ -2118,6 +2146,7 @@ void proposePart(std::span<JoinedPanels> cloths,
     }
     for (ClothContact& contact : contacts) {
         contact.stiffness = settings.clothPushesBack / easeOf(contact, cloths);
+        contact.thinnerBy = thinnerBetweenSkins(contact, cloths);
         if (contact.passesAt > 0.0) {
             double began = 0.0;
             for (std::size_t i = 0; i < contact.shares.size(); ++i) {
@@ -2171,7 +2200,7 @@ std::size_t letGoOfPressure(std::span<ClothContact> contactsInOut,
         if (!(contact.pressure > 0.0)) {
             continue;
         }
-        double apart = -contact.thicknessLessUnmoved;
+        double apart = contact.thinnerBy - contact.thicknessLessUnmoved;
         for (std::size_t i = 0; i < contact.shares.size(); ++i) {
             if (contact.cloths[i] != ClothContact::doesNotMove) {
                 apart += contact.shares[i] * dot(contact.fromBToA, cloths[contact.cloths[i]].positions[contact.particles[i]]);
@@ -3704,6 +3733,7 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             .particles = pair.particles,
             .fromBToA = pair.fromBToA,
             .thicknessLessUnmoved = pair.thickness,
+            .thickness = pair.thickness,
             // What presses on a triangle is known again without it: it goes from one to the next.
             .places = {pair.surfaceA, pair.surfaceB, pair.featureA, pair.kind == NearPair::Kind::SideAndSide ? pair.featureB : 0},
             .kind = pair.kind};

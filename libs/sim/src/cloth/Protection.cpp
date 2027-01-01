@@ -305,14 +305,11 @@ Kept keptWithLeastShortened(const Places& begins,
 
 // What is left of a change of the way of a particle that is to end there, where its plane lets it go no farther.
 Vec3 onItsSide(const Plane& plane,
-               Vec3 ends,
+               Vec3 arrives,
                Vec3 by) {
-    const double rises = dot(plane.normal, by), height = dot(plane.normal, ends);
-    const double least = std::min(plane.level, height);
-    if (plane.squeezed) {
-        return by - plane.normal * rises;
-    }
-    return height + rises < least ? by + plane.normal * (least - height - rises) : by;
+    const double rises = dot(plane.normal, by), height = dot(plane.normal, arrives);
+    const double ends = std::clamp(height + rises, std::min(plane.level, height), std::max(plane.most, height));
+    return by + plane.normal * (ends - height - rises);
 }
 
 }  // namespace

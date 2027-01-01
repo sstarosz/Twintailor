@@ -39,7 +39,7 @@ struct PanelMotion {
     // How hard the floor or the avatar presses on the cloth at each particle after the last step, in Pa; 0 where
     // nothing carries it. Not part of the drape: it is found again by the next step.
     std::vector<float> pressedOn{};
-    // 1 for each particle that is held between two parts of the skin (Plane::squeezed) after the last step. As pressedOn.
+    // 1 for each particle that is held between two parts of the skin (Plane::betweenSkins) after the last step. As pressedOn.
     std::vector<std::uint8_t> squeezed{};
     // The room between each particle and the nearest other cloth after the last step, less what their fabrics need
     // between them, in cm: under 0 where they are nearer than that, NearCloth::nothingNear where no cloth is near. As
@@ -255,7 +255,7 @@ struct Diagnostics {
     std::size_t broughtOut = 0;       // particles that began the step under the floor or inside the avatar: their planes bring them out
     std::size_t crossingLines = 0;    // along which cloth goes through cloth after the step
     std::size_t placesToPass = 0;     // of cloth on the wrong side of other cloth
-    std::size_t squeezed = 0;         // particles held between two parts of the skin after the step (Plane::squeezed)
+    std::size_t squeezed = 0;         // particles held between two parts of the skin after the step (Plane::betweenSkins)
     std::size_t stitchesClosing = 0;  // whose thread pulls, after the step
     std::size_t foldsToBegin = 0;     // of those closing: between them the cloth lies flat still (SolverSettings::foldAsCut)
     std::size_t foldsCaught = 0;      // of those closing: the cloth of their own fold lies between them, and they close slowly
@@ -346,13 +346,13 @@ struct PatternGrid {
 // Pulled harder the particle slides, and where it grips follows it.
 struct HeldOnPlane {
     uint32_t particle = 0;
-    Plane plane;        // a squeezed one does not let go
+    Plane plane;        // of two across a room, the one that the particle is on
     double left = 0.0;  // of the equations along the normal, in g cm: under 0 while the cloth presses the particle on
     Vec3 gripsAt;       // on the plane
     double grip = 0.0;  // g: as a weight in the equations
 
-    // How hard the particle is pressed on the plane, in g cm. Between two parts of the skin it is pressed both ways.
-    double pressing() const { return plane.squeezed ? std::abs(left) : std::max(0.0, -left); }
+    // How hard the particle is pressed on the plane, in g cm.
+    double pressing() const { return std::max(0.0, -left); }
 };
 
 // The nodes of the coarsest grid as they move each other, three numbers for each: a triangular matrix, row by row, with one
@@ -424,6 +424,8 @@ struct ClothContact {
     Vec3 fromBToA{};
     double holdsFor = 0.0_cm;              // how far one may slide over the other until fromBToA is asked anew
     double thicknessLessUnmoved = 0.0_cm;  // what the fabrics need, less where the particles that do not move are along fromBToA
+    double thickness = 0.0_cm;             // what the fabrics need
+    double thinnerBy = 0.0_cm;             // how much less they need now, where two parts of the skin squeeze them
     double solvedApart = 0.0_cm;           // how far the last solve took them apart, beyond what their fabrics need
     double stiffness = 0.0;                // g: SolverSettings::clothPushesBack times what holds the two places back
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time

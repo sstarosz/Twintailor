@@ -19,9 +19,12 @@ namespace twintailor::cloth {
 struct Plane {
     Vec3 normal{0, 1, 0};  // 1 long, to the side the particle stays on
     double level = -std::numeric_limits<double>::infinity();
-    // Between two parts of the skin that leave the cloth less room than it keeps from both: the plane is in the middle
-    // of the room, and the particle may leave it to neither side.
-    bool squeezed = false;
+    // Between two parts of the skin that face each other from near, as an arm does that lies on the side: then the other
+    // part is a plane too, across the room from this one, and the particle stays where the same is `most` or less.
+    double most = std::numeric_limits<double>::infinity();
+    bool betweenSkins() const { return most < std::numeric_limits<double>::infinity(); }
+    // The one across the room, as a plane by itself.
+    Plane across() const { return {.normal = normal * -1.0, .level = -most, .most = -level}; }
 };
 
 // A surface with the way its particles are to go from where they are.
