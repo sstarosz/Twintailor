@@ -750,6 +750,8 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   A thread holds its ends back across it with the pull it has as a part of a step begins, and by the end of the part that pull is
   nearly gone. Held by what is left, two sheets in empty space make 3 in 1000 of that turning. But then gathers go on moving for
   seconds, and tucks of limp heavy cloth do not shut. Time steps 16 times as fine nearly end it too.
+- A loop of cotton, 40 cm round, that is dropped on the floor crumples as it lands and stays so, its halves 7 to 19 mm apart. Its shape
+  of least energy is flat, 1 mm apart and 19.1 cm wide, and laid so it stays so. Time steps 4 to 64 times as fine crumple it as well.
 - A tuck over a seam waits until that seam is shut. Where something holds the seam open for good, the tuck stays open too.
 - Where a particle flies faster than about 30 m a second away from those beside it, the next one to three steps take seconds each:
   cloth near cloth is looked for as far as it flies.
