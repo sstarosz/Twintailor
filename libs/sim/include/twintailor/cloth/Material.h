@@ -6,7 +6,7 @@
 //   where a triangle's corners are -> its Threads -> its Strain
 //   elastic energy of a triangle, in erg = area / 2 * (stiffness.warp * strain.warp² + stiffness.weft * strain.weft² +
 //                                                      stiffness.shear * strain.shear² +
-//                                                      stiffness.locked * (what |strain.shear| is over locksAt)²)
+//                                                      stiffness.locked * (what the angle of |strain.shear| is over locksAt)²)
 //
 //   fabric's numbers -> BendStiffness
 //   two triangles that share a side -> how far they are turned against each other (turnOf), less the side's turn as cut
@@ -37,7 +37,7 @@ struct StretchStiffness {
 // Woven threads turn against each other until they touch their neighbours: from there the cloth locks. Without it a square
 // is sheared to a needle by little. Weaves lock at 30 to 60 degrees; a fabric has no number for it yet. How hard it is
 // then, as a part of how hard the threads are to stretch, is taken, not measured.
-constexpr double locksAt = 0.64;  // the sine of 40 degrees
+constexpr double locksAt = radians(40.0);
 constexpr double lockedOfThreads = 0.1;
 
 // From what a fabric gives in the laboratory (Fabric::stretchWarp, stretchWeft, stretchBias). A strip cut on the bias

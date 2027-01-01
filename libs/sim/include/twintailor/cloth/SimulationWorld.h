@@ -120,7 +120,7 @@ struct SolverSettings {
     // part comes out longer than it is for that, and would lose speed as it is pulled back: over the edge of a table it
     // slid five times as slowly as it should. So where a length comes out otherwise by more than this, the pulls are
     // worked out again where the solve took the cloth, up to this many times in a part.
-    double lengthsTurnWithin = 1e-5_cm;
+    double lengthsTurnWithin = 1e-4;
     int mostLooksAgain = 1;
     // A plane lets go of a particle that the cloth lifts off it, and holds one that the solve of the lengths put through
     // it. The lengths are then solved again, up to this many times in a part of a step.

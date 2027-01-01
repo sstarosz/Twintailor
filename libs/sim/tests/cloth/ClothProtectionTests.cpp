@@ -1313,17 +1313,21 @@ std::pair<double, double> leastOf(const Sheets& sheets) {
 
 }  // namespace
 
+// Limp cloth may shear until it locks (locksAt): a square's short diagonal is then 0.6 of its length, and its area 0.77.
 TEST_CASE("The cloth of a tuck that has shut is not crushed",
           "[protection][flat]") {
-    for (const auto& [each, least] : {std::pair{HangingTuck{}, 0.98}, std::pair{HangingTuck{.stiffness = 0.01}, 0.65},
-                                      std::pair{HangingTuck{.weight = 1000.0, .stiffness = 0.01}, 0.65}}) {
-        for (const unsigned start : {0U, 3U, 4U, 5U, 6U}) {
+    const double side = std::numbers::sqrt2 * std::sin((std::numbers::pi / 2.0 - locksAt) / 2.0);
+    const double area = std::cos(locksAt);
+    for (const auto& [each, leastSide, leastArea] :
+         {std::tuple{HangingTuck{}, 0.98, 0.98}, std::tuple{HangingTuck{.stiffness = 0.01}, 0.9 * side, 0.9 * area},
+          std::tuple{HangingTuck{.weight = 1000.0, .stiffness = 0.01}, 0.9 * side, 0.9 * area}}) {
+        for (const unsigned start : {0U, 3U, 4U, 5U, 16U}) {
             CAPTURE(each.weight, each.stiffness, start);
             Sheets sheets = hangingWithATuck(each, start);
-            sheets.step(100);
-            const auto [side, area] = leastOf(sheets);
-            CHECK(side > least);
-            CHECK(area > least);
+            CHECK(sheets.step(120).stitchesClosing == 0);
+            const auto [shortest, least] = leastOf(sheets);
+            CHECK(shortest > leastSide);
+            CHECK(least > leastArea);
         }
     }
 }

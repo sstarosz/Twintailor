@@ -135,6 +135,7 @@ void beginGathers(JoinedPanels& cloth,
 void strainTriangles(JoinedPanels& cloth,
                      std::span<const Vec3> positions,
                      double seconds) {
+    constexpr double leastCosine = 0.05;  // of threads that lie along each other: the push stays finite
     std::vector<StrainedTriangle>& strained = cloth.stretch.strained;
     for (std::size_t t = 0; t < cloth.triangles.size(); ++t) {
         const auto& [a, b, c] = cloth.triangles[t];
@@ -156,7 +157,10 @@ void strainTriangles(JoinedPanels& cloth,
         const double holdsWarp = std::min(stiffness.warp, stiffest) * by;
         const double holdsWeft = std::min(stiffness.weft, stiffest) * by;
         const double holdsShear = std::min(stiffness.shear, stiffest) * by;
-        const double holdsLocked = std::abs(sine) > locksAt ? std::min(stiffness.locked, stiffest) * by : 0.0;
+        // By the angle and not its sine, which hardly grows any more as the threads come to lie along each other.
+        const double angle = std::asin(std::clamp(sine, -1.0, 1.0));
+        const double angleBySine = 1.0 / std::max(std::cos(angle), leastCosine);
+        const double holdsLocked = std::abs(angle) > locksAt ? std::min(stiffness.locked, stiffest) * by * angleBySine : 0.0;
         strained[t] = {.alongWarp = alongWarp,
                        .alongWeft = alongWeft,
                        .shearByWarp = (alongWeft - alongWarp * sine) * (1.0 / warp),
@@ -164,8 +168,8 @@ void strainTriangles(JoinedPanels& cloth,
                        .strain = {warp - 1.0, weft - 1.0, sine},
                        .warp = holdsWarp,
                        .weft = holdsWeft,
-                       .shear = holdsShear + holdsLocked,
-                       .pullsBack = holdsShear * sine + holdsLocked * (sine - std::copysign(locksAt, sine)),
+                       .shear = holdsShear + holdsLocked * angleBySine,
+                       .pullsBack = holdsShear * sine + holdsLocked * (angle - std::copysign(locksAt, angle)),
                        .acrossWarp = holdsWarp * std::max(warp - 1.0, 0.0) / warp,
                        .acrossWeft = holdsWeft * std::max(weft - 1.0, 0.0) / weft};
     }
@@ -1926,7 +1930,7 @@ void beginPart(JoinedPanels& cloth,
 }
 
 // Whether cloth turned so far, from where its pulls were worked out to where the solve took it, that a side of a triangle
-// came out longer than the equations know by more than `within`: they know how far its ends go along it, and not what
+// came out longer than the equations know by more than `within` of its length: they know how far its ends go along it, and not what
 // they go across it. O(triangles).
 bool turnedFartherThan(const JoinedPanels& cloth,
                        double within) {
@@ -1940,7 +1944,7 @@ bool turnedFartherThan(const JoinedPanels& cloth,
             const Vec3 apart = wentTo(b) - wentTo(a);
             const double squared = dot(side, side);
             const double along = dot(apart, side);
-            if (dot(apart, apart) * squared - along * along > 2.0 * within * squared * std::sqrt(squared)) {
+            if (dot(apart, apart) * squared - along * along > 2.0 * within * squared * squared) {
                 return true;
             }
         }
