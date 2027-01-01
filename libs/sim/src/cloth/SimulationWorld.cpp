@@ -2011,21 +2011,28 @@ void beginPart(JoinedPanels& cloth,
         std::swap(cloth.positions, cloth.positionsAsPartBegan);  // no copy
     }
     const std::span<const Vec3> from = asPartBegan(cloth, p);
-    gatherAirPushes(cloth.airPushes, from, cloth.velocities, cloth.triangles, around.environment.air);
+    const std::span<const Vec3> went = p == 0 ? cloth.velocitiesBefore : cloth.velocities;
+    const bool led = cloth.inHand && handAt;
+    gatherAirPushes(cloth.airPushes, from, went, cloth.triangles, around.environment.air);
     for (std::size_t k = 0; k < count; ++k) {
         cloth.midVelocities[k] =
-            cloth.velocities[k] +
-            accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], cloth.velocities[k], seconds / 2.0) * (seconds / 2.0);
-        cloth.midPositions[k] = from[k] + cloth.velocities[k] * (seconds / 2.0);
+            went[k] + accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], went[k], seconds / 2.0) * (seconds / 2.0);
+        cloth.midPositions[k] = from[k] + went[k] * (seconds / 2.0);
+    }
+    if (led && p == 0) {
+        // The particle in the hand goes to where the hand is, whatever speed it had. O(1).
+        cloth.midVelocities[*cloth.inHand] = {};
+        cloth.midPositions[*cloth.inHand] = from[*cloth.inHand];
     }
     gatherAirPushes(cloth.airPushes, cloth.midPositions, cloth.midVelocities, cloth.triangles, around.environment.air);
     for (std::size_t k = 0; k < count; ++k) {
         cloth.positions[k] = from[k] + cloth.midVelocities[k] * seconds;
         cloth.velocities[k] =
-            cloth.velocities[k] +
-            accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], cloth.midVelocities[k], seconds) * seconds;
+            went[k] + accelerationOf(gravity, cloth.airPushes[k], cloth.inverseMasses[k], cloth.midVelocities[k], seconds) * seconds;
     }
-    const bool led = cloth.inHand && handAt;
+    if (led && p == 0) {
+        cloth.velocities[*cloth.inHand] = {};
+    }
     if (led) {
         // The hand goes its way evenly through the step, as far in each part as in any other: all of it in the
         // first part would be a jerk at several times its speed, which throws the cloth.
@@ -3659,12 +3666,8 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     }
     for (JoinedPanels& cloth : m_cloths) {
         diagnostics.foldsCaught += findCaught(cloth);
-        std::swap(cloth.positions, cloth.positionsBefore);  // no copy: where the particles are becomes where they were
-        cloth.velocitiesBefore = cloth.velocities;
-        // The hand: the particle it took goes to where the hand is, and the cloth follows it. O(1).
-        if (cloth.inHand && m_grab) {
-            cloth.velocities[*cloth.inHand] = {};
-        }
+        std::swap(cloth.positions, cloth.positionsBefore);    // no copy: where the particles are becomes where they were
+        std::swap(cloth.velocities, cloth.velocitiesBefore);  // the same: the first part works out the new ones from these
     }
     auto clock = std::chrono::steady_clock::now();
     m_waysOfStep.resize(m_scene.environment.colliders.size());

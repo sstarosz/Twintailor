@@ -626,7 +626,7 @@ struct JoinedPanels {
     std::vector<float> pressedOn;            // as PanelMotion::pressedOn
     std::vector<std::uint8_t> squeezed;      // as PanelMotion::squeezed
     std::vector<Vec3> positionsBefore;       // swapped with the positions as a step begins
-    std::vector<Vec3> velocitiesBefore;      // as the step began
+    std::vector<Vec3> velocitiesBefore;      // swapped with the velocities as a step begins
     std::vector<Vec3> movesUntilNextSearch;  // as its speed and its weight let foresee when cloth near it was looked for
     std::vector<Vec3> positionsAsPartBegan;  // swapped with the positions as a later part of a step begins
     std::vector<Vec3> wayOfPart;             // cm, from where a part began to where it is to end, for Protection
