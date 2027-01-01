@@ -1870,7 +1870,7 @@ void drawThreads(JoinedPanels& cloth,
         stitch.caughtNearShutFor =
             stitch.foldIsCaught && apart < settings.foldNearlyShut * stitch.clothBetween ? stitch.caughtNearShutFor + seconds : 0.0;
         // The seam in the middle of a fold shuts first. Pulled before that, the cloth on both sides of it crumples.
-        const bool waitsForSeam = stitch.throughSeamSide != OpenStitch::none && !cloth.seamSides[stitch.throughSeamSide].bends;
+        const bool waitsForSeam = stitch.waitsForThatSeam && !cloth.seamSides[stitch.throughSeamSide].bends;
         const bool slipsOut = stitch.caughtNearShutFor > 0.0 && stitch.caughtNearShutFor < settings.foldSlipsOutFor;
         if (waitsForSeam || slipsOut) {
             stitch.threadLength = apart;
@@ -2415,6 +2415,11 @@ void findSidesToFold(JoinedPanels& cloth,
     open->clothBetween = far;
     open->areNeighbours = far < 1.5 * particles;
     open->throughSeamSide = between->throughSeamSide;
+    const bool isOfASeam = std::ranges::any_of(cloth.seamSides, [&](const SeamSide& side) {
+        const auto joins = [&](uint32_t left, uint32_t right) { return (left == a && right == b) || (left == b && right == a); };
+        return joins(side.left.a, side.right.a) || joins(side.left.b, side.right.b);
+    });
+    open->waitsForThatSeam = throughSeam && !isOfASeam;
     open->firstToFold = static_cast<uint32_t>(cloth.sidesToFold.size());
     const auto isBetween = [&](Vec2 middle) {
         return length(middle - (between->begins + between->way * 0.5)) <= std::max(far / 2.0, 1.5 * particles);

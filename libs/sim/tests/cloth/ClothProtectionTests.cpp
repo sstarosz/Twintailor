@@ -1565,6 +1565,26 @@ TEST_CASE("A tuck over a seam that is still open stands out as far as over one t
     CHECK(std::abs(standsOut(2.0_cm) - standsOut(0.0_cm)) < 0.1_cm);
 }
 
+// As the front and the back of a garment: from the one edge of a seam to the other there is cloth through the other seam.
+TEST_CASE("Two seams between the same two pieces shut, also where both begin far open",
+          "[protection][flat]") {
+    Sheet above = flatSheet();
+    above.height += 6.0_cm;
+    Sheets sheets({flatSheet(), above}, Laid::Exactly);
+    sheets.environment.ground.enabled = false;
+    sheets.environment.gravity = {};
+    constexpr uint32_t last = 12, inARow = last + 1;
+    for (const uint32_t column : {0U, last}) {
+        for (uint32_t row = 0; row <= last; ++row) {
+            const uint32_t point = row * inARow + column;
+            sheets.restShape.stitches.push_back({.panelA = 0, .pointA = point, .panelB = 1, .pointB = point, .seam = {}});
+        }
+    }
+    sheets.begin();
+    const Diagnostics last60 = sheets.step(60);
+    CHECK(last60.stitchesShut == sheets.restShape.stitches.size());
+}
+
 // All of the fold is in the soft cloth, which folds in several places.
 TEST_CASE("A tuck folds and shuts where a seam joins limp cloth to cloth a hundred times as stiff",
           "[protection][flat]") {

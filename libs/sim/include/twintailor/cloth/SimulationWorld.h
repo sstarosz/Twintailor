@@ -496,6 +496,9 @@ struct OpenStitch {
     double shareThatFolds = 1.0;  // of that cloth: where it is sewn to far stiffer cloth, as good as the soft part alone
     uint32_t firstToFold = 0, sidesToFold = 0;
     uint32_t throughSeamSide = none;  // in JoinedPanels::seamSides: it folds once the cloth bends there
+    // The seam in the middle of a tuck shuts before the tuck. Of two seams between the same two pieces, as at the two sides of
+    // a shirt, each has the other between its edges: they wait for nothing, or both would wait for good.
+    bool waitsForThatSeam = false;
     static constexpr uint32_t none = 0xffffffff;
     bool areNeighbours = false;  // no particle is between them: the cloth folds around them, and nothing is in the way
     // The cloth that goes into that fold: in JoinedPanels::trianglesOfFolds. While any of it lies between the two
