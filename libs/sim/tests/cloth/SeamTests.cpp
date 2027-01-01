@@ -9,6 +9,7 @@
 #include <new>
 #include <numeric>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "Expect.h"
@@ -341,8 +342,12 @@ TEST_CASE("cloth between two edges that begin nearer than a seam needs to shut i
     // Wider than the seam is long, and a strip so narrow that it lies between two stitches: no straight way from one end
     // of a stitch to the other meets it, but the cloth beside them does as they become one.
     double width = 16_cm, aside = 0.0;
+    std::vector<double> acrossThePiece{-6_cm, -5_cm, -4_cm, -3_cm, -2_cm, -1_cm, 0_cm, 1_cm, 2_cm, 3_cm, 4_cm, 5_cm, 6_cm};  // each stitch
     SECTION("across the whole seam") {}
-    SECTION("a strip between two stitches") { width = 0.4_cm, aside = 0.5_cm; }
+    SECTION("a strip between two stitches") {
+        width = 0.4_cm, aside = 0.5_cm;
+        acrossThePiece = {0.3_cm, 0.5_cm, 0.7_cm};
+    }
     const PanelId between = cloth.layFlat(width, heightBetween, thin, aside);
     const std::size_t stitchesThere = width > 1_cm ? cloth.restShape.stitches.size() : 1;
     cloth.restore(cloth.start);
@@ -352,6 +357,18 @@ TEST_CASE("cloth between two edges that begin nearer than a seam needs to shut i
             return length(now.panels[stitch.panelA].positions[stitch.pointA] - now.panels[stitch.panelB].positions[stitch.pointB]) > 0.0;
         });
     };
+    // Where an edge of the seam is at x, straight from one stitch to the next.
+    const auto edgeAt = [&](PanelId panel, double x) {
+        std::vector<Vec3> edge;
+        for (const Stitch& stitch : cloth.restShape.stitches) {
+            const bool first = cloth.restShape.panels[stitch.panelA].id == panel;
+            edge.push_back(cloth.at(first ? stitch.panelA : stitch.panelB)[first ? stitch.pointA : stitch.pointB]);
+        }
+        std::ranges::sort(edge, {}, &Vec3::x);
+        const auto last = std::clamp(std::ranges::lower_bound(edge, x, {}, &Vec3::x), edge.begin() + 1, edge.end() - 1);
+        const Vec3 from = *(last - 1), to = *last;
+        return from + (to - from) * ((x - from.x) / (to.x - from.x));
+    };
     EXPECT((open() >= std::ssize(cloth.restShape.stitches)), "restoring sews nothing that was not sewn");
     cloth.pinTheTop();
     cloth.pinAll(between);
@@ -359,7 +376,14 @@ TEST_CASE("cloth between two edges that begin nearer than a seam needs to shut i
         CAPTURE(step);
         const Diagnostics taken = cloth.world.step({});
         REQUIRE(open() >= static_cast<std::ptrdiff_t>(stitchesThere));
-        REQUIRE(taken.stitchesWithClothBetween > 0);  // an end that slides off along the cloth between has not met for then
+        for (const double x : acrossThePiece) {
+            CAPTURE(x);
+            const Vec3 above = edgeAt(cloth.upper, x), below = edgeAt(cloth.lower, x);
+            EXPECT((above.y > heightBetween && below.y < heightBetween), "the piece is between the two edges");
+            EXPECT((std::abs(above.z) < 3_cm && std::abs(below.z) < 3_cm), "and neither went round it");
+        }
+        // An end that slid along the piece is farther from the other than a stitch needs to shut: it is not counted then.
+        CHECK((taken.stitchesWithClothBetween > 0 && std::cmp_less_equal(taken.stitchesWithClothBetween, open())));
     }
 }
 
