@@ -537,6 +537,55 @@ TEST_CASE("a seam that can't reach over a fold goes through nothing, and shuts o
     CHECK(last.largestMove < 0.01_cm);
 }
 
+// Two held sheets lie edge to edge, sewn to each other, their edges one place but for rounding. A third hangs beside them and is
+// sewn to both, its middle point to the two corners that meet there.
+TEST_CASE("a stitch shuts at the corner of two held sheets that touch but for rounding, and all lies still") {
+    using cloth::tests::Sheet;
+    const auto sheet = [](double side) { return Sheet{.side = side, .particleDistance = 1.0_cm, .meshed = cloth::tests::Meshed::InRows}; };
+    for (const double apart : {0.0_cm, 2e-15_cm, 5e-15_cm}) {
+        CAPTURE(apart);
+        cloth::tests::Sheets sheets{{sheet(4.0_cm), sheet(4.0_cm), sheet(8.0_cm)}, cloth::tests::Laid::Exactly};
+        constexpr double height = 20.0_cm;
+        for (Vec3& at : sheets.start.panels[0].positions) {
+            at = {at.x - 4.0_cm, height, at.z};
+        }
+        for (Vec3& at : sheets.start.panels[1].positions) {
+            at = {at.x + apart, height, at.z};
+        }
+        for (Vec3& at : sheets.start.panels[2].positions) {
+            at = {at.x - 4.0_cm, height - at.z, -1.0_cm};
+        }
+        const auto sew = [&](uint32_t a, uint32_t b, double wide) {
+            const std::vector<Vec3>&ofA = sheets.start.panels[a].positions, &ofB = sheets.start.panels[b].positions;
+            for (uint32_t i = 0; i < ofA.size(); ++i) {
+                for (uint32_t j = 0; j < ofB.size(); ++j) {
+                    if (std::abs(length(ofA[i] - ofB[j]) - wide) < 1e-6_cm) {
+                        sheets.restShape.stitches.push_back({a, i, b, j, {}});
+                    }
+                }
+            }
+        };
+        sew(0, 1, 0.0_cm);
+        const std::size_t ofHeld = sheets.restShape.stitches.size();
+        sew(0, 2, 1.0_cm);
+        sew(1, 2, 1.0_cm);
+        REQUIRE(sheets.restShape.stitches.size() == ofHeld + 10);
+        sheets.begin();
+        for (const std::size_t held : {0U, 1U}) {
+            for (uint32_t i = 0; i < sheets.start.panels[held].positions.size(); ++i) {
+                sheets.world.pin({sheets.start.panels[held].id, i});
+            }
+        }
+        CHECK(sheets.step(30).stitchesClosing == 0);
+        const ClothMotion now = sheets.world.snapshot()->motion;
+        for (std::size_t i = ofHeld; i < sheets.restShape.stitches.size(); ++i) {
+            const Stitch& stitch = sheets.restShape.stitches[i];
+            CHECK(length(now.panels[stitch.panelA].positions[stitch.pointA] - now.panels[stitch.panelB].positions[stitch.pointB]) <
+                  1e-9_cm);
+        }
+    }
+}
+
 TEST_CASE("a seam's fold turns the cloth to its side before the seam is shut") {
     double lowerGoes = 0.0;
     for (const double fold : {90.0, -90.0}) {

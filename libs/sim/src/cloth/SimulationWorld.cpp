@@ -4490,6 +4490,8 @@ bool SimulationWorld::becomeOneFreely(std::size_t cloth,
                                       const SolverSettings& settings) const {
     const JoinedPanels& its = m_cloths[cloth];
     constexpr uint32_t ofAnother = 0xffffffff;
+    // Two places nearer than that touch. At a shut seam of held cloth its two edges do, and stay two.
+    constexpr double butForRounding = 1e-9_cm;
     // Where becomeOne puts them, one after the other.
     Vec3 becomes{};
     double mass = 0.0;
@@ -4498,10 +4500,10 @@ bool SimulationWorld::becomeOneFreely(std::size_t cloth,
         becomes = becomes + its.positions[each] * its.masses[each];
         mass += its.masses[each];
         if (its.inverseMasses[each] <= 0.0) {
-            if (held != ofAnother) {
+            if (held != ofAnother && length(its.positions[each] - its.positions[held]) > butForRounding) {
                 return false;  // nothing moves either of the two
             }
-            held = each;
+            held = held == ofAnother ? each : held;
         }
     }
     becomes = held != ofAnother ? its.positions[held] : becomes * (1.0 / mass);
@@ -4550,7 +4552,7 @@ bool SimulationWorld::becomeOneFreely(std::size_t cloth,
                 }
             }
             const double apart = tellsNothing ? 0.0 : distanceBetween(pair.kind, begins);
-            if (!(apart > 0.0)) {
+            if (!(apart > butForRounding)) {
                 continue;
             }
             // As much of the room is left as Protection leaves of it.
@@ -4583,7 +4585,8 @@ void SimulationWorld::sewTogether(std::size_t cloth,
 }
 
 // Sewing ends here: the particles of open stitches that met become one, for good, and the stitches are gone. Of two that
-// nothing moves none is moved: they stay two. So do those that cannot become one without cloth going through cloth
+// nothing moves none is moved: they stay two, unless they are at one place and a third is sewn to both, as at the corner of a
+// sleeve whose armhole is held. So do those that cannot become one without cloth going through cloth
 // (becomeOneFreely): their stitch stays open, and is tried again after every step.
 // Particles that several stitches join, as where seams cross and at a dart, become one together: two of them alone would
 // have to pass the third. Where not all can, each stitch is tried by itself.
