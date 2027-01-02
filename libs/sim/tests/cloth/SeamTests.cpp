@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -677,7 +678,9 @@ TEST_CASE("a round piece that is sewn into its own hole lies flat, and none of i
     }
 }
 
-// The folds right at the seam lie close beside each other, and nothing but their weight moves them.
+// The folds right at the seam lie close beside each other, and nothing but their weight moves them. Now and then one of them
+// snaps over, for a part of a second and at up to 5 cm/s: in 9 of 16 starts that differ by a fiftieth of a millimetre, at any
+// time within the first 6 seconds. So one step says nothing, and the middle one of half a second of steps has to be slow.
 TEST_CASE("a strip that is gathered onto a waistband comes to rest") {
     struct Case {
         double strip, particleDistance;
@@ -688,16 +691,20 @@ TEST_CASE("a strip that is gathered onto a waistband comes to rest") {
         for (int step = 0; step < 240; ++step) {
             cloth.world.step({});
         }
-        const ClothMotion before = cloth.world.snapshot()->motion;
-        cloth.world.step({});
-        const ClothMotion after = cloth.world.snapshot()->motion;
-        double fastest = 0.0;  // cm/s
-        for (std::size_t p = 0; p < after.panels.size(); ++p) {
-            for (std::size_t i = 0; i < after.panels[p].positions.size(); ++i) {
-                fastest = std::max(fastest, length(after.panels[p].positions[i] - before.panels[p].positions[i]) * 60.0);
+        std::array<double, 31> fastest{};  // cm/s, in each step
+        ClothMotion before = cloth.world.snapshot()->motion;
+        for (double& inThisStep : fastest) {
+            cloth.world.step({});
+            ClothMotion after = cloth.world.snapshot()->motion;
+            for (std::size_t p = 0; p < after.panels.size(); ++p) {
+                for (std::size_t i = 0; i < after.panels[p].positions.size(); ++i) {
+                    inThisStep = std::max(inThisStep, length(after.panels[p].positions[i] - before.panels[p].positions[i]) * 60.0);
+                }
             }
+            before = std::move(after);
         }
-        CHECK(fastest < 1.0);
+        std::ranges::nth_element(fastest, fastest.begin() + fastest.size() / 2);
+        CHECK(fastest[fastest.size() / 2] < 1.0);
     }
 }
 

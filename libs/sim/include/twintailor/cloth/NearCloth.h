@@ -44,6 +44,7 @@ struct NearPair {
     static constexpr std::size_t mostParticles = 6;
     Kind kind = Kind::ParticleAndTriangle;
     bool pressesApart = false;
+    bool onAnOpenEdge = false;  // one of the two is, and the other is not
     uint32_t surfaceA = 0, surfaceB = 0;
     // A's particles and then B's: particlesOfA() of them and particlesOfB().
     std::array<uint32_t, mostParticles> particles{};

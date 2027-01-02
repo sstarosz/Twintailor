@@ -3990,7 +3990,9 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             return pair.surfaceB < cloths ? m_cloths[pair.surfaceB].positions[particle]
                                           : m_unmoved.panels[m_unmovedSurfaces[pair.surfaceB - cloths]].positions[particle];
         };
-        contact.holdsFor = length(cornerOfB(1) - cornerOfB(0));
+        // An open edge is a line, as round as half of what the fabrics are thick: what slid farther lies over it no more, and
+        // pressed on along the old way it hangs there, held up where there is nothing under it.
+        contact.holdsFor = pair.onAnOpenEdge ? pair.thickness / 2.0 : length(cornerOfB(1) - cornerOfB(0));
         // Between the two fabrics, and none where one of them has none.
         contact.friction = drawn ? 0.0 : std::sqrt(frictions[0] * frictions[1]);
         bool sewn = false;
@@ -4455,8 +4457,8 @@ void SimulationWorld::findCrossedCloth(Diagnostics& stepInOut) {
 }
 
 // Whether two places that press on each other have slid past each other, since they were found, by the length of a triangle's
-// side: there is other cloth by now, and it may face another way. Pressed on along the old way, cloth that slides at 3 m
-// a second or more begins to ripple, until a ripple stops it. O(contacts).
+// side, or off an open edge: there is other cloth by now, and it may face another way. Pressed on along the old way, cloth that
+// slides at 3 m a second or more begins to ripple, until a ripple stops it. O(contacts).
 bool SimulationWorld::contactsSlidAway() const {
     return std::ranges::any_of(m_contacts, [&](const ClothContact& contact) {
         Vec3 slid;

@@ -728,8 +728,10 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
     steps are slow.
 - Cloth grips cloth with the friction of both (the root of the one times the other). What that leaves out:
   - Cloth lets go of a sharp open edge of cloth later than it should: a sheet with 12 of its 20 cm over such an edge is off after
-    24 to 49 steps, the finer the particles the later, and 13 to 14 are right. Round a bar it slides and holds within 5 % of the
-    right answer.
+    19 to 26 steps, the finer the particles the later, and 13 to 14 are right (14 without friction, and 12 are right). What is left
+    comes from the length of a step: with steps and their parts as short as 1/960 s it is off after 15 to 16. In one part of a step cloth goes
+    several millimetres past the edge, still pressed on the way it was pressed as the part began. Round a bar it slides and holds
+    within 5 % of the right answer.
   - Round cloth is a ring of flat pieces. A sleeve that fits closely over another brakes where the particles are so far apart that
     those pieces stand farther from round than the two sleeves are from each other: with half a millimetre of room round an arm of
     4 cm it slides 0.9 of the right way with 0.7 cm between particles, 0.6 with 1 cm, and hangs with 2 cm.

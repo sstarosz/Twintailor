@@ -372,6 +372,25 @@ TEST_CASE("A sleeve slides down a sleeve as it slides down the bare arm",
     }
 }
 
+namespace {
+
+// 20 cm of cloth, 12 of them over the edge of a flat sheet that does not move, let go from rest. 60 where it is never off.
+int stepsUntilOffTheEdge(double grips,
+                         double size,
+                         Meshed meshed) {
+    Sheets two =
+        withoutAirAndFloor({{.height = 50.0_cm, .mobility = Mobility::Frozen, .friction = grips},
+                            {.height = 50.1_cm, .moved = {12.0, 0}, .particleDistance = size, .meshed = meshed, .friction = grips}});
+    int steps = 0;
+    while (steps < 60 && std::ranges::any_of(two.at(1), [](Vec3 each) { return each.y > 49.9_cm; })) {
+        two.step(1);
+        ++steps;
+    }
+    return steps;
+}
+
+}  // namespace
+
 TEST_CASE("A sheet with more than half of it over a sharp edge slides off against friction",
           "[friction]") {
     // 12 cm hang over the edge and 8 cm lie on it. Friction bears 0.35 x 8 cm of them, and round the edge 1.7 times that
@@ -382,16 +401,22 @@ TEST_CASE("A sheet with more than half of it over a sharp edge slides off agains
              {std::pair{2.0_cm, Meshed::Evenly}, std::pair{2.0_cm, Meshed::InRows}, std::pair{1.0_cm, Meshed::Evenly},
               std::pair{1.0_cm, Meshed::InRows}, std::pair{0.5_cm, Meshed::InRows}}) {
             CAPTURE(grips, size, meshed);
-            Sheets two = withoutAirAndFloor(
-                {{.height = 50.0_cm, .mobility = Mobility::Frozen, .friction = grips},
-                 {.height = 50.1_cm, .moved = {12.0, 0}, .particleDistance = size, .meshed = meshed, .friction = grips}});
-            int steps = 0;
-            while (steps < 60 && std::ranges::any_of(two.at(1), [](Vec3 each) { return each.y > 49.9_cm; })) {
-                two.step(1);
-                ++steps;
-            }
+            const int steps = stepsUntilOffTheEdge(grips, size, meshed);
             CHECK((steps >= 11 && steps <= last));
         }
+    }
+}
+
+TEST_CASE("A sheet leaves a sharp edge against friction at most 2.3 times as late as it does by the equation",
+          "[friction]") {
+    constexpr double byTheEquation = 13.4;  // steps: tests/rating/answers/strip_over_an_edge.py 0.35 0.25 960
+    for (const auto& [size, meshed] :
+         {std::pair{2.0_cm, Meshed::Evenly}, std::pair{2.0_cm, Meshed::InRows}, std::pair{1.0_cm, Meshed::Evenly},
+          std::pair{1.0_cm, Meshed::InRows}, std::pair{0.5_cm, Meshed::InRows}}) {
+        const int steps = stepsUntilOffTheEdge(friction, size, meshed);
+        CAPTURE(size, meshed, steps / byTheEquation);
+        CHECK(steps > 0.9 * byTheEquation);
+        CHECK(steps < 2.3 * byTheEquation);
     }
 }
 
