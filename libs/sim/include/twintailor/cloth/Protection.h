@@ -123,12 +123,16 @@ private:
     // Two places that push each other.
     struct Push {
         uint32_t pair = 0;
-        Vec3 fromBToA;
-        std::array<double, 4> shares{};  // of each particle in its place; those of B under 0
-        std::array<Vec3, 4> moved{};     // cm, each particle by a push of 1 g cm
-        double least = 0.0;              // cm, how far apart along that line the two are to end
-        double ease = 0.0;               // 1/g, of both together
-        double push = 0.0;               // g cm
+        std::array<Vec3, 4> growsBy{};  // cm for each cm that a particle goes: how far apart they are
+        double apartAsTheyBegin = 0.0;  // cm
+        double least = 0.0;             // cm, how far apart the two are to end
+        double ease = 0.0;              // 1/g, of both together
+        double push = 0.0;              // g cm
+    };
+    // A particle that is pushed and has a plane (SurfaceThatMoves::planes): where it may be along the plane's normal, and how
+    // far the plane has it from where the pushes alone take it.
+    struct OnPlane {
+        double lowest = 0.0, highest = 0.0, lifted = 0.0;  // cm
     };
     std::size_t pushApart(std::span<const PairToProtect> pairs,
                           std::span<const SurfaceThatMoves> surfaces,
@@ -156,6 +160,7 @@ private:
     std::vector<Push> m_pushes;
     std::vector<std::uint8_t> m_pushing;                // of each pair: 1 if it is in m_pushes
     std::vector<std::vector<std::uint8_t>> m_isPushed;  // of each particle of each surface
+    std::vector<std::vector<OnPlane>> m_onPlane;        // of each particle of each surface that has planes, once it is pushed
     std::vector<uint32_t> m_groupOf;                    // of each surface: a surface of its group with a lower number, or itself
     std::vector<Vec3> m_allGo;                          // of each surface: cm, the way that every particle of its group goes at least
     std::vector<Vec3> m_sumOfGroup;                     // of the ways of its particles, at the lowest surface of the group

@@ -766,8 +766,8 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   pulling, and cloth beside it can tremble by some cm a second without end: 1 of 12 sleeves pushed up an arm did.
 - Cloth that lies still can move to and fro by up to a hundredth of a millimetre from step to step and go nowhere: as exact as
   the solve of the lengths is (`SolverSettings::lengthTolerance`).
-- A sleeve whose two edges start exactly beside each other, on another sleeve, closes slowly: up to several seconds for a step, most
-  of it in keeping cloth from going through cloth.
+- A sleeve whose two edges start exactly beside each other, on another sleeve, has a slow start with fine cloth: its second step takes
+  1 second with particles 1 cm apart, most of it for the cloth's stretch, and 4 seconds with 0.5 cm.
 - Cloth that flies at cloth at 4 m a second hands on all but 1 or 2 % of what it had; the rest is lost where its way is cut short so that
   it does not go through.
 - Cloth that turns freely slows down by itself: once round in 1.3 s, it turns 16 % more slowly after 2 s. The time steps take it,

@@ -661,6 +661,54 @@ TEST_CASE("Cloth that flies at cloth with nothing else to stop it does not go th
     }
 }
 
+TEST_CASE("Two that are said to go freely never meet, however they turn together as they go",
+          "[protection]") {
+    // Four that go straight can only meet when they are in one plane, and that is where a cubic in the time is nothing.
+    std::mt19937 chance(11);
+    std::uniform_real_distribution<double> within(-1.0, 1.0);
+    const auto by = [&](double upTo) { return Vec3{within(chance), within(chance), within(chance)} * upTo; };
+    constexpr double apart = 0.01;
+    int free = 0, freeInTurn = 0, neverNear = 0;
+    for (int which = 0; which < 20000; ++which) {
+        CAPTURE(which);
+        const auto kind = which % 2 == 0 ? PairToProtect::Kind::ParticleAndTriangle : PairToProtect::Kind::SideAndSide;
+        const Vec3 turns = by(which % 4 < 2 ? 2.0 : 0.2), goes = by(1.0);
+        std::array<Vec3, 4> begins, ends;
+        for (std::size_t i = 0; i < begins.size(); ++i) {
+            begins[i] = by(1.0);
+            ends[i] = begins[i] + goes + cross(turns, begins[i]) + by(0.3);
+        }
+        const auto at = [&](double time) {
+            std::array<Vec3, 4> places;
+            for (std::size_t i = 0; i < places.size(); ++i) {
+                places[i] = begins[i] + (ends[i] - begins[i]) * time;
+            }
+            return places;
+        };
+        std::array<double, 4> volumes;
+        for (std::size_t i = 0; i < volumes.size(); ++i) {
+            const std::array<Vec3, 4> places = at(static_cast<double>(i) / 3.0);
+            volumes[i] = dot(places[1] - places[0], cross(places[2] - places[0], places[3] - places[0]));
+        }
+        bool allTheWay = false;
+        double nearest = std::min(distanceBetween(kind, begins), distanceBetween(kind, ends));
+        for (const double time : timesOfNothing(volumes, allTheWay)) {
+            nearest = std::min(nearest, distanceBetween(kind, at(time)));
+        }
+        REQUIRE_FALSE(allTheWay);
+        const bool saidToBeFree = goFreely(kind, begins, ends, apart);
+        if (saidToBeFree) {
+            REQUIRE(nearest > 1e-9);
+            REQUIRE(distanceBetween(kind, ends) > apart - 1e-9);
+        }
+        free += saidToBeFree ? 1 : 0;
+        freeInTurn += saidToBeFree && length(turns) > 1.0 ? 1 : 0;
+        neverNear += nearest > 0.1 ? 1 : 0;
+    }
+    CHECK(freeInTurn > 1000);
+    CHECK(free > 0.95 * neverNear);
+}
+
 TEST_CASE("Protection takes nothing from cloth that does not come nearer",
           "[protection]") {
     SECTION("a sheet that slides over another, as near as their fabrics need") {
@@ -903,13 +951,15 @@ struct TwoThatMeet {
 struct Turned {
     MovesShortened did;
     double linear = 0.0, angular = 0.0;  // what the pushes changed of both together, of what there was of the two apart
-    std::size_t throughEachOther = 0;    // pairs not kept apart where the ways end
+    double energy = 0.0;                 // of their ways, of what it was
+    std::size_t throughEachOther = 0;    // places where cloth went through cloth on its way
 };
 
 // The pairs in the order the search gives them, or another.
 Turned keepApart(const TwoThatMeet& two,
                  unsigned order,
-                 Protection& protection) {
+                 Protection& protection,
+                 int mostRounds = 200) {
     std::array<std::vector<std::array<Vec2, 3>>, 2> inPattern;
     std::vector<ClothSurface> surfaces;
     std::vector<SurfaceThatMoves> moving;
@@ -940,59 +990,80 @@ Turned keepApart(const TwoThatMeet& two,
         }
         return sum;
     };
+    const auto energy = [&] {
+        double sum = 0.0;
+        for (std::size_t s = 0; s < 2; ++s) {
+            for (std::size_t k = 0; k < moves[s].size(); ++k) {
+                sum += dot(moves[s][k], moves[s][k]) / two.inverseMasses[s][k];
+            }
+        }
+        return sum;
+    };
     const std::array before{momentum(0), momentum(1)};
-    Turned turned{.did = protection.shorten(pairs, moving, 0.01, 0.9, 200)};
+    const double energyBefore = energy();
+    Turned turned{.did = protection.shorten(pairs, moving, 0.01, 0.9, mostRounds)};
+    turned.energy = energy() / energyBefore;
     const std::array after{momentum(0), momentum(1)};
     const auto changed = [&](std::size_t which) {
         return length(after[0][which] + after[1][which] - before[0][which] - before[1][which]) /
                (length(before[0][which]) + length(before[1][which]));
     };
     turned.linear = changed(0), turned.angular = changed(1);
-    for (const PairToProtect& pair : pairs) {
-        std::array<Vec3, 4> begins, ends;
-        for (std::size_t i = 0; i < 4; ++i) {
-            const std::size_t s = i < (pair.kind == PairToProtect::Kind::ParticleAndTriangle ? 1U : 2U) ? pair.surfaceA : pair.surfaceB;
-            begins[i] = two.sheets[s].positions[pair.particles[i]];
-            ends[i] = begins[i] + moves[s][pair.particles[i]];
+    Moved moved;
+    for (std::size_t s = 0; s < 2; ++s) {
+        const auto first = static_cast<uint32_t>(moved.from.size());
+        for (std::size_t k = 0; k < moves[s].size(); ++k) {
+            moved.from.push_back(two.sheets[s].positions[k]);
+            moved.to.push_back(two.sheets[s].positions[k] + moves[s][k]);
         }
-        turned.throughEachOther += goFreely(pair.kind, begins, ends, 0.0) ? 0 : 1;
+        for (const auto& [a, b, c] : two.sheets[s].triangles) {
+            moved.triangles.push_back({first + a, first + b, first + c});
+        }
     }
+    turned.throughEachOther = whatMet(moved).crossings;
     return turned;
+}
+
+// The same sheets for the same number. Beside each other for every other one: edge comes to edge. Each turns about a line of its own
+// as it comes.
+TwoThatMeet sheetsThatMeet(int which,
+                           std::mt19937& chance) {
+    std::uniform_real_distribution<double> within(-1.0, 1.0);
+    TwoThatMeet two;
+    const bool edges = which % 2 == 1;
+    const double tilt = edges ? within(chance) : 0.05 * within(chance);
+    const auto by = [&](double upTo) { return Vec3{upTo * within(chance), upTo * within(chance), upTo * within(chance)}; };
+    for (std::size_t s = 0; s < 2; ++s) {
+        two.sheets[s] = sheetAt(s == 0 ? Vec3{} : Vec3{edges ? 6.15 : 0.7, edges ? 0.0 : 0.4, 0.3}, {});
+        if (which / 2 % 2 == 1) {  // cut across the other way
+            for (std::size_t t = 0; t < two.sheets[s].triangles.size(); t += 2) {
+                const auto [a, b, c] = two.sheets[s].triangles[t];
+                const uint32_t d = two.sheets[s].triangles[t + 1][2];
+                two.sheets[s].triangles[t] = {a, b, d}, two.sheets[s].triangles[t + 1] = {b, c, d};
+            }
+        }
+        const Vec3 middle = two.sheets[s].positions[5], turns = by(0.1);
+        const Vec3 goes = s == 0 ? by(0.05) : (edges ? Vec3{-0.7, 0, 0} : Vec3{0, -0.8, 0}) + by(0.2);
+        const double weighs = s == 0 ? 1.0 : std::pow(10.0, within(chance));  // g, each of its particles
+        for (Vec3& at : two.sheets[s].positions) {
+            if (s == 1) {
+                at.y += tilt * (at.x - two.sheets[1].positions[0].x);
+            }
+            two.moves[s].push_back(goes + cross(turns, at - middle));
+            two.inverseMasses[s].push_back(1.0 / (weighs * (1.0 + 0.5 * within(chance))));
+        }
+    }
+    return two;
 }
 
 TEST_CASE("However two free sheets meet, what keeps them from going through each other turns them no more than before",
           "[protection]") {
     std::mt19937 chance(7);
-    std::uniform_real_distribution<double> within(-1.0, 1.0);
     Protection protection;
     std::size_t pushed = 0, onlyPushed = 0;
     double most = 0.0;
     for (int way = 0; way < 60; ++way) {
-        // Beside each other in every other one of them: edge comes to edge. Each turns about a line of its own as it comes.
-        TwoThatMeet two;
-        const bool edges = way % 2 == 1;
-        const double tilt = edges ? within(chance) : 0.05 * within(chance);
-        const auto by = [&](double upTo) { return Vec3{upTo * within(chance), upTo * within(chance), upTo * within(chance)}; };
-        for (std::size_t s = 0; s < 2; ++s) {
-            two.sheets[s] = sheetAt(s == 0 ? Vec3{} : Vec3{edges ? 6.15 : 0.7, edges ? 0.0 : 0.4, 0.3}, {});
-            if (way / 2 % 2 == 1) {  // cut across the other way
-                for (std::size_t t = 0; t < two.sheets[s].triangles.size(); t += 2) {
-                    const auto [a, b, c] = two.sheets[s].triangles[t];
-                    const uint32_t d = two.sheets[s].triangles[t + 1][2];
-                    two.sheets[s].triangles[t] = {a, b, d}, two.sheets[s].triangles[t + 1] = {b, c, d};
-                }
-            }
-            const Vec3 middle = two.sheets[s].positions[5], turns = by(0.1);
-            const Vec3 goes = s == 0 ? by(0.05) : (edges ? Vec3{-0.7, 0, 0} : Vec3{0, -0.8, 0}) + by(0.2);
-            const double weighs = s == 0 ? 1.0 : std::pow(10.0, within(chance));  // g, each of its particles
-            for (Vec3& at : two.sheets[s].positions) {
-                if (s == 1) {
-                    at.y += tilt * (at.x - two.sheets[1].positions[0].x);
-                }
-                two.moves[s].push_back(goes + cross(turns, at - middle));
-                two.inverseMasses[s].push_back(1.0 / (weighs * (1.0 + 0.5 * within(chance))));
-            }
-        }
+        const TwoThatMeet two = sheetsThatMeet(way, chance);
         for (unsigned order = 0; order < 8; ++order) {
             CAPTURE(way, order);
             const Turned turned = keepApart(two, order, protection);
@@ -1009,6 +1080,37 @@ TEST_CASE("However two free sheets meet, what keeps them from going through each
     CAPTURE(pushed, onlyPushed, most);
     CHECK(pushed > 300);
     CHECK(onlyPushed > 250);
+}
+
+TEST_CASE("However two free sheets meet, what keeps them from going through each other gives them no speed",
+          "[protection]") {
+    // As things that hit and do not spring back: of the energy they had some is gone, and never is there more. So it is too
+    // where the rounds end before all of them are apart. Close to each other, uneven, and with each particle on a way of its
+    // own, a particle has many pushes that turn others: that is where a push that is not the same both ways adds up.
+    std::mt19937 chance(7);
+    std::uniform_real_distribution<double> within(-1.0, 1.0);
+    const auto by = [&](double along, double across) {
+        return Vec3{along * within(chance), across * within(chance), along * within(chance)};
+    };
+    Protection protection;
+    for (int which = 0; which < 60; ++which) {
+        TwoThatMeet two = sheetsThatMeet(which, chance);
+        for (std::size_t s = 0; s < 2; ++s) {
+            const bool over = s == 1 && which % 2 == 0;
+            for (Vec3& at : two.sheets[s].positions) {
+                at = at + by(0.5, 0.015) + Vec3{0, over ? -0.35 : 0.0, 0};
+            }
+            for (Vec3& way : two.moves[s]) {
+                way = way + by(0.3, 0.3);
+            }
+        }
+        for (const int mostRounds : {1, 2, 4, 8, 200}) {
+            CAPTURE(which, mostRounds);
+            const Turned turned = keepApart(two, 0, protection, mostRounds);
+            CHECK(turned.throughEachOther == 0);
+            CHECK(turned.energy < 1.0 + 1e-9);
+        }
+    }
 }
 
 TEST_CASE("What keeps cloth from going through cloth is the same whatever cloth was there before",
