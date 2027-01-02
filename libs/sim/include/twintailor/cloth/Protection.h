@@ -14,8 +14,8 @@ namespace twintailor::cloth {
 
 // What a particle may not go through, where the particle is: it stays where dot(normal, its position) is `level` or
 // more. The floor is one plane for all particles. The avatar's skin gives each particle near it the plane that lies on
-// the skin where the particle is nearest to it (Divide and Truncate, with planes: the avatar stands still, so all the
-// room between it and the cloth is the cloth's). With nothing near, the level is far away.
+// the skin where the particle is nearest to it (Divide and Truncate, with planes: the avatar goes its way whatever the cloth does,
+// so all the room between it and the cloth is the cloth's). With nothing near, the level is far away.
 struct Plane {
     Vec3 normal{0, 1, 0};  // 1 long, to the side the particle stays on
     double level = -std::numeric_limits<double>::infinity();
@@ -24,11 +24,20 @@ struct Plane {
     double most = std::numeric_limits<double>::infinity();
     double friction = 0.0;  // of the surface it is the plane of
     double frictionAcross = 0.0;
+    static constexpr uint32_t ofTheFloor = 0xffffffff;
+    uint32_t collider = ofTheFloor;  // whose skin it is on: in Environment::colliders
+    uint32_t colliderAcross = ofTheFloor;
     bool isThere() const { return level > -std::numeric_limits<double>::infinity(); }
     bool betweenSkins() const { return most < std::numeric_limits<double>::infinity(); }
     // The one across the room, as a plane by itself.
     Plane across() const {
-        return {.normal = normal * -1.0, .level = -most, .most = -level, .friction = frictionAcross, .frictionAcross = friction};
+        return {.normal = normal * -1.0,
+                .level = -most,
+                .most = -level,
+                .friction = frictionAcross,
+                .frictionAcross = friction,
+                .collider = colliderAcross,
+                .colliderAcross = collider};
     }
 };
 

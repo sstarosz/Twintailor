@@ -746,7 +746,13 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   room from each of them, and fabrics there are as thin as five layers need. Where the two parts go into each other there is no
   room at all, and the layers share one place.
 - Cloth that starts in the avatar comes out with the speed it is brought out at, so on a ball or a rod it swings a little longer.
-- Cloth on an arm that is lifted slips on it by up to 1 cm in 15: where it grips does not go along with the arm.
+- A body takes cloth along only where it keeps its shape and its new place comes as the `pose` of its `Collider`. Given as another
+  geometry, as a body that bends at a joint is, it does not say which point of its skin went where: the cloth is kept out of it and
+  slips on it, by up to 1 cm on an arm that is lifted by 15.
+- Two ends of a stitch that have met stay two where becoming one would put cloth through cloth. The thread between them goes on
+  pulling, and cloth beside it can tremble by some cm a second without end: 1 of 12 sleeves pushed up an arm did.
+- Cloth that lies still can move to and fro by up to a hundredth of a millimetre from step to step and go nowhere: as exact as
+  the solve of the lengths is (`SolverSettings::lengthTolerance`).
 - A sleeve whose two edges start exactly beside each other, on another sleeve, closes slowly: up to several seconds for a step, most
   of it in keeping cloth from going through cloth.
 - Cloth that flies at cloth at 4 m a second hands on all but 1 or 2 % of what it had; the rest is lost where its way is cut short so that

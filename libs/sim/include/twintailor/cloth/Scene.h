@@ -2,6 +2,7 @@
 // TODO(refactor/solver): the new solver's inputs, beside the old ones (ClothMesh, sim::Environment) until it has taken over.
 // A field arrives with the part of the solver that reads it.
 
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -54,8 +55,51 @@ struct Ground {
     double clearance = 0.3_cm;
 };
 
+// A turn about the origin, as a unit quaternion.
+struct Turn {
+    double cosOfHalf = 1.0;
+    Vec3 axisTimesSinOfHalf{};
+
+    static Turn about(Vec3 axis,
+                      double angle) {
+        return {std::cos(angle / 2.0), normalized(axis) * std::sin(angle / 2.0)};
+    }
+    Vec3 operator()(Vec3 point) const {
+        const Vec3 across = cross(axisTimesSinOfHalf, point) * 2.0;
+        return point + across * cosOfHalf + cross(axisTimesSinOfHalf, across);
+    }
+    Turn back() const { return {cosOfHalf, axisTimesSinOfHalf * -1.0}; }
+    Turn after(const Turn& first) const {
+        const Vec3 a = axisTimesSinOfHalf, b = first.axisTimesSinOfHalf;
+        return {cosOfHalf * first.cosOfHalf - dot(a, b), b * cosOfHalf + a * first.cosOfHalf + cross(a, b)};
+    }
+    friend bool operator==(const Turn&,
+                           const Turn&) = default;
+};
+
+// Where a body that keeps its shape stands: each of its points is turned first, and then moved.
+struct Pose {
+    Turn turn{};
+    Vec3 origin{};
+
+    Vec3 operator()(Vec3 point) const { return turn(point) + origin; }
+    Pose back() const { return {turn.back(), turn.back()(origin) * -1.0}; }
+    Pose after(const Pose& first) const { return {turn.after(first.turn), turn(first.origin) + origin}; }
+    friend bool operator==(const Pose&,
+                           const Pose&) = default;
+};
+
+// `share` of the way from one to the other, the shorter way round.
+Pose between(const Pose& from,
+             const Pose& to,
+             double share);
+
+// One that comes with another pose and the same geometry goes there evenly in the next step, and cloth that lies on it is taken along
+// by its friction. With another geometry nobody knows which point of the one is which of the other: then the cloth is only kept out
+// of it.
 struct Collider {
     Shared<sim::DistanceField> geometry;
+    Pose pose{};
     bool enabled = true;
     double friction = usualFriction;
     double clearance = 0.3_cm;

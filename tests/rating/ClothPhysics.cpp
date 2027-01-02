@@ -451,7 +451,15 @@ public:
         place(std::move(motion), {});
     }
     double raised() const { return m_raised; }
-    void raise(double by) { m_raised = by; }
+    // The body goes up in the next step, until it is so far above where it was put.
+    void raise(double by) {
+        m_raised = by;
+        for (cloth::Collider& collider : m_environment.colliders) {
+            collider.pose.origin = {0, by, 0};
+        }
+        m_world.apply({m_now->restShape, m_environment});
+    }
+    double distanceToBody(Vec3 point) const { return sim::distanceTo(m_body, point - Vec3{0, m_raised, 0}); }
 
 private:
     // The cloth as given, with these panels waiting where they are.
@@ -2323,17 +2331,16 @@ Case onBody(bool arm,
     constexpr double radius = 6.0;
     constexpr double lifted = 15.0;
     const Vec3 end = arm ? Vec3{14, 0, 0} : Vec3{};
-    const auto surface = [&](double up) { return tests::limb(Vec3{0, 100 + up, 0} - end, Vec3{0, 100 + up, 0} + end, radius, radius, 32); };
     Setup setup;
     const FabricId fabric = setup.document.add(Fabric{});
-    setup.body = surface(0);
+    setup.body = tests::limb(Vec3{0, 100, 0} - end, Vec3{0, 100, 0} + end, radius, radius, 32);
     setup.sheet(30, 30, fabric, particles, {{0.3, 100 + radius + 1.0, 0.2}, {1, 0, 0}, {0, 0, -1}});
     const int moving = static_cast<int>(std::lround(rises * 60.0));
     Bench bench(setup, made, 180 + moving + (moving ? 120 : 0));
     double deepest = 0.0;
     const auto look = [&] {
         for (const Vec3& each : bench.at(0)) {
-            deepest = std::max(deepest, -sim::distanceTo(bench.body(), each));
+            deepest = std::max(deepest, -bench.distanceToBody(each));
         }
     };
     for (int i = 0; i < 180; ++i) {
@@ -2342,8 +2349,6 @@ Case onBody(bool arm,
     const Vec3 lay = bench.middleOf(0);
     for (int i = 1; i <= moving; ++i) {
         bench.raise(lifted * (1.0 - std::cos(pi * i / moving)) / 2.0);
-        sim::Body raised = sim::bodyFrom(surface(bench.raised()));
-        bench.setBody(std::move(raised));
         bench.step(), look();
     }
     for (int i = 0; i < (moving ? 120 : 0); ++i) {
@@ -2352,7 +2357,7 @@ Case onBody(bool arm,
     double nearest = 100.0;
     const Vec3 lies = bench.middleOf(0) - Vec3{0, bench.raised(), 0};
     for (const Vec3& each : bench.at(0)) {
-        nearest = std::min(nearest, sim::distanceTo(bench.body(), each));
+        nearest = std::min(nearest, bench.distanceToBody(each));
     }
     // On a ball its edge flares in folds, but even where cloth stands off as far as 45 degrees it stays below 1 cm above
     // the middle. The middle of an edge that hangs straight down is 5.1 cm below it, so lower the sheet has fallen off.

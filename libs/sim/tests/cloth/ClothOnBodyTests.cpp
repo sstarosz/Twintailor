@@ -391,3 +391,109 @@ TEST_CASE("A rod that rises carries the cloth and does not come through it",
         CHECK(nearestPlace(one, 0, body) > 0.0_cm);
     }
 }
+
+namespace {
+
+// A sheet on the flat top of a wide box that goes its way: poseAt(seconds) has where the box stands.
+struct Carried {
+    Sheets sheet;
+    int steps = 0;
+
+    explicit Carried(double particleDistance = 2.0_cm)
+        : sheet({{.height = 0.3_cm, .moved = {-10.0, -10.0}, .particleDistance = particleDistance}}) {
+        sheet.environment.air.density = 0.0;
+        sheet.environment.ground.enabled = false;
+        sheet.environment.colliders = {colliderOf(box({-60, -12, -60}, {60, 0, 60}))};
+        sheet.begin();
+        sheet.step(10);
+    }
+    template <class PoseAt>
+    void step(int times,
+              const PoseAt& poseAt) {
+        for (int i = 0; i < times; ++i) {
+            ++steps;
+            sheet.environment.colliders[0].pose = poseAt(steps / 60.0);
+            sheet.world.apply({sheet.world.scene().restShape, sheet.environment});
+            sheet.step(1);
+        }
+    }
+    // Each particle as the box has it.
+    std::vector<Vec3> onTheBox() const {
+        std::vector<Vec3> at = sheet.at(0);
+        for (Vec3& each : at) {
+            each = sheet.environment.colliders[0].pose.back()(each);
+        }
+        return at;
+    }
+};
+
+double farthestBetween(const std::vector<Vec3>& some,
+                       const std::vector<Vec3>& others) {
+    double farthest = 0.0;
+    for (std::size_t k = 0; k < some.size(); ++k) {
+        farthest = std::max(farthest, length(some[k] - others[k]));
+    }
+    return farthest;
+}
+
+}  // namespace
+
+TEST_CASE("Cloth rides on a body that gains speed more slowly than friction can give it",
+          "[body][friction]") {
+    constexpr double most = Fabric{}.friction * weight;  // cm/s², what friction gives
+    for (const double particleDistance : {1.0_cm, 2.0_cm}) {
+        for (const double part : {0.3, 0.8}) {
+            CAPTURE(particleDistance, part);
+            constexpr double often = 2.0 * std::numbers::pi;  // once a second, to and fro
+            const double way = part * most / (often * often);
+            Carried carried(particleDistance);
+            const std::vector<Vec3> lay = carried.onTheBox();
+            carried.step(60, [&](double seconds) { return Pose{.origin = {way * (1.0 - std::cos(often * seconds)), 0, 0}}; });
+            CHECK(farthestBetween(carried.onTheBox(), lay) < 0.02_cm);
+        }
+    }
+}
+
+TEST_CASE("Cloth stays behind on a body that gains speed faster than friction can give it",
+          "[body][friction]") {
+    constexpr double most = Fabric{}.friction * weight;
+    for (const double times : {1.5, 3.0}) {
+        CAPTURE(times);
+        Carried carried;
+        const double began = carried.sheet.at(0)[0].x;
+        constexpr int steps = 15;
+        carried.step(steps, [&](double seconds) { return Pose{.origin = {times * most * seconds * seconds / 2.0, 0, 0}}; });
+        const double seconds = steps / 60.0;
+        const double right = most * seconds * seconds / 2.0;
+        CAPTURE(right, carried.sheet.at(0)[0].x - began);
+        CHECK(std::abs(carried.sheet.at(0)[0].x - began - right) < 0.05 * right);
+        CHECK(std::abs(carried.sheet.velocityOf(0).x - most * seconds) < 0.05 * most * seconds);
+    }
+}
+
+TEST_CASE("Cloth turns with a body that turns, as long as friction holds it on its round",
+          "[body][friction]") {
+    // At 4 radians a second the corners need 16 x 14.1 = 226 cm/s² towards the middle; friction gives 343.
+    Carried carried;
+    const std::vector<Vec3> lay = carried.onTheBox();
+    constexpr double gains = 4.0, longest = 1.0_s;  // rad/s², until 4 rad/s
+    carried.step(120, [&](double seconds) {
+        const double angle = seconds < longest ? gains * seconds * seconds / 2.0 : gains * longest * (seconds - longest / 2.0);
+        return Pose{.turn = Turn::about({0, 1, 0}, angle), .origin = {}};
+    });
+    CHECK(farthestBetween(carried.onTheBox(), lay) < 0.02_cm);
+}
+
+TEST_CASE("A body that stops moving leaves the cloth on it at rest",
+          "[body][friction]") {
+    // It rises 15 cm in 0.6 s and slows by less than the weight, so the cloth never leaves it.
+    Carried carried;
+    const std::vector<Vec3> lay = carried.onTheBox();
+    constexpr double rises = 0.6_s, lifted = 15.0_cm;
+    carried.step(66, [&](double seconds) {
+        const double share = std::min(1.0, seconds / rises);
+        return Pose{.origin = {0, lifted * (1.0 - std::cos(std::numbers::pi * share)) / 2.0, 0}};
+    });
+    CHECK(farthestBetween(carried.onTheBox(), lay) < 0.01_cm);
+    CHECK(carried.sheet.step(1).largestMove < 0.0001_cm);
+}

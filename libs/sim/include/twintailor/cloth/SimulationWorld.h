@@ -345,7 +345,7 @@ struct PatternGrid {
 // so it holds a particle only while the cloth presses the particle on it.
 // Friction holds the particle where it grips the plane, as a spring that gives a little: it pulls the particle back by
 // `grip` for each cm, and never with more than the fabric's friction times what presses the particle on (Coulomb).
-// Pulled harder the particle slides, and where it grips follows it.
+// Pulled harder the particle slides, and where it grips follows it. Where it grips is a place of the skin, and goes with it.
 struct HeldOnPlane {
     uint32_t particle = 0;
     Plane plane;        // of two across a room, the one that the particle is on
@@ -568,6 +568,19 @@ struct BroughtOut {
     std::vector<double> byFront, byBack;  // at the lowest particle of a piece: the ways of all of it out by its front and its back
 };
 
+// What cloth may not go through, as it is when a part of a step ends.
+struct Surroundings {
+    Environment environment;
+    std::vector<Pose> waysOfColliders;  // of each collider: what the part takes its points through; none while nothing is under way
+
+    bool moves(uint32_t collider) const { return collider < waysOfColliders.size() && waysOfColliders[collider] != Pose{}; }
+    // Where a part takes a point of a collider's skin, or of the floor, which stands.
+    Vec3 takenAlong(Vec3 point,
+                    uint32_t collider) const {
+        return moves(collider) ? waysOfColliders[collider](point) : point;
+    }
+};
+
 // Panels that seams join are one cloth: a pull goes through a seam as through any cloth, so they are solved together.
 // A panel that is sewn to none is a cloth by itself.
 // Its particles are what is simulated. Before anything is sewn each point of each panel has a particle of its own. When a
@@ -667,8 +680,8 @@ public:
     // The weight and the air of the scene as it is. A scene applied later has its own.
     void setWeightAndAir(Vec3 gravity,
                          const Air& air) {
-        m_scene.environment.gravity = gravity;
-        m_scene.environment.air = air;
+        m_scene.environment.gravity = m_surroundings.environment.gravity = gravity;
+        m_scene.environment.air = m_surroundings.environment.air = air;
     }
 
     Diagnostics step(const SolverSettings& settings);
@@ -687,6 +700,7 @@ private:
     };
 
     Scene m_scene;
+    Surroundings m_surroundings;  // the colliders of m_scene, where the steps so far have taken them
     std::vector<JoinedPanels> m_cloths;
     std::vector<Place> m_places;  // of each panel of the rest shape
     ClothMotion m_unmoved;        // of the panels that do not move; the others have nothing there
@@ -727,6 +741,7 @@ private:
     bool m_bendsKnowThePins = true;  // false after a pin was added: the cloth beside held cloth bends otherwise
 
     ClothMotion motion() const;
+    void surroundByScene();
     void prepare(ClothMotion motion);
     void prepareBends();
     void takeInHand();
