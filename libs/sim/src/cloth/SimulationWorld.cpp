@@ -3986,6 +3986,7 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
         const auto its = std::ranges::find_if(cloth.panels, [&](const JoinedPanel& each) { return point < each.firstPoint + each.points; });
         return cloth.thicknessOfPanel[static_cast<std::size_t>(its - cloth.panels.begin())];
     };
+    const auto isBeingSewn = [&](uint32_t surface) { return surface < cloths && m_cloths[surface].closing > 0; };
     const auto addContact = [&](const NearPair& pair, std::optional<double> passesAt, double mostPushes) {
         const std::size_t ofA = pair.particlesOfA();
         ClothContact contact{
@@ -4033,8 +4034,11 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
                                           : m_unmoved.panels[m_unmovedSurfaces[pair.surfaceB - cloths]].positions[particle];
         };
         // An open edge is a line, as round as half of what the fabrics are thick: what slid farther lies over it no more, and
-        // pressed on along the old way it hangs there, held up where there is nothing under it.
-        contact.holdsFor = pair.onAnOpenEdge ? pair.thickness / 2.0 : length(cornerOfB(1) - cornerOfB(0));
+        // pressed on along the old way it hangs there, held up where there is nothing under it. Not in cloth whose seam
+        // is being shut: edges that come together slide that far in each part, and would never settle.
+        contact.holdsFor = pair.onAnOpenEdge && !isBeingSewn(pair.surfaceA) && !isBeingSewn(pair.surfaceB)
+                               ? pair.thickness / 2.0
+                               : length(cornerOfB(1) - cornerOfB(0));
         // Between the two fabrics, and none where one of them has none.
         contact.friction = drawn ? 0.0 : std::sqrt(frictions[0] * frictions[1]);
         bool sewn = false;
