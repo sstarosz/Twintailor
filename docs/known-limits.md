@@ -534,6 +534,8 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   look jagged, with sides several times too long, until the cloth is played; it
   settles within a second.
 - A particle distance is set for the panels selected, not for the pattern: a panel added later has the default, 2 cm.
+- Particles are no finer near a crease than elsewhere, so the curve of the cloth beside a fold is as coarse as the mesh. To be done
+  with the solver's refactor.
 - While a corner is dragged, the 3D view shows the mesh a frame or a few
   behind the outline (more with fine particles).
 - A panel far too large for its particle distance (a mistyped width) has no
@@ -553,8 +555,16 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
 - Cloth that starts inside an arm can end through itself once it is off: a sheet rolled up at 12 of 60 particle distances, one in
   loose folds at 9, a flat one at 3, a pleated one at 8. Sleeves that are too tight never did.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
-  it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
-  still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about
+  it under. An edge, a corner or a thin rod of the body between the particles is held under the cloth too. What of it can still
+  show:
+  - For one or two steps as cloth lands, up to 1 mm, and up to 2 mm where it flies at the body at 3 m/s and more.
+  - A wire 4 mm thick or thinner that cloth flies at with 10 m/s and with 2 cm between its particles: it can stay halfway through.
+    With 1 cm it does not.
+  - A wire or a plate that is through the cloth at Play, deeper than about 1 cm. Its two sides are as near, so no side is the right
+    one. It stays so, or the cloth falls off. Cloth that is no more than 5 mm over its edge comes out.
+  - The rim of a body that is open, and an edge where three of its triangles meet: they are not taken for edges. Close the body
+    before it is read.
+  Skin can also show in a fold of cloth pressed hard against the body. Among the samples, about
   ten triangles do at the thumbs, inside the cuffs, of each of the Fitted shirt, the Fitted shirt and trousers and the School
   uniform, and one of the Thigh-high stockings. The planes do not
   free cloth that was caught between the arm and the side.
@@ -696,33 +706,104 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   middle of the arm, leg or trunk is inside it.
 - A body with a second skin inside it, as a bone or a mouth, counts as open there: cloth that starts that deep can still come out
   crumpled.
-- With the ground off, cloth stops at 10 m below the floor, not at once, and
-  nothing is lifted to stand above y = 0.
+- With the ground off, cloth stops at 10 m below y = 0, not at once, and
+  nothing is lifted to stand above the ground.
 - Cloth bends across a seam as it does beside it: the seam's allowance does not make it stiffer. A pressed seam
   is shaded round like any other fold.
-- Pieces that are sewn to each other are held up where they are arranged until their threads are drawn in, up
-  to a third of a second. Then they have their weight, whatever other seams still do. Draped cloth keeps its
-  weight, so a seam added to it has to close against it.
-  A narrow band that is drawn to its cloth from the side can still turn over while it is sewn: one 3 cm wide at 3 of 21 starts.
-  A stitch pulls its two ends together firmly, so where pieces do not fit the
-  cloth usually stretches, even into the body, and the seam closes: no seam is
-  then reported as open. Only a seam still open when the cloth gives up (3
-  seconds after the thread is drawn in) is reported; one that opens later is
-  not. After a change of the pattern or a move in space, a seam whose sides are
-  apart is drawn in again.
+- A seam closes and is then one cloth for good. What that leaves out:
+  - Everything a seam sews lies in one place there: the layers of a pleat, or a seam sewn over another, are not a thickness
+    apart at the seam's own line.
+  - Hold changes nothing about a fold yet. A box of soft cloth sewn from flat walls ends crumpled at a corner: its walls go
+    through themselves while they are drawn together, and nothing stops cloth from doing so yet. So does cloth that the hand
+    snatches away while its seam closes.
+  - Cloth that lies in its own fold while a seam closes slows the seam down: cloth of a five-hundredth of a cotton's stiffness takes
+    up to 2 seconds, and about 1 start in 4 more than one.
+  - Other cloth that stands in a fold between the two edges is pressed down by the seam's threads, and the edges shut over it.
+    Where the edges cannot reach over the fold, they stay apart, go through nothing and lie still. Round a corner of a belt a
+    thread can lie now over the fold and now beside it, from one part of a step to the next: then that stitch stays open and its
+    cloth moves at 10 to 30 cm a second. 1 of 90 belts on tubes 1.15 to 1.5 times as wide did. A thread bends over 8 places at most.
+  - Loose cloth in sharp folds can go on moving beside a seam that is shut: 5 of 90 such belts kept a fold that moves at 5 to 29 cm
+    a second. Their pressures are not settled after the 12 rounds there are (`SolverSettings::mostPressureRounds`).
+  - A band sewn 1 cm shorter than the way round a tube shuts, and until it does it slides 3 cm down on it.
+  - A jacket's body sewn round a shirt's with 1 cm to spare ends with its hem 0.6 to 1.5 cm above the shirt's: what presses on the shirt
+    while the seams shut lifts it, and it does not slide back.
+  - An edge gathered onto a shorter one is taken up along the seam itself, over 2 cm: the folds right at the seam are finer than the
+    particles show, and the cloth there is drawn smaller than it was cut. What it is drawn in by at the seam is about two fifths of
+    that from 0.5 to 1 cm beside it, a quarter to 1.5 cm and a tenth to 2 cm. Farther down it is as it was cut. How hard a fabric is
+    to gather is worked out for folds 1 cm wide (`SolverSettings::gatherWidth`); finer ones would be harder.
+  - A seam that starts straight through the middle of an arm, to a few millimetres, can stay there, its two sides pressed on the
+    arm. Pull one side a little by hand.
+  - While a garment is being sewn on an avatar, and until it hangs still, the solver stops at Most iterations in many steps: those
+    steps are slow.
+- Cloth grips cloth with the friction of both (the root of the one times the other). What that leaves out:
+  - Cloth lets go of a sharp open edge of cloth later than it should: a sheet with 12 of its 20 cm over such an edge is off after
+    19 to 27 steps, the finer the particles the later, and 13 to 14 are right (14 without friction, and 12 are right). What is left
+    comes from the length of a step: with steps and their parts as short as 1/960 s it is off after 15 to 16. In one part of a step cloth goes
+    several millimetres past the edge, still pressed on the way it was pressed as the part began. Round a bar it slides and holds
+    within 5 % of the right answer.
+    Where a cloth whose seam is still being shut lies over its own edge, it lets go later, after 24 to 49 steps.
+  - Round cloth is a ring of flat pieces. A sleeve that fits closely over another brakes where the particles are so far apart that
+    those pieces stand farther from round than the two sleeves are from each other: with half a millimetre of room round an arm of
+    4 cm it slides 0.9 of the right way with 0.7 cm between particles, 0.6 with 1 cm, and hangs with 2 cm.
+  - Two places grip each other until one of them comes to the next triangle's side; of two sides that cross each other, the grip starts
+    anew there.
+  - Two sheets that slide over each other lose about 3 % more speed than they should.
+- Cloth grips the floor and the avatar the same way, with the friction of both. The avatar and the floor are as rough as cotton (0.35)
+  and nobody can set it yet, so silk (0.2) slides with 0.26 on them and jersey (0.4) with 0.37.
+- The avatar keeps the cloth's particles out, and not what is straight between them: the edge of a box stands out of the cloth by up
+  to 4 mm with 2 cm between particles, a rod 1 cm thick shows through, and a tip 2 cm thick pokes through a sheet. Finer particles
+  help. To keep points of the triangles off the skin as well was tried: the skin's distances, known every 1 cm, are too coarse
+  for such thin shapes, and the cloth shook or was thrown off. It takes the avatar's own points and edges against the cloth.
+- Where two parts of the skin, or the skin and the floor, leave less than 1.2 cm between them, cloth keeps a quarter of that
+  room from each of them, and fabrics there are as thin as five layers need. Where the two parts go into each other there is no
+  room at all, and the layers share one place.
+- Cloth that starts in the avatar comes out with the speed it is brought out at, so on a ball or a rod it swings a little longer.
+- A body takes cloth along only where it keeps its shape and its new place comes as the `pose` of its `Collider`. Given as another
+  geometry, as a body that bends at a joint is, it does not say which point of its skin went where: the cloth is kept out of it and
+  slips on it, by up to 1 cm on an arm that is lifted by 15.
+- Two ends of a stitch that have met stay two where becoming one would put cloth through cloth. The thread between them goes on
+  pulling, and cloth beside it can tremble by some cm a second without end: 1 of 12 sleeves pushed up an arm did.
+- Cloth that lies still can move to and fro by up to a hundredth of a millimetre from step to step and go nowhere: as exact as
+  the solve of the lengths is (`SolverSettings::lengthTolerance`).
+- A sleeve whose two edges start exactly beside each other, on another sleeve, has a slow start with fine cloth: its second step takes
+  1 second with particles 1 cm apart, most of it for the cloth's stretch, and 4 seconds with 0.5 cm.
+- Cloth that flies at cloth at 4 m a second hands on all but 1 or 2 % of what it had; the rest is lost where its way is cut short so that
+  it does not go through.
+- Cloth that turns freely slows down by itself: once round in 1.3 s, it turns 16 % more slowly after 2 s. The time steps take it,
+  more the faster it turns. Cloth that hangs or is worn hardly turns.
+  Two sheets that collide at 6 m/s while they turn keep 46 % of their turning.
+- A seam that shuts can make the cloth begin to turn as a whole, most where its two edges lie askew or one side is far stiffer.
+  A thread holds its ends back across it with the pull it has as a part of a step begins, and by the end of the part that pull is
+  nearly gone. Held by what is left, two sheets in empty space make 3 in 1000 of that turning. But then gathers go on moving for
+  seconds, and tucks of limp heavy cloth do not shut. Time steps 16 times as fine nearly end it too.
+- A loop of cotton, 40 cm round, that is dropped on the floor crumples as it lands and stays so, its halves 7 to 19 mm apart. Its shape
+  of least energy is flat, 1 mm apart and 19.1 cm wide, and laid so it stays so. Time steps 4 to 64 times as fine crumple it as well.
+- A tuck over a seam waits until that seam is shut. Where something holds the seam open for good, the tuck stays open too.
+- Where a particle flies faster than about 30 m a second away from those beside it, the next one to three steps take seconds each:
+  cloth near cloth is looked for as far as it flies.
+- Cloth that begins through other cloth or through itself is brought apart. Where its sides were right before, as in cloth that is being
+  sewn, it goes back to them; cloth that was laid crossed comes back from the side that less of it is on. What that leaves out:
+  - Cloth that is held so that it cannot come apart is pulled for a second and then held where it is, at rest. It is tried again when it
+    moves again after it lay still, when it is taken in hand, pinned or sewn, and when the scene is another. Each crossing by itself.
+  - Of cloth that is laid crossed the right side is told from the cloth beside the crossing alone. Two sheets that stand half through each
+    other come apart to either side, and a jacket that is more than half under its shirt would end under it: the order of garments is
+    not asked, and neither is which part of a sheet is pinned. Cloth that is laid anew, or whose pattern is changed while it is
+    crossed, is such cloth again.
+  - Each crossing goes one straight way. Cloth that is wound round other cloth comes apart only as far as such ways undo it.
+  - A rolled up edge can come free crumpled, and friction can then hold it so: 1 of about 20 tries.
+  - Cloth that weighs hundreds of times what cloth weighs is drawn through other cloth beside a crossing, and crosses it in more places.
 
 ## FAB: fabrics
 
 - A fabric stretches in proportion to the pull, however far: a real one gets
-  stiffer the further it is stretched or sheared, and stops.
+  stiffer the further it is stretched, and stops. Sheared, every fabric locks at 40
+  degrees; real weaves do at 30 to 60, and a knit hardly does.
 - On the bias cloth gives less than its number says: a strip of a fabric of 4 %
   gets 2.7 % longer at 1 and at 2 cm between particles. Along the warp and the
   weft it is as measured.
-- Cloth does not stretch while the seams of its garment are being sewn, only once they are closed.
 - The ready fabrics' stretch along warp and weft is an estimate, and so is Silk
   Satin's on the bias; the others' bias stretch is near a measured one.
-- Across a seam cloth has one stiffness, halfway between its warp's and its weft's. A real fabric also gets
-  easier to bend once it has folded; here its stiffness stays the same.
+- A real fabric gets easier to bend once it has folded; here its stiffness stays the same.
 - The ready fabrics' damping is an estimate. It slows bending alone, not
   stretching, and not the fold of a seam. A real fabric also keeps a little of a
   bend for good; here it goes back all the way.
@@ -760,7 +841,7 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
 - A frozen panel does not give way: cloth that goes through it when it is
   frozen stays so until something is sewn. A garment sewn over a frozen one that
   it starts partly through comes out of it.
-- Two frozen panels are not drawn together by the seam between them, and cloth
+- Two frozen panels are not drawn together by the seam between them (it is red in 3D), and cloth
   through cloth between them stays. Unfreeze one of them.
 - A frozen panel cannot be pulled. Moving it on the table or with Move in 3D
   carries it, as a deactivated one.
@@ -818,8 +899,7 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   with the file, and after an undo or redo to a state where the panel has no
   cloth it starts flat when mended. A wrap changed while the panel has no cloth
   is not bent into the waiting drape.
-- Hiding, deactivating or freezing is not an undo step; a panel or seam deleted and
-  brought back by undo is shown and active.
+- Hiding is not an undo step; a panel or seam deleted and brought back by undo is shown.
   A panel activated again where cloth has moved into it is pushed apart from it
   at once, which can jolt.
 

@@ -1,14 +1,12 @@
 twintailor_library(session
     SOURCES
         src/Autosave.cpp
-        src/AvatarBody.cpp
-        src/ClothMesher.cpp
+        src/ClothHistory.cpp
         src/CornerCommands.cpp
         src/CrashDump.cpp
         src/CrashReport.cpp
         src/Drafting.cpp
         src/Drags.cpp
-        src/Drapes.cpp
         src/DrawingCommands.cpp
         src/Editor.cpp
         src/FrameTimes.cpp
@@ -26,7 +24,7 @@ twintailor_library(session
         src/SeamCommands.cpp
         src/Session.cpp
         src/SettingCommands.cpp
-        src/Simulation.cpp
+        src/SimulationController.cpp
         src/Symmetry.cpp
         src/TableGizmo.cpp
         src/TableCorners.cpp

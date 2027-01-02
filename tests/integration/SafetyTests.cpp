@@ -37,10 +37,10 @@
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/SettingCommands.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/ClothNews.h"
 #include "twintailor/session/Threading.h"
 #include "twintailor/sim/AvatarImport.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Export.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
@@ -195,7 +195,7 @@ TEST_CASE("a body that cannot be worked out is said once; the cloth waits, and t
     // side by side need less.
     const NoMemoryElsewhere failing(std::size_t{1} << 20U);
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     const std::optional<std::string> news = told(session);
     EXPECT((says(news, "avatar could not be made ready") && says(news, std::bad_alloc().what())), "told, and why");
     EXPECT((!session.update() && !session.update()), "once");
@@ -222,7 +222,7 @@ TEST_CASE("a mesh that cannot be made is said once; the one before stays, and th
         REQUIRE(done());
     };
     frames([&] { return session.meshesMade() == 1; });
-    const std::shared_ptr<const sim::ClothMesh> before = session.mesh();
+    const std::shared_ptr<const ClothMesh> before = session.mesh();
     {
         const NoMemoryElsewhere failing;
         REQUIRE(tests::change(session, [&](Document& doc) { doc.set(start.width, Expr(90)); }));
@@ -250,7 +250,7 @@ TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth
     REQUIRE(session.meshesMade() == 1);
     {
         const NoMemoryElsewhere failing;
-        session.simulate(true);
+        session.play();
         const std::optional<std::string> news = told(session);
         EXPECT((says(news, "simulation stopped") && says(news, std::bad_alloc().what())), "told, and why");
         EXPECT((!session.clothShown() && !session.simulating()), "the cloth is gone");
@@ -258,12 +258,12 @@ TEST_CASE("an error on the cloth's thread drops the cloth and is said; the cloth
             EXPECT((!session.update()), "said once");
         }
     }
-    session.simulate(true);
-    for (int frame = 0; frame < 1000 && (!session.clothShown() || session.cloth().time <= 0.0); ++frame) {
+    session.play();
+    for (int frame = 0; frame < 1000 && (!session.clothShown() || session.cloth().state->time <= 0.0); ++frame) {
         EXPECT((!session.update()), "nothing more to tell");
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
-    EXPECT((session.clothShown() && session.cloth().time > 0.0), "and runs again");
+    EXPECT((session.clothShown() && session.cloth().state->time > 0.0), "and runs again");
 }
 
 TEST_CASE("a recovery copy that runs out of memory is a copy that could not be written") {
@@ -348,7 +348,7 @@ TEST_CASE("an error on the cloth's thread whose words cannot be kept is still sa
     }
     REQUIRE(session.meshesMade() == 1);
     const NoMemoryElsewhere failing(32, true);
-    session.simulate(true);
+    session.play();
     const std::optional<std::string> news = told(session);
     EXPECT((says(news, "simulation stopped") && says(news, "out of memory")), "told, in words that take no memory");
     EXPECT((!session.clothShown() && !session.simulating()), "the cloth is gone");
@@ -356,9 +356,9 @@ TEST_CASE("an error on the cloth's thread whose words cannot be kept is still sa
 
 TEST_CASE("a cloth that failed before a restore reached it is still told of") {
     const Square start;
-    const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(start.doc, evaluate(start.doc)));
-    const sim::Placement at = sim::arranged(start.doc, *mesh);
-    Simulation simulation(Threading::OwnThread);
+    const auto mesh = std::make_shared<const ClothMesh>(sim::meshOf(start.doc, evaluate(start.doc)));
+    const Placement at = sim::arranged(start.doc, *mesh);
+    SimulationController simulation(Threading::OwnThread);
     ClothNews news;
     {
         const NoMemoryElsewhere failing;
@@ -474,12 +474,12 @@ TEST_CASE("a pattern that runs out of memory while it is opened keeps the one th
     Square other;
     other.doc.set(other.width, Expr(70));
     Session session(start.doc, Threading::OneStepPerAdvance);
-    session.simulate(true);
+    session.play();
     for (int frame = 0; frame < 5; ++frame) {
         session.update();
     }
     REQUIRE(session.clothShown());
-    const double time = session.cloth().time;
+    const double time = session.cloth().state->time;
     Document next = other.doc;  // copied while there is memory
     bool opened = true;
     {
@@ -489,7 +489,7 @@ TEST_CASE("a pattern that runs out of memory while it is opened keeps the one th
     }
     EXPECT((!opened), "it says that it was not opened");
     EXPECT((*asNumber(session.document().get(start.width).value) == 100.0), "the pattern is the one that was open");
-    EXPECT((session.clothShown() && session.cloth().time == time), "and its cloth hangs as it did");
+    EXPECT((session.clothShown() && session.cloth().state->time == time), "and its cloth hangs as it did");
 }
 
 // #193
@@ -544,7 +544,7 @@ TEST_CASE("running out of memory while a panel is meshed is told as that, not as
         {
             const MemoryFailsAt memory(after);
             try {
-                const sim::ClothMesh mesh = sim::meshOf(start.doc, shapes);
+                const ClothMesh mesh = sim::meshOf(start.doc, shapes);
                 reached = MemoryFailsAt::failed();
                 if (reached && !mesh.panels.empty()) {
                     problem.swap(const_cast<std::string&>(mesh.panels[0].problem));  // NOLINT: takes no memory
@@ -590,12 +590,12 @@ TEST_CASE("cloth that falls over a body asks for no more memory each time more o
     const Square square(60);
     const std::shared_ptr<const Avatar> worn = body();
     const sim::Body on = sim::bodyFrom(worn->surface);
-    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
-    sim::Placement start(1);
+    const ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    Placement start(1);
     for (const Vec2 at : mesh.panels[0].points) {
         start[0].push_back({at.x - 30.0, 152.0, at.y - 30.0});
     }
-    sim::Cloth cloth(mesh, start, {.collidesWithItself = false});  // the lists of cloth near cloth grow too, as it folds
+    sim::Simulator cloth(mesh, start, {.collidesWithItself = false});  // the lists of cloth near cloth grow too, as it folds
     for (int step = 0; step < 10; ++step) {
         cloth.step(on);
     }
@@ -610,12 +610,12 @@ TEST_CASE("cloth that falls over a body asks for no more memory each time more o
 
 TEST_CASE("cloth that falls into a heap asks for no memory after its first step, though it folds more and more") {
     const Square square(60);
-    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
-    sim::Placement start(1);
+    const ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    Placement start(1);
     for (const Vec2 at : mesh.panels[0].points) {
         start[0].push_back({at.x - 30.0, at.y + 1.0, 0.01 * at.x});  // upright
     }
-    sim::Cloth cloth(mesh, start);
+    sim::Simulator cloth(mesh, start);
     cloth.step(sim::Body{});
     const long before = askedByAll;
     for (int step = 0; step < 120; ++step) {
@@ -629,14 +629,14 @@ TEST_CASE("cloth that falls into a heap asks for no memory after its first step,
 TEST_CASE(
     "two cloths worked on at once, so that the workers are busy with the other's, start no threads of their own: they ask for no memory in a step") {
     const Square square(60);
-    const sim::ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
-    sim::Placement start(1);
+    const ClothMesh mesh = sim::meshOf(square.doc, evaluate(square.doc));
+    Placement start(1);
     for (const Vec2 at : mesh.panels[0].points) {
         start[0].push_back({at.x - 30.0, 152.0, at.y - 30.0});
     }
-    std::array<sim::Cloth, 2> cloths{sim::Cloth(mesh, start), sim::Cloth(mesh, start)};
+    std::array<sim::Simulator, 2> cloths{sim::Simulator(mesh, start), sim::Simulator(mesh, start)};
     const auto bothGo = [&](int steps) {
-        const auto go = [&, steps](sim::Cloth& cloth) {
+        const auto go = [&, steps](sim::Simulator& cloth) {
             const sim::Body nothing;
             for (int step = 0; step < steps; ++step) {
                 cloth.step(nothing);
@@ -660,8 +660,8 @@ TEST_CASE("cloth finer than the search for cloth nearby looks far soon asks for 
         doc.add(panel, Rect{.width = 20_cm, .height = 25_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {at, 20.0 + at, at}, .tilt = 80.0 + at});
     }
-    const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc), {.particleDistance = 0.9_cm});
-    sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
+    const ClothMesh mesh = sim::meshOf(doc, evaluate(doc), {.particleDistance = 0.9_cm});
+    sim::Simulator cloth(mesh, sim::arranged(doc, mesh));
     const auto asksIn = [&](int steps) {
         const long before = askedByAll;
         for (int step = 0; step < steps; ++step) {
@@ -795,7 +795,7 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves") {
     Session& session = band.session;
     band.waist(90);
     band.frame();
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 20; ++i) {
         band.frame();
     }
@@ -805,21 +805,21 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves") {
     band.frame();
     REQUIRE(band.copiedState().drape);
     const double atChange = band.copiedState().drape->time;
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 10; ++i) {
         band.frame();
     }
     EXPECT((band.copiedState().drape->time == atChange),
            "a change while it plays is copied, with the cloth of that moment; played on, the copy waits");
 
-    session.simulate(false);
+    session.pause();
     band.frame();
     band.frame();
-    const double paused = session.cloth().time;
+    const double paused = session.cloth().state->time;
     EXPECT((paused > atChange && band.copiedState().drape->time == paused), "paused, the cloth is copied");
 
     const Edit pull = session.begin();
-    REQUIRE(session.preview(pull, PullCloth{band.start.panel, 0, session.cloth().positions.front()[0] + Vec3{0, 0, 10}}));
+    REQUIRE(session.preview(pull, PullCloth{band.start.panel, 0, session.cloth().state->positions.front()[0] + Vec3{0, 0, 10}}));
     for (int i = 0; i < 10; ++i) {
         band.frame();
     }
@@ -827,7 +827,7 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves") {
     session.commit(pull);
     band.frame();
     band.frame();
-    EXPECT((session.cloth().time > paused && band.copiedState().drape->time == session.cloth().time), "let go, it is");
+    EXPECT((session.cloth().state->time > paused && band.copiedState().drape->time == session.cloth().state->time), "let go, it is");
 
     REQUIRE(session.run(ResetCloth{}));
     band.frame();
@@ -843,14 +843,14 @@ TEST_CASE("the cloth is copied when it rests while it plays") {
     Session& session = band.session;
     band.waist(90);
     band.frame();
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 1200 && !session.cloth().resting; ++i) {
         band.frame();
     }
     REQUIRE(session.cloth().resting);
     band.frame();
     band.frame();
-    EXPECT((session.simulating() && band.copiedState().drape && band.copiedState().drape->time == session.cloth().time),
+    EXPECT((session.simulating() && band.copiedState().drape && band.copiedState().drape->time == session.cloth().state->time),
            "still playing, the cloth at rest is copied");
 }
 
@@ -1095,14 +1095,14 @@ TEST_CASE("the session notes what is done before it is done, a drag once, and no
     REQUIRE(session.preview(given, MovePanels{{panel}, {3.0, 0.0}}));
     session.cancel(given);
     REQUIRE((session.undo() && session.redo()));
-    session.simulate(true);
-    session.simulate(true);
+    session.play();
+    session.play();
     session.update();
     const Edit pull = session.begin();
-    const Vec3 up = session.cloth().positions.front()[0] + Vec3{0, 0, 5};
+    const Vec3 up = session.cloth().state->positions.front()[0] + Vec3{0, 0, 5};
     REQUIRE((session.preview(pull, PullCloth{panel, 0, up}) && session.preview(pull, PullCloth{panel, 0, up})));
     session.commit(pull);
-    session.simulate(false);
+    session.pause();
     session.setPanelShown(panel, false);
     session.setPanelShown(panel, false);
     session.setPanelActive(panel, false);
@@ -1215,8 +1215,8 @@ TEST_CASE("what opens of the damaged trousers evaluates and meshes",
             ++opened;
             const Result shapes = evaluate(scene->document);
             // Coarse, so that the thousands of them take seconds.
-            const sim::ClothMesh cloth = sim::meshOf(scene->document, shapes, {.particleDistance = coarsestParticleDistance});
-            for (const sim::PanelMesh& panel : cloth.panels) {
+            const ClothMesh cloth = sim::meshOf(scene->document, shapes, {.particleDistance = coarsestParticleDistance});
+            for (const PanelMesh& panel : cloth.panels) {
                 CHECK((panel.problem.empty() == !panel.triangles.empty()));
                 if (!panel.triangles.empty()) {
                     ++meshed;
@@ -1231,8 +1231,8 @@ TEST_CASE("cloth that is worn asks for no memory from step to step",
           "[slow]") {
     for (const int sample : {11, 15}) {  // pleats, and garments over each other
         const Document doc = samples()[static_cast<std::size_t>(sample - 1)].build();
-        const sim::ClothMesh mesh = sim::meshOf(doc, evaluate(doc));
-        sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
+        const ClothMesh mesh = sim::meshOf(doc, evaluate(doc));
+        sim::Simulator cloth(mesh, sim::arranged(doc, mesh));
         for (int step = 0; step < 120; ++step) {
             cloth.step(project::avatar());
         }

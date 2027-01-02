@@ -17,6 +17,7 @@
 #include "Arranging.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/sim/Normals.h"
 
 namespace twintailor::sim {
@@ -75,9 +76,9 @@ struct Row {
     double middle = 0.0, width = 0.0;
 };
 
-constexpr double rowEvery = 0.5;  // cm between the heights a panel is measured at
-constexpr double gentle = 1.0;    // cm of width for each cm of height: the most a panel that tapers gently changes by
-constexpr double forgiven = 1.0;  // cm of width by which a short stretch may change faster, as at a notch
+constexpr double rowEvery = 0.5_cm;  // between the heights a panel is measured at
+constexpr double gentle = 1.0;       // cm of width for each cm of height: the most a panel that tapers gently changes by
+constexpr double forgiven = 1.0_cm;  // a short stretch may change its width by this much faster, as at a notch
 
 // How wide a panel that tapers gently is, from its lowest point to its highest,
 // for bending each height about a radius of its own. A panel whose width changes
@@ -270,7 +271,7 @@ std::optional<Fan> fanAbout(const PanelMesh& flat,
 // a few hundredths of a centimetre, so the centre is taken where two sides meet, which is exact, and found from
 // an arc only when there are no two.
 std::optional<Fan> ringOf(const PanelMesh& flat) {
-    constexpr double near = 0.05;  // cm
+    constexpr double near = 0.05_cm;
     const auto at = [&](uint32_t i) { return flat.points[i]; };
     std::vector<std::pair<Vec2, Vec2>> sides;
     std::vector<const EdgeParticles*> arcs;
@@ -690,7 +691,7 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in,
         fan = fanOf(flat);
     }
     if (creased) {
-        constexpr double pressedFrom = 160.0;  // degrees: a fold turned this far lays the cloth over itself
+        constexpr double pressedFrom = 160.0_deg;  // a fold turned this far lays the cloth over itself
         const bool right = std::ranges::all_of(flat.creases, [](const CreaseLine& crease) {
             return !crease.across || std::max(std::abs(crease.angle), std::abs(crease.endAngle)) >= pressedFrom;
         });
@@ -1014,27 +1015,22 @@ void movedOut(std::vector<Vec3>& at,
 // Every panel moved out from the body until it lies outside the cloth of every lower wear order, each
 // particle as far as it needs (movedOut), and the panels of one wear order are moved as the panels under
 // them are.
-void wornOverLowerOrders(const Document& doc,
-                         const ClothMesh& cloth,
+void wornOverLowerOrders(std::span<const PanelMesh* const> panels,
+                         std::span<const Stitch> stitches,
+                         std::span<const int> orders,
                          Placement& placement) {
-    std::vector<int> orders(cloth.panels.size(), 0);
-    for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
-        if (doc.contains(cloth.panels[i].panel)) {
-            orders[i] = doc.get(cloth.panels[i].panel).wearOrder;
-        }
-    }
-    std::vector<int> outer = orders;
+    std::vector<int> outer(orders.begin(), orders.end());
     std::ranges::sort(outer);
     outer.erase(std::ranges::unique(outer).begin(), outer.end());
     for (std::size_t o = 1; o < outer.size(); ++o) {
         const int order = outer[o];
-        const std::vector<std::vector<Vec3>> facing = clothNormals(cloth, placement);
+        const std::vector<std::vector<Vec3>> facing = clothNormals(panels, stitches, {placement.begin(), placement.end()});
         Underneath underneath(5.0_cm);
-        for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
+        for (std::size_t i = 0; i < panels.size(); ++i) {
             if (orders[i] >= order || facing[i].size() != placement[i].size()) {
                 continue;
             }
-            const PanelMesh& mesh = cloth.panels[i];
+            const PanelMesh& mesh = *panels[i];
             for (std::size_t k = 0; k < placement[i].size(); ++k) {
                 // The way out of the cloth: its front, or its back where that faces away from the body. Cloth
                 // lying level faces up.
@@ -1047,9 +1043,9 @@ void wornOverLowerOrders(const Document& doc,
         if (underneath.empty()) {
             continue;
         }
-        for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
+        for (std::size_t i = 0; i < panels.size(); ++i) {
             if (orders[i] == order && !placement[i].empty()) {
-                movedOut(placement[i], cloth.panels[i], underneath);
+                movedOut(placement[i], *panels[i], underneath);
             }
         }
     }
@@ -1059,12 +1055,27 @@ void wornOverLowerOrders(const Document& doc,
 
 Placement arranged(const Document& doc,
                    const ClothMesh& cloth) {
-    Placement placement;
-    placement.reserve(cloth.panels.size());
+    std::vector<const PanelMesh*> panels;
+    std::vector<Arrangement> arrangements;
+    std::vector<int> orders;
     for (const PanelMesh& mesh : cloth.panels) {
-        placement.push_back(arrangedPanel(arrangementOf(doc, mesh), mesh));
+        panels.push_back(&mesh);
+        arrangements.push_back(arrangementOf(doc, mesh));
+        orders.push_back(doc.contains(mesh.panel) ? doc.get(mesh.panel).wearOrder : 0);
     }
-    wornOverLowerOrders(doc, cloth, placement);
+    return arranged(panels, arrangements, orders, cloth.stitches);
+}
+
+Placement arranged(std::span<const PanelMesh* const> panels,
+                   std::span<const Arrangement> arrangements,
+                   std::span<const int> wearOrders,
+                   std::span<const Stitch> stitches) {
+    Placement placement;
+    placement.reserve(panels.size());
+    for (std::size_t i = 0; i < panels.size(); ++i) {
+        placement.push_back(arrangedPanel(arrangements[i], *panels[i]));
+    }
+    wornOverLowerOrders(panels, stitches, wearOrders, placement);
     return placement;
 }
 

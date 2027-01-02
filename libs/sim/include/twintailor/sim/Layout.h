@@ -1,29 +1,29 @@
 #pragma once
 // Where each cloth particle is in space.
 //
-//   sim::ClothMesh cloth = sim::meshOf(doc, shapes);
-//   sim::Placement placed = sim::arranged(doc, cloth);
+//   ClothMesh cloth = sim::meshOf(doc, shapes);
+//   Placement placed = sim::arranged(doc, cloth);
 //   placed[i][k]      // particle k of cloth.panels[i]
 //
 // A Placement runs parallel to ClothMesh::panels: one list of positions per
 // panel, one position per point. It is what the 3D view draws and what the
 // simulation starts from.
 
+#include <span>
 #include <vector>
 
+#include "twintailor/core/ClothMesh.h"
+#include "twintailor/core/ClothSnapshot.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Math.h"
 
 namespace twintailor {
+struct ClothMesh;
+struct PanelMesh;
 struct Pattern;
 }  // namespace twintailor
 
 namespace twintailor::sim {
-
-struct ClothMesh;
-struct PanelMesh;
-
-using Placement = std::vector<std::vector<Vec3>>;
 
 // How far in front of the body a panel stands until it has been arranged.
 inline constexpr double unarrangedDistance = 45.0_cm;
@@ -81,7 +81,7 @@ Arrangement mirrored(const Arrangement& arrangement);
 // A whole draped panel carried through space, as when its arrangement is
 // changed while it hangs: turned about where its anchor stood, then taken to
 // where the anchor stands now. Its drape is kept. A motion cannot bend, so a
-// new wrap is not part of it: Cloth::continued sees to that.
+// new wrap is not part of it: Simulator::setModel sees to that.
 //
 //   const sim::Motion motion{.before = was, .after = now};
 //   Vec3 there = motion(here);
@@ -132,8 +132,13 @@ struct Moved {
 // so the cloth beside goes with them and its shape is kept nearly; none is
 // longer than 15 cm and the gap. Its Arrangement stays as it is.
 //
-// Panels arranged in exactly one place are left in it here: Cloth starts them a layer apart.
+// Panels arranged in exactly one place are left in it here: the Simulator starts them a layer apart.
 Placement arranged(const Document& doc,
                    const ClothMesh& cloth);
+// The same of panels that are not held in one ClothMesh, each with its arrangement and wear order.
+Placement arranged(std::span<const PanelMesh* const> panels,
+                   std::span<const Arrangement> arrangements,
+                   std::span<const int> wearOrders,
+                   std::span<const Stitch> stitches);
 
 }  // namespace twintailor::sim

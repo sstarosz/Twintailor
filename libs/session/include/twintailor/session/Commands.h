@@ -7,7 +7,6 @@
 #include <variant>
 
 #include "twintailor/session/ChangeRules.h"
-#include "twintailor/session/ClothCommands.h"
 #include "twintailor/session/CornerCommands.h"
 #include "twintailor/session/DrawingCommands.h"
 #include "twintailor/session/LayerCommands.h"
@@ -27,9 +26,10 @@ using DocumentCommand =
                  AddPanel, CurveEdge, MoveCurveHandle, AddCorner, AddDart, AddLine, MoveLineEnd, BendLine, ArcEdge, FoldLine, CutPanel,
                  SplitPanel, AddMirror, AddPleats, AddLayer, RemoveLayer, SwitchLayer, RenameLayer, MoveLayer, SetReference, SetCutSide,
                  SetPointMeasure, SetPleatKind, SetDartLegs, SetMirrorLast, SetInstance, BakePanel, AddSeam, SetSeam, SwitchSeam, FoldSeam,
-                 RemoveSeam, SewInstances, RenamePanel, SetConstruction, SetParticleDistance, SetWearOrder, AddFabric, RenameFabric,
-                 RemoveFabric, SetPanelFabric, SetGrain, ColourFabric, SetFabricNumber, AddParameter, RenameParameter, RemoveParameter,
-                 SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement, EaseMeasurement, RemoveMeasurement>;
+                 RemoveSeam, SewInstances, RenamePanel, SetConstruction, SetParticleDistance, SetWearOrder, SetSimulationMode, HideBody,
+                 ShowBody, SetGround, AddFabric, RenameFabric, RemoveFabric, SetPanelFabric, SetGrain, ColourFabric, SetFabricNumber,
+                 AddParameter, RenameParameter, RemoveParameter, SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement,
+                 EaseMeasurement, RemoveMeasurement>;
 
 template <class C>
 concept DocumentChange = isAlternative<C, DocumentCommand>;

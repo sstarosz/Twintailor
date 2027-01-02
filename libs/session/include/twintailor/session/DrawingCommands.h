@@ -10,6 +10,7 @@
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/core/Operations.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/session/ChangeRules.h"
 
 namespace twintailor {
@@ -105,10 +106,10 @@ struct AddDart {
 
     PanelId panel;
     EdgePoint at;
-    double fromEdge = 0.0;  // cm
-    double depth = 10.0;    // cm, of a dart inside the panel
-    double tail = 8.0;      // cm
-    double lean = 0.0;      // degrees from square to the edge, towards its end as the edge is shown
+    double fromEdge = 0.0_cm;
+    double depth = 10.0_cm;  // of a dart inside the panel
+    double tail = 8.0_cm;
+    double lean = 0.0_deg;  // from square to the edge, towards its end as the edge is shown
 
     struct Done {
         OpRef<Dart> dart;
@@ -156,11 +157,11 @@ void unsewDart(Document& doc,
 // is half way between its tips. Drawn under 1 cm long it is as one clicked.
 struct DartFoot {
     OutlinePoint foot{};
-    double fromEdge = 0.0;  // cm, to its widest place
-    double depth = 10.0;    // cm
-    double tail = 8.0;      // cm
-    double lean = 0.0;      // degrees
-    Vec2 widest{};          // the middle of its widest place, in the pattern's coordinates
+    double fromEdge = 0.0_cm;  // to its widest place
+    double depth = 10.0_cm;
+    double tail = 8.0_cm;
+    double lean = 0.0_deg;
+    Vec2 widest{};  // the middle of its widest place, in the pattern's coordinates
 };
 std::optional<DartFoot> dartFootFor(const Pattern& pattern,
                                     Vec2 inside,

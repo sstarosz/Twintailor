@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/cloth/SimulationWorld.h"
 
 namespace twintailor::session {
 
@@ -52,17 +52,16 @@ public:
     Times of(View view) const;
     Times of(Work work) const;
 
-    // The cloth has taken `count` steps (ClothNews::steps), the latest of which took `step`, of the cloth
-    // numbered `cloth` (ClothNews::cloth). A count already told of is passed by: the window looks at the
-    // news more often than the cloth steps. A count of 0 is news before any step, and is passed by too.
+    // The cloth has taken `count` steps (SimulationSnapshot::steps), the latest of which was `step`, of the cloth
+    // numbered `cloth` (SimulationSnapshot::generation). A count already told of is passed by: the window looks more
+    // often than the cloth steps. A count of 0 is before any step, and is passed by too.
     void stepped(std::uint64_t count,
-                 const sim::StepTimes& step,
+                 const cloth::Diagnostics& step,
                  std::uint64_t cloth);
-    Times of(sim::StepPart part) const;
-    Times of(const sim::StepGroup& group) const;  // all its parts together
-    Times ofSteps() const;                        // whole steps
+    Times of(cloth::StepPart part) const;
+    Times ofSteps() const;  // whole steps
     // The kept steps, oldest first.
-    std::vector<sim::StepTimes> steps() const;
+    std::vector<cloth::Diagnostics> steps() const;
     // Where in steps() a cloth starts that is not the one of the step before: another sample, the cloth
     // dropped and draped again, or carried over an edit of the pattern.
     std::vector<std::size_t> clothStarts() const;
@@ -73,9 +72,14 @@ public:
     struct Cloth {
         double stepMilliseconds = 0.0;  // the latest step
         std::size_t particles = 0;
+        double seconds = 0.0;     // of the cloth's own time
+        std::uint64_t steps = 0;  // taken since the program started
         bool running = false;
         bool sewing = false;
     };
+    // What a step looked at, in words: "1,824 particles, lengths solved 8 times (2 panels × 4 small steps) with 1,336
+    // iterations each on average, 7 of them stopped at the limit".
+    static std::string looked(const cloth::Diagnostics& step);
     // One line for the status bar, every number with its unit: the frames of
     // each view, the work of a frame, and the cloth if there is one.
     std::string text(const std::optional<Cloth>& cloth) const;
@@ -99,7 +103,7 @@ private:
     std::array<Latest, 2> m_frames;
     std::array<std::optional<double>, 2> m_lastShown;
     std::array<Latest, 4> m_work;
-    std::array<sim::StepTimes, keptSteps> m_steps{};
+    std::array<cloth::Diagnostics, keptSteps> m_steps{};
     std::array<std::uint64_t, keptSteps> m_clothOf{};  // of each of m_steps, the cloth it was a step of
     std::size_t m_stepCount = 0;                       // how many of m_steps are kept
     std::size_t m_nextStep = 0;

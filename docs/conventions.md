@@ -12,7 +12,11 @@ with the reason stands above that one line.
 - `[[nodiscard]]` where dropping the result is a mistake: what the caller now owns or must end (`Edit`), and a problem that would
   go unseen. Not on every function that reads.
 - Few verbs, each doing one thing. Implementation is hidden in `src/` or in the `.cpp`.
+- No `bool` parameter that chooses what a function does: `play()` and `pause()`, not `run(bool)`.
 - Errors a caller must handle are `std::expected<T, std::string>`. `std::optional` and small structs, not out-parameters.
+  Where one cannot be avoided, its name ends with `Out` (`pushesOut`).
+- No pimpl, and no class that only wraps another. Members are plain values, and a constructor does not configure: what a verb
+  needs to know is handed to it.
 - A `std::variant` or a table, not inheritance, where one will do.
 - No global or hidden state and no macros but the tests' `EXPECT`, `EXPECT_NEAR` and `EXPECT_THROWS`.
 - What does not change is `const`; a constant is `constexpr`, and so is a function that can run while compiling and whose body is
@@ -25,7 +29,9 @@ with the reason stands above that one line.
 
 ## Names
 
-- Names are plain words for what a thing is (`shownMesh`, `clothSpot`, `sewingNow`), not abbreviations or pattern names.
+- Names are plain words for what a thing is (`shownCloth`, `clothSpot`, `sewingNow`), not abbreviations or pattern names.
+- A field that needs a comment to say what it is has the wrong name. One concept has one name everywhere: `leastClothDistance`, not `gap` here and
+  `fromBody` there.
 
 ## Files
 
@@ -74,11 +80,14 @@ Older code has more comments. They are brought in line when the code around them
   on Linux alone until the pull request is merged.
 - A test that takes 10 seconds or more on CI is tagged `[slow]`, which adds `-slow` to its label.
 - A test depends on no other test and on no folder another one uses: they run side by side.
+- A right answer of the rating that no equation gives is worked out without the solver by a Python file in
+  `tests/rating/answers/`, one for a test, which the test names. They need numpy and scipy; nothing else in the project does.
 
 ## Units, axes and colours
 
-- Lengths in cm, angles in degrees, with the literals `_cm`, `_mm`, `_deg`.
+- Lengths in cm, angles in degrees, with the literals of `Units.h` (`0.3_cm`, `20_deg`, `0.1_s`): a number's unit is in the
+  code, not in a comment.
 - Outlines run counter-clockwise; an edge's start and end follow the outline.
-- In space y is up, the floor is y = 0 (`Body::floor`, or `sim::noGround`) and the body faces +z.
+- In space y is up, the avatar stands on y = 0 and faces +z.
 - Colours with [a meaning](requirements.md#the-window-and-the-table) are in `Theme.h` and `libs/render`.
 - The 3D view works in picture pixels (`SpaceView::pixelScale`); Qt scales the widgets.

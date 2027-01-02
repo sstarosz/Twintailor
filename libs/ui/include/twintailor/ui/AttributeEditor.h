@@ -8,10 +8,11 @@
 #include <variant>
 
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/session/Offers.h"
 #include "twintailor/session/SeamCommands.h"
 #include "twintailor/session/SettingCommands.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/session/SimulationController.h"
 
 class QCheckBox;
 class QComboBox;
@@ -25,10 +26,6 @@ class QVBoxLayout;
 namespace twintailor {
 struct Result;
 }  // namespace twintailor
-
-namespace twintailor::sim {
-struct OpenSeam;
-}  // namespace twintailor::sim
 
 namespace twintailor::session {
 enum class DragPhase : uint8_t;
@@ -47,7 +44,8 @@ public:
     ~AttributeEditor() override;
     // The simulation's settings as they stand: what its section shows.
     struct SimulationNow {
-        bool ground = true;
+        Ground ground;
+        session::SimulationSettings settings;
         friend bool operator==(const SimulationNow&,
                                const SimulationNow&) = default;
     };
@@ -63,7 +61,20 @@ public:
               const std::vector<SeamId>& seams = {},
               const std::optional<Settings>& settings = std::nullopt,
               const std::vector<PanelId>& others = {});
-    QCheckBox* groundBox() const { return m_ground; }        // for tests; hidden unless the simulation's settings are shown
+    // A number of session::SimulationSettings as "Advanced" shows it.
+    struct SimulationNumber {
+        const char* name;
+        const char* tip;
+        Unit unit;
+        Limits limits;
+        double (*of)(const session::SimulationSettings&);
+        void (*set)(session::SimulationSettings&,
+                    double);
+    };
+    static const std::array<SimulationNumber, 19>& simulationNumbers();
+    ValueField* simulationField(std::size_t number) const { return m_simulationFields[number]; }  // in simulationNumbers' order
+    QCheckBox* groundBox() const { return m_groundOn; }  // for tests; hidden unless the simulation's settings are shown
+    ValueField* groundHeight() const { return m_groundHeight; }
     ValueField* fabricField(FabricNumber::Of number) const;  // hidden unless a fabric's settings are shown
     QPushButton* frontColour() const { return m_front; }     // hidden as a fabric's numbers are
     QPushButton* backColour() const { return m_back; }
@@ -77,9 +88,9 @@ public:
                                const MeshCounts&) = default;
     };
     void showMesh(std::optional<MeshCounts> counts);
-    // The seams the cloth could not close, as it hangs now: each one's card
-    // says how far apart it is and what to do. Cheap to call every frame.
-    void showOpenSeams(const std::vector<sim::OpenSeam>& open);
+    // The seams that wait because both their sides are held or frozen: each one's card says how far apart it is and
+    // what to do.
+    void showWaitingSeams(const std::vector<cloth::WaitingSeam>& open);
     QString openShown(SeamId seam) const;  // why its card says it is left open; empty if it does not
 
     // The layers as shown, top first; and whether one shows its fields.
@@ -103,8 +114,15 @@ public:
     QString meshShown() const;  // the words under the distance, empty if none
 
 signals:
-    // The simulation's ground switched on or off.
-    void groundChosen(bool on);
+    // The ground switched on or off, and its height pulled or typed.
+    void groundChosen(twintailor::Ground ground);
+    void groundDragged(twintailor::Ground ground,
+                       twintailor::session::DragPhase phase);
+    void groundHeightTyped(const QString& text);
+    // A number of simulationNumbers typed (Advanced), and the way the lengths are solved chosen.
+    void simulationNumberTyped(std::size_t number,
+                               const QString& text);
+    void simulationSettingsChosen(twintailor::session::SimulationSettings settings);
     // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
     void panelFabricChosen(twintailor::PanelId panel,
                            std::optional<twintailor::FabricId> fabric);
@@ -272,8 +290,14 @@ private:
     QPushButton* m_front;
     QPushButton* m_back;
     QToolButton* m_backAsFront;
-    Fabric m_look;  // the one whose colours are shown
-    QCheckBox* m_ground;
+    Fabric m_look;    // the one whose colours are shown
+    Ground m_ground;  // as shown
+    QCheckBox* m_groundOn;
+    ValueField* m_groundHeight;
+    Section* m_advancedSection;                        // the simulation's settings that are not the garment's, closed until it is opened
+    session::SimulationSettings m_simulationSettings;  // as shown
+    std::array<ValueField*, 17> m_simulationFields{};
+    QComboBox* m_lengthPreconditioner;
     std::array<ValueField*, fabricNumbers.size()> m_fabricFields{};  // in the order of fabricNumbers
     ValueField* m_wearOrder;
     ValueLine* m_wearOrderLine = nullptr;
@@ -302,8 +326,8 @@ private:
         bool broken = false, uneven = false, off = false;
     };
     std::vector<SeamCard> m_seamCards;  // in the order of m_seams
-    std::vector<sim::OpenSeam> m_openSeams;
-    void sayOpenSeams();
+    std::vector<cloth::WaitingSeam> m_waitingSeams;
+    void sayWaitingSeams();
     void toggleSeam(SeamId seam);      // as a click on its card's top
     std::vector<SeamId> m_unfolded;    // seam cards the user opened; every other one is closed
     std::vector<ValueField*> m_space;  // in the order of session::SpaceField

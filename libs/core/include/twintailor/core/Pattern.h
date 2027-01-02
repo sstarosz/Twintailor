@@ -7,6 +7,7 @@
 
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor {
 
@@ -22,7 +23,7 @@ struct Vertex {
 struct Arc {
     Vec2 center;
     double radius = 0.0;
-    double sweep = 0.0;  // degrees; positive is counter-clockwise
+    double sweep = 0.0_deg;  // positive is counter-clockwise
     friend bool operator==(const Arc&,
                            const Arc&) = default;
 };

@@ -72,7 +72,7 @@ FrameTimes::Times FrameTimes::of(View view) const { return m_frames[indexOf(view
 FrameTimes::Times FrameTimes::of(Work work) const { return m_work[indexOf(work)].times(); }
 
 void FrameTimes::stepped(std::uint64_t count,
-                         const sim::StepTimes& step,
+                         const cloth::Diagnostics& step,
                          std::uint64_t cloth) {
     if (count == 0 || m_steppedCount == count) {
         return;  // no step yet, or one already told of
@@ -84,8 +84,8 @@ void FrameTimes::stepped(std::uint64_t count,
     m_stepCount = std::min(m_stepCount + 1, keptSteps);
 }
 
-std::vector<sim::StepTimes> FrameTimes::steps() const {
-    std::vector<sim::StepTimes> oldestFirst;
+std::vector<cloth::Diagnostics> FrameTimes::steps() const {
+    std::vector<cloth::Diagnostics> oldestFirst;
     oldestFirst.reserve(m_stepCount);
     const std::size_t first = (m_nextStep + keptSteps - m_stepCount) % keptSteps;
     for (std::size_t i = 0; i < m_stepCount; ++i) {
@@ -111,20 +111,11 @@ void FrameTimes::forget() {
     m_steppedCount = told;
 }
 
-FrameTimes::Times FrameTimes::of(sim::StepPart part) const {
+FrameTimes::Times FrameTimes::of(cloth::StepPart part) const {
     std::vector<double> times;
     times.reserve(m_stepCount);
     for (std::size_t i = 0; i < m_stepCount; ++i) {
-        times.push_back(m_steps[i].of(part));
-    }
-    return timesOf(times);
-}
-
-FrameTimes::Times FrameTimes::of(const sim::StepGroup& group) const {
-    std::vector<double> times;
-    times.reserve(m_stepCount);
-    for (std::size_t i = 0; i < m_stepCount; ++i) {
-        times.push_back(m_steps[i].of(group));
+        times.push_back(m_steps[i].milliseconds[static_cast<std::size_t>(part)]);
     }
     return timesOf(times);
 }
@@ -162,6 +153,22 @@ std::string FrameTimes::text(const std::optional<Cloth>& cloth) const {
     return line;
 }
 
+std::string FrameTimes::looked(const cloth::Diagnostics& step) {
+    const std::size_t each = step.lengthSolves > 0 ? static_cast<std::size_t>(step.lengthIterations / step.lengthSolves) : 0;
+    return std::format(
+        "{} particles, lengths solved {} times ({} cloths, each of panels that seams join, in {} small steps) with {} iterations each on average, {} of them "
+        "stopped at the limit and left a particle {:.4f} mm off at most, {} particles brought out of the floor or the avatar, {} held between two parts of the avatar; stitches: {} closing ({} of them met with cloth between them, {} with cloth between them that lies flat and is still to fold), {} waiting for cloth that is held, {} shut; cloth near cloth: {} triangles lie open and were not looked at, {} pairs measured, {} near ({} say what another says), {} to keep from going through each other, {} nearer than their fabrics need, the deepest by {:.2f} mm, a particle moved {:.2f} mm otherwise than the search foresaw at most, cloth near cloth was looked for again {} times in the step and {} parts were held to the search; cloth on cloth: {} contacts press with {:.0f} dyn together, {} began with the pressure they had, {} solves more for their pressure, {} small steps ended with it unsettled; cloth kept from going through cloth: {} particles had their way shortened by {} pairs, by {:.3f} mm at most and {:.3f} mm on average, {} pairs touch and could not be kept apart, {} pairs were near enough to be looked at, {} contacts pressed no more where they were held",
+        count(step.particles), step.lengthSolves, count(step.cloths), step.smallSteps, count(each), step.lengthSolvesAtLimit, step.farthestOffAtLimit * 10.0,
+        count(step.broughtOut), count(step.squeezed), count(step.stitchesClosing), count(step.stitchesWithClothBetween), count(step.foldsToBegin), count(step.stitchesWaiting), count(step.stitchesShut),
+        count(step.trianglesInOpenCloth), count(step.pairsMeasured), count(step.pairsNear), count(step.pairsThatSayTheSame), count(step.pairsToProtect), count(step.pairsTooNear), step.deepestInThickness * 10.0,
+        step.farthestFromForeseen * 10.0, step.searchesInParts, step.partsHeldToTheSearch,
+        count(step.contactsPressing), step.clothPressesOnCloth, count(step.contactsKnownAgain), step.solvesForPressure, step.partsWithPressureUnsettled,
+        count(step.shortened.particlesShortened), count(step.shortened.pairsThatHold), step.shortened.largestCut * 10.0,
+        step.shortened.particlesShortened > 0 ? step.shortened.cutOfAll / static_cast<double>(step.shortened.particlesShortened) * 10.0 : 0.0,
+        count(step.shortened.pairsThatTouch), count(step.shortened.pairsLookedAt),
+        count(step.pressuresLetGo));
+}
+
 std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {
     std::string lines = text(cloth) + "\n";
     const Times whole = ofSteps();
@@ -175,17 +182,12 @@ std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {
         lines +=
             std::format("  {:<24} {:>9}  1 in 20 over {:>9}  {:>3.0f} %\n", name, milliseconds(t.mean), milliseconds(t.slowest), share);
     };
-    for (std::size_t part = 0; part < sim::stepParts; ++part) {
-        const auto which = static_cast<sim::StepPart>(part);
-        const sim::StepGroup* group = sim::groupOf(which);
-        if (group && group->first == which) {
-            add(std::string(group->name), of(*group));
-        }
-        add(std::string(group ? "  " : "") + std::string(sim::nameOf(which)), of(which));
+    for (std::size_t part = 0; part < cloth::stepParts; ++part) {
+        const auto which = static_cast<cloth::StepPart>(part);
+        add(std::string(cloth::nameOf(which)), of(which));
     }
-    const sim::StepTimes& latest = m_steps[(m_nextStep + keptSteps - 1) % keptSteps];
-    lines += std::format("Latest step: {} particles, {} sub-steps, {} pairs of cloth near cloth looked at, {} particles tangled\n",
-                         count(latest.particles), latest.substeps, count(latest.pairsLookedAt), count(latest.tangled));
+    const cloth::Diagnostics& latest = m_steps[(m_nextStep + keptSteps - 1) % keptSteps];
+    lines += "Latest step: " + looked(latest) + "\n";
     return lines;
 }
 

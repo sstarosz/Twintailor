@@ -108,6 +108,7 @@ struct Scene {
     std::vector<Label> labels;
     std::vector<Marker> markers;
     std::optional<Bounds3> chosen{};  // around what is selected and lit amber, for a view to frame; none: nothing is
+    double hottest = 0.0;             // of cloth coloured by how it is deformed (SceneOptions::colouring): what its red stands for
 };
 
 }  // namespace twintailor::render

@@ -7,18 +7,8 @@
 #include <vector>
 
 #include "twintailor/core/Ids.h"
-#include "twintailor/core/Units.h"
 
 namespace twintailor::sim {
-
-// How the cloth behaves beyond what the document says of each panel's fabric (Fabric, PanelMesh).
-struct Behaviour {
-    double stretch = 1e-7;  // how easily cloth stretches that is being sewn, or whose fabric does not: 0 not at all
-    double bend = 5e-3;     // how easily a new document's fabric folds: smaller is stiffer, like card; a stiffer fabric folds less easily
-    double fromBody = 0.3_cm;        // how far its particles stay from the body and the floor; half the cloth's thickness if that is more
-    double airDrag = 1.5;            // how quickly motion dies away, per second
-    bool collidesWithItself = true;  // whether cloth is kept from passing through cloth
-};
 
 // A seam the cloth gave up on and that is open still.
 struct OpenSeam {
@@ -28,7 +18,7 @@ struct OpenSeam {
                            const OpenSeam&) = default;
 };
 
-// The parts a step is worked out in, for finding what is slow (Cloth::lastStep).
+// The parts a step is worked out in, for finding what is slow (Simulator::lastStep).
 enum class StepPart : std::uint8_t {
     Start,        // the body's distance to each particle, what was put inside it brought out, each length's share
     Boxes,        // how far the cloth moved since the search for cloth near cloth, and if that is too far, new boxes round its parts
@@ -81,7 +71,7 @@ constexpr const StepGroup* groupOf(StepPart part) {
     return nullptr;
 }
 
-// What a step can tell of each particle, to see where on the cloth its work is (Cloth::watched).
+// What a step can tell of each particle, to see where on the cloth its work is (Simulator::watched).
 enum class Watched : std::uint8_t {
     Nothing,
     PairsLookedAt,    // how many of the pairs of cloth near cloth that the latest search listed it is in: where the search is slow

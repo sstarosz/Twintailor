@@ -37,14 +37,14 @@ struct Parameter {
 // Where a panel is in space before it is simulated: around the body, ready
 // to be sewn. Placement only; it does not affect the panel's shape.
 struct Arrangement {
-    bool placed = false;  // false: no place of its own yet; it stands in front of the body, where the 2D table has it.
-                          // session::Editor gives every panel its place once, so in the window this is short-lived
-    Vec3 at{};            // the centre of the panel in space, in cm; the floor is y = 0,
-                          // y points up, and the body faces +z
-    double turn = 0.0;    // degrees about the vertical axis
-    double tilt = 0.0;    // degrees about the panel's own horizontal axis
-    double roll = 0.0;    // degrees in the panel's own plane
-    double wrap = 0.0;    // degrees the panel is bent around a vertical axis behind it; 0 is flat
+    bool placed = false;    // false: no place of its own yet; it stands in front of the body, where the 2D table has it.
+                            // session::Editor gives every panel its place once, so in the window this is short-lived
+    Vec3 at{};              // the centre of the panel in space, in cm; the floor is y = 0,
+                            // y points up, and the body faces +z
+    double turn = 0.0_deg;  // about the vertical axis
+    double tilt = 0.0_deg;  // about the panel's own horizontal axis
+    double roll = 0.0_deg;  // in the panel's own plane
+    double wrap = 0.0_deg;  // how far the panel is bent around a vertical axis behind it; 0 is flat
     // The spot of the panel, in its own flat coordinates, that `at` places
     // and that it turns and bends about. None: the middle of its outline's box.
     // When the outline changes, session::Editor moves it with the panel's sewn
@@ -53,6 +53,10 @@ struct Arrangement {
     friend bool operator==(const Arrangement&,
                            const Arrangement&) = default;
 };
+
+// Frozen: it stands still, and other cloth rests on it and hangs from its seams. Deactivated: it stands still too, nothing
+// touches it and its seams hold nothing.
+enum class SimulationMode : std::uint8_t { Active, Frozen, Deactivated };
 
 // A pattern piece. Its operations are added with Document::add(panel, op).
 struct Panel {
@@ -71,6 +75,7 @@ struct Panel {
     // 0 (a jacket over a shirt), and so on. A panel starts outside the cloth of
     // every lower wear order (sim::arranged); panels of one garment share one.
     int wearOrder = 0;
+    SimulationMode simulationMode = SimulationMode::Active;
     // What it is cut from; none: what the panel it follows or was split from is cut from, else the document's
     // first fabric (Document::fabricOf).
     std::optional<FabricId> fabric{};
@@ -96,8 +101,8 @@ struct FabricColour {
 // A cloth panels are cut from.
 struct Fabric {
     std::string name = "Cotton Poplin";
-    double thickness = 0.1;  // cm
-    double weight = 200.0;   // g/m²
+    double thickness = 0.1_cm;
+    double weight = 200.0;  // g/m²
     // µN·m: how hard it is to bend (its bending rigidity) so that its warp threads curve, and so that its weft's do.
     double stiffnessWarp = 5.0, stiffnessWeft = 5.0;
     double friction = 0.35;  // against the body, the floor and other cloth: 0 slides freely
@@ -260,6 +265,19 @@ struct SewnAsSource {
     std::size_t left = 0;
 };
 
+// The ground the cloth falls on.
+struct Ground {
+    bool on = true;
+    double height = 0.0_cm;
+    double leastClothDistance = 0.3_cm;  // not saved
+
+    static constexpr double lowestHeight = -500.0_cm, highestHeight = 500.0_cm;
+    // Where falling cloth stops. With the ground off that is far below, so that it does not fall for ever.
+    double stopsAt() const { return on ? height : -1000.0_cm; }
+    friend bool operator==(const Ground&,
+                           const Ground&) = default;
+};
+
 class Document {
 public:
     // ---- Parameters --------------------------------------------------------
@@ -297,6 +315,8 @@ public:
     // Which cloth the panel is worn over (Panel::wearOrder).
     void setWearOrder(PanelId panel,
                       int order);
+    void setSimulationMode(PanelId panel,
+                           SimulationMode simulationMode);
     // What the panel is cut from; none: see Panel::fabric.
     void setFabric(PanelId panel,
                    std::optional<FabricId> fabric);
@@ -381,6 +401,10 @@ public:
     // however many triangles it has. Putting on a body with other triangles in
     // place of one leaves every measurement to be placed again.
     void setAvatar(std::shared_ptr<const Avatar> avatar);
+    // A hidden body is out of the simulation too.
+    void hideBody() { m_bodyHidden = true; }
+    void showBody() { m_bodyHidden = false; }
+    void setGround(const Ground& ground) { m_ground = ground; }
 
     // ---- Measurements ------------------------------------------------------
     // Lengths measured on the body and kept (Measurement.h).
@@ -391,8 +415,11 @@ public:
 
     // ---- Reading -----------------------------------------------------------
     const std::shared_ptr<const Avatar>& avatar() const { return m_avatar; }
+    bool bodyHidden() const { return m_bodyHidden; }
+    const Ground& ground() const { return m_ground; }
     std::vector<Param> parameters() const;
     std::vector<PanelId> panels() const;
+    std::vector<PanelId> panels(SimulationMode that) const;
     std::vector<OpId> operations(PanelId panel) const;  // in order
     std::vector<SeamId> seams() const;
     std::vector<MeasurementId> measurements() const;
@@ -476,6 +503,8 @@ private:
     std::vector<SeamEntry> m_seams;
     std::vector<MeasurementEntry> m_measurements;
     std::shared_ptr<const Avatar> m_avatar;
+    bool m_bodyHidden = false;
+    Ground m_ground;
     std::vector<FabricEntry> m_fabrics{FabricEntry{}};
     uint32_t m_nextId = 1;
 };

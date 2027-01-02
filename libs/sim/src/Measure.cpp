@@ -13,12 +13,13 @@
 
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Measurement.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor::sim {
 
 namespace {
 
-constexpr double smoothing = 2.0;  // cm: the surface's direction at a spot is taken from this far around
+constexpr double smoothing = 2.0_cm;  // the surface's direction at a spot is taken from this far around
 
 bool there(const BodySurface& body,
            std::uint32_t triangle) {
@@ -243,12 +244,12 @@ std::optional<Tape> tapeThrough(const BodySurface& body,
 
 namespace {
 
-constexpr int fewestParts = 3;        // each edge is cut into this many pieces for the search at least,
-constexpr double longestPiece = 1.5;  // cm, and into more if it is long: no piece is longer than this
+constexpr int fewestParts = 3;           // each edge is cut into this many pieces for the search at least,
+constexpr double longestPiece = 1.5_cm;  // and into more if it is long: no piece is longer than this
 constexpr int mostParts = 200;
 constexpr std::size_t mostNodes = 4'000'000;  // a search that has looked at this many points gives up
 constexpr int mostSweeps = 400;               // times every point is slid along its edge
-constexpr double settled = 1e-7;              // cm: sliding has stopped when no point moves more than this
+constexpr double settled = 1e-7_cm;           // sliding has stopped when no point moves more than this
 constexpr std::uint32_t nowhere = 0xFFFFFFFFU;
 
 double apart(Vec3 a,

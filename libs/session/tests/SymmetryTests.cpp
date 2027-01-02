@@ -80,7 +80,7 @@ TEST_CASE("a quarter has cloth, and a length given to an edge that ends on a fol
     const Quarter q;
     Session session(q.doc, Threading::OneStepPerAdvance);
     session.update();
-    const sim::PanelMesh& cloth = session.mesh()->panels.front();
+    const PanelMesh& cloth = session.mesh()->panels.front();
     EXPECT((cloth.problem.empty() && !cloth.triangles.empty()), "it is meshed whole");
 
     for (const auto& [edge, keeping] :

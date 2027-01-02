@@ -8,15 +8,16 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/core/Units.h"
 #include "OnTable.h"
 
 namespace twintailor::session {
 
 namespace {
 
-constexpr double stitchSpacing = 2.0;  // cm between stitch lines, along the longer side
-constexpr int mostStitches = 500;      // so that a very long seam does not draw thousands
-constexpr double samePlace = 1e-6;     // cm: two points this near are one place on the table
+constexpr double stitchSpacing = 2.0_cm;  // between stitch lines, along the longer side
+constexpr int mostStitches = 500;         // so that a very long seam does not draw thousands
+constexpr double samePlace = 1e-6_cm;     // two points this near are one place on the table
 
 double lengthOf(const std::vector<Vec2>& line) {
     double sum = 0.0;

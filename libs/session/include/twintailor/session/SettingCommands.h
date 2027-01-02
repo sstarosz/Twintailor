@@ -107,6 +107,17 @@ struct SetWearOrder {
                                               const Result& before) const;
 };
 
+struct SetSimulationMode {
+    static constexpr std::string_view logName = "SetSimulationMode";
+
+    std::vector<PanelId> panels;
+    SimulationMode simulationMode = SimulationMode::Active;
+
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
+};
+
 // A fabric, its name numbered if it is taken. No panel is cut from it yet.
 struct AddFabric {
     static constexpr std::string_view logName = "AddFabric";
@@ -228,6 +239,30 @@ struct RemoveParameter {
     Param parameter;
 
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
+};
+
+struct HideBody {
+    static constexpr std::string_view logName = "HideBody";
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
+};
+
+struct ShowBody {
+    static constexpr std::string_view logName = "ShowBody";
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    std::expected<Nothing, std::string> apply(Document& doc,
+                                              const Result& before) const;
+};
+
+struct SetGround {
+    static constexpr std::string_view logName = "SetGround";
+
+    Ground ground;
+
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
     std::expected<Nothing, std::string> apply(Document& doc,
                                               const Result& before) const;
 };

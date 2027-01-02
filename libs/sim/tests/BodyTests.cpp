@@ -150,7 +150,7 @@ TEST_CASE("a field's distances near a surface are the true ones") {
 
 TEST_CASE("a surface's grid knows how steeply its distance can change: 1 for one closed surface, more where surfaces overlap") {
     // The cloth skips asking the body while a particle cannot have reached it
-    // (Cloth::step): how far it can have come nearer follows from this.
+    // (Simulator::step): how far it can have come nearer follows from this.
     const auto cube = readObj("v -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
                               "f 5 6 7 8\nf 2 1 4 3\nf 6 2 3 7\nf 1 5 8 4\nf 8 7 3 4\nf 1 2 6 5\n");
     REQUIRE(cube.has_value());

@@ -1,0 +1,156 @@
+#pragma once
+// Cloth in motion: the meshes' particles fall under gravity, hold their
+// shape, are pulled together along seams and rest on the body and the floor.
+//
+//   const auto mesh = std::make_shared<const ClothMesh>(sim::meshOf(doc, shapes));
+//   sim::Simulator cloth;
+//   cloth.setModel(mesh, sim::arranged(doc, *mesh));
+//   cloth.step({});          // one sixtieth of a second later
+//   cloth.copySnapshot(snapshot);  // where every particle is now, and how fast it goes
+//   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
+//   cloth.watched(sim::Watched::PairsLookedAt)[panel][point]  // how many pairs of cloth near cloth that particle was in
+//
+// How a step is worked out is a solver's (src/xpbd/Solver.h).
+//
+//
+// Lengths are cm, time is seconds, weight is grams.
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "twintailor/core/Math.h"
+#include "twintailor/core/SceneState.h"
+#include "twintailor/core/Units.h"
+#include "twintailor/sim/Layout.h"
+#include "twintailor/sim/Mesh.h"
+#include "twintailor/core/ClothSnapshot.h"
+#include "twintailor/sim/Step.h"
+#include "twintailor/sim/StepInput.h"
+
+namespace twintailor::sim {
+
+namespace xpbd {
+class Solver;
+}
+
+class Simulator {
+public:
+    // With no cloth: a step does nothing, and there is nothing to tell.
+    Simulator();
+    ~Simulator();
+
+    bool empty() const { return m_solver == nullptr; }
+    void clear();
+
+    // The pattern as it is now. Cloth that has taken no step yet starts where `arranged` puts it (parallel to mesh->panels, as
+    // sim::arranged() gives it). Else the cloth is carried over, so that it stays draped; seams closed there stay closed.
+    //
+    // Each particle takes the place the same spot of its panel had before (panels are matched by id, spots by the
+    // panel's own flat coordinates measured from its anchor). A sewn edge or a crease that the change moved in the panel
+    // keeps its place in the drape, and the cloth between shares the new width. Cloth beyond a free edge goes on from
+    // the nearest cloth there was, and a new panel starts where it is arranged. Panels listed in `moved` were carried
+    // through space: their cloth goes with them, drape and all. One whose wrap changed is bent too: each particle goes
+    // where `arranged` puts its spot, as far from it (and turned with it) as it hung from the old arrangement. A seam
+    // whose two sides are apart is drawn closed from wherever they are. Pins and a hold are not carried over.
+    //
+    // A panel that has no cloth just now (PanelMesh::problem: its outline crosses itself, or it is too large) keeps what
+    // it last had, through any number of changes, moved along if the panel is, and takes it back, at rest, when it has a
+    // mesh again.
+    void setModel(std::shared_ptr<const ClothMesh> mesh,
+                  const Placement& arranged,
+                  const std::vector<Moved>& moved = {});
+    const std::shared_ptr<const ClothMesh>& mesh() const { return m_mesh; }  // none while there is no cloth
+
+    // The cloth as it was at another moment (undo, a file), on the mesh it had then. Seams that were closed then stay
+    // closed. A panel that had not hung then is sewn when it first takes part. One with no mesh leaves no cloth.
+    void setSnapshot(const ClothSnapshot& snapshot);
+    void copySnapshot(ClothSnapshot& into) const;  // `into` keeps its memory from one step to the next
+
+    // Holds a particle where it is now, for good; a hand that has hold of it
+    // lets go. `panel` indexes the mesh's panels.
+    void pin(uint32_t panel,
+             uint32_t point);
+
+    // Moves time on by a sixtieth of a second. A panel that was put under the
+    // floor (arranged, carried or brought back there) is first lifted as a
+    // whole, at rest, to stand on it, unless some of it is pinned or held.
+    // Cloth under the floor, or carried or brought back into the body, is put
+    // outside without gaining speed from it. A panel arranged inside the body
+    // is pushed out as it falls.
+    // Whether it made a step: cloth that rests is not stepped until the input is another.
+    bool step(const StepInput& input);
+
+    double time() const;
+    // How fast the fastest particle went over the last step, in cm per second, from where it was to where
+    // it is: near zero once the cloth has come to rest.
+    double fastest() const;
+    // Whether the seams are still closing. Pieces sewn to
+    // each other that are not draped yet are held up where they were arranged
+    // until their threads are drawn in; all other cloth has its weight. Sewing
+    // ends when every stitch has closed, or a few seconds after its thread was
+    // drawn in if one cannot close (the pieces do not fit).
+    bool sewing() const;
+    // The panels, by their index in the mesh, whose cloth is draped: it took
+    // part when a sewing ended. Draped cloth keeps its weight and friction,
+    // also while a new seam is drawn closed; setModel() carries it over.
+    std::vector<uint32_t> draped() const;
+    bool isDraped(uint32_t panel) const;  // whether it is one of them
+    // The seams that could not close: those wider than joinedWithin (Mesh.h) when
+    // sewing gave up on them, each listed for as long as it stays that wide
+    // (it can close later: its threads keep pulling). Empty while sewing.
+    // Seams are drawn in, and listed, anew by setModel() and when a panel is
+    // taken back into the cloth.
+    const std::vector<OpenSeam>& openSeams() const;
+    // Whether the cloth hangs still: through a second of steps with the same input none of it ended further than
+    // stillWithin from where it was. Never while it is sewn or held.
+    bool resting() const { return m_unchanged && m_unchanged->resting; }
+    static constexpr double stillWithin = 0.05_cm;
+    // False if any position has stopped being a number.
+    bool sound() const;
+    // How many sub-steps the next step is cut into: 30 for cloth at 2 cm (defaultParticleDistance), and more for
+    // finer cloth, in proportion, up to 960. The finest panel sets them while seams close and while cloth goes
+    // through cloth; else the distance of most of the cloth does.
+    int substeps() const;
+    // How long the latest step took, part by part, on the clock. All zero before the first.
+    const StepTimes& lastStep() const;
+    // What the latest step tells of each particle, panel by panel; empty for Nothing.
+    std::vector<std::vector<float>> watched(Watched what) const;
+
+private:
+    // A panel with no cloth just now, with the mesh and the places it had when
+    // it last had some: setModel() carries it over from these.
+    struct Waiting {
+        PanelMesh mesh;
+        std::vector<Vec3> at;
+        bool draped = false;
+    };
+
+    // setModel() where only panels were carried through space, and where the mesh is another.
+    void carry(const std::vector<Moved>& moved);
+    void carryOver(const ClothMesh& mesh,
+                   const Placement& arrangedNow,
+                   const std::vector<Moved>& moved);
+
+    // The steps since the cloth or the input was changed.
+    struct Unchanged {
+        StepInput input;
+        bool resting = false;
+        std::optional<std::vector<Vec3>> secondAgo{};  // the cloth when the second being looked through began
+        int stepsOfSecond = 0;
+    };
+
+    void leaveOut(const std::vector<PanelId>& panels,
+                  const std::vector<PanelId>& frozen);
+    void pullParticle(const std::optional<PulledParticle>& pulled);
+    void lookIfResting();  // after a step
+
+    std::shared_ptr<const ClothMesh> m_mesh;
+    std::unique_ptr<xpbd::Solver> m_solver;  // none while there is no cloth
+    std::vector<Waiting> m_waiting;
+    std::optional<Unchanged> m_unchanged;  // none: the cloth was changed since the last step
+};
+
+}  // namespace twintailor::sim

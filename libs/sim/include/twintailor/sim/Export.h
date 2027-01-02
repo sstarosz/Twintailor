@@ -28,12 +28,11 @@
 #include "twintailor/sim/Layout.h"
 
 namespace twintailor {
+struct ClothMesh;
 class Document;
 }  // namespace twintailor
 
 namespace twintailor::sim {
-
-struct ClothMesh;
 
 struct ObjOptions {
     std::vector<PanelId> leftOut{};  // panels that are not written

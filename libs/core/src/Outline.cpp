@@ -13,6 +13,7 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
 #include "internal/Curves.h"
 
 namespace twintailor::outline {
@@ -847,7 +848,7 @@ struct Trued {
 std::optional<Trued> trued(const Pattern& pattern,
                            const std::vector<Vec2>& shape,
                            std::optional<double> bulge) {
-    constexpr double reach = 1e4;  // cm: further than any panel is wide
+    constexpr double reach = 1e4_cm;  // further than any panel is wide
     struct Crossing {
         double at = 0.0;  // how far along the shape, 0 to 1
         Vec2 point, inward, along, hip;
@@ -1408,7 +1409,7 @@ Problem pleat(Pattern& pattern,
     // The cloth needs room for particles between a pleat's lines: folds closer than that would make it
     // fine enough to take minutes to drape.
     constexpr double leastDepth = 0.5;
-    constexpr double leastShowing = 1.0;  // cm
+    constexpr double leastShowing = 1.0_cm;
     // A problem the depth can mend says which depths pass every check here, with the other numbers as
     // they are, rounded inwards to a millimetre: finding them by trying is slow, and for box pleats with
     // a hip line they can be a millimetre or two apart.

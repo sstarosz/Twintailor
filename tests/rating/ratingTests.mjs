@@ -10,11 +10,9 @@ import {compare, keep, pageOf} from "./rating.mjs";
 
 const {slab, rimOf, openRim} = new Function(readFileSync(new URL("physics.html", import.meta.url), "utf8")
     .match(/<script id="slab">([\s\S]*?)<\/script>/)[1] + "; return {slab, rimOf, openRim};")();
-const {entryOf} = new Function(readFileSync(new URL("physics.html", import.meta.url), "utf8")
-    .match(/<script id="entries">([\s\S]*?)<\/script>/)[1] + "; return {entryOf};")();
 
 const answer = (points, more = {}) => ({what: "angle", right: 90, got: points, unit: "degrees", points, onTheWay: false, ...more});
-const run = (name, ...cases) => ({name, cases: cases.map((asked, i) => ({test: "fold", name: `set-up ${i}`, particles: 2, ms: 1, frames: [[1, 2, 3]], asked}))});
+const run = (name, ...cases) => ({name, cases: cases.map((asked, i) => ({test: "fold", group: "folds", name: `set-up ${i}`, particles: 2, ms: 1, frames: [[1, 2, 3]], asked}))});
 
 test("the same run twice is safe", () => {
     assert.match(compare(run("main", [answer(80)]), run("mine", [answer(80)])), /Safe[\s\S]*\| Keeps a fold \| 80 \| 80 \| = \|/);
@@ -26,15 +24,14 @@ test("a set-up that ends 10 points lower is to be investigated, and is named wit
     assert.match(said, /\(https:\/\/page\)/);
     assert.doesNotMatch(said, /set-up 1,/);
 });
-test("a set-up that ends by chance at one size says so beside its fall", () => {
-    const belt = points => ({name: "main", cases: [{test: "layers", name: "a sheet folded over itself by a hand at 25 cm/s", particles: 2, ms: 1, asked: [answer(points)]}]});
-    assert.match(compare(belt(80), belt(35)), /at 25 cm\/s, 2 cm 🎲 \(\d+ to \d+\) \| 80 → 35[\s\S]*says nothing by itself/);
+test("a set-up that ends by chance at one size says so beside its fall, and is not to be investigated for it", () => {
+    const belt = points => ({name: "main", cases: [{test: "layers", group: "layers", chance: true, name: "a sheet folded over itself by a hand at 25 cm/s", particles: 2, ms: 1, asked: [answer(points)]}]});
+    assert.match(compare(belt(80), belt(35)), /at 25 cm\/s, 2 cm 🎲 \| 80 → 35[\s\S]*says nothing by itself/);
     assert.match(compare(belt(80), belt(35)), /Have a look at 1 set-up\n/);
-    assert.match(compare(belt(80), belt(10)), /Investigate 1 set-up\n/);
     assert.doesNotMatch(compare(run("main", [answer(80)]), run("mine", [answer(60)])), /🎲/);
 });
 test("set-ups that end by chance are judged by their average over many sizes", () => {
-    const at = points => ({name: "main", cases: points.map((p, i) => ({test: "layers", name: "a sheet folded over itself by a hand at 25 cm/s", particles: 1.9 + i / 50, ms: 1, asked: [answer(p)]}))});
+    const at = points => ({name: "main", cases: points.map((p, i) => ({test: "layers", group: "layers", chance: true, name: "a sheet folded over itself by a hand at 25 cm/s", particles: 1.9 + i / 50, ms: 1, asked: [answer(p)]}))});
     const one = points => ({name: "main", cases: [{...at([points]).cases[0], particles: 2}]});
     const before = at([20, 80, 30, 70, 50, 40, 60, 50]);
     assert.match(compare(one(80), one(10), "", before, at([80, 20, 70, 30, 40, 50, 50, 60])), /Have a look at 1 set-up\n[\s\S]*None is clearly better or worse/);
@@ -45,13 +42,13 @@ test("main without a run at many sizes is said, as nothing is averaged then", ()
     assert.match(compare(one, one, "", undefined, one), /averages[^\n]*are not compared: main was not rated at 16 sizes yet/);
     assert.doesNotMatch(compare(one, one, "", one, one), /not compared/);
 });
-test("a check that is passed does not hide a wrong answer, and one that is failed counts", () => {
-    const still = points => answer(points, {what: "speed of the fastest particle at the end"});
-    assert.match(compare(run("main", [answer(20), still(100)]), run("mine", [answer(100), still(25)])), /\| Keeps a fold \| 20 \| 50 \| ▲ 30 \|/);
+test("a set-up is as right as its worst answer: a passed check hides no wrong one, and a failed check counts", () => {
+    const still = points => answer(points, {what: "speed of the fastest particle at the end", right: 0});
+    assert.match(compare(run("main", [answer(20), still(100)]), run("mine", [answer(100), still(25)])), /\| Keeps a fold \| 20 \| 25 \| ▲ 5 \|/);
 });
 test("every group weighs the same in the score of all set-ups", () => {
     const made = run("main", [answer(100)], [answer(100)], [answer(100)], [answer(40)]);
-    made.cases[3].test = "wrinkles";
+    made.cases[3].group = "wrinkles";
     assert.match(compare(made, made), /\*\*All set-ups\*\* \| \*\*70\*\*/);
 });
 test("a set-up whose cloth is lost says so in words", () => {
@@ -90,8 +87,8 @@ test("more than ten added names are folded away", () => {
 test("a set-up for the next milestone has a score of its own, and moves neither the verdict nor another score", () => {
     const withArm = (name, points) => {
         const made = run(name, [answer(80)], [answer(points)]);
-        made.cases.forEach(c => c.test = "body");
-        made.cases[1].name = "a sheet on an arm that rises in 1.5 s";
+        made.cases.forEach(c => Object.assign(c, {test: "body", group: "body"}));
+        made.cases[1].next = true;
         return made;
     };
     const said = compare(withArm("main", 60), withArm("mine", 10));
@@ -108,11 +105,11 @@ test("the page has the answers before the films, and first the films of what bec
     assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(films[0][2], "base64"))), {frames: [[1, 2, 3]]});
     assert.doesNotMatch(made.slice(0, films[0].index), /\/\*RUNS\*\/|"frames"/);
 });
-test("a set-up is grouped by what it asks of the cloth, and a test no group names has a group of its own", () => {
-    const named = (test, name) => ({test, name, particles: 2, ms: 1, frames: [[1, 2, 3]], asked: [answer(80)]}), of = cases => ({name: "main", cases});
-    const some = [named("band", "straight post, a band"), named("slope", "17 degrees"), named("body", "three sheets hung between two arms"), named("body", "a sheet hung over a ball"), named("tangled", "two sleeves"), named("brand new", "a thing")];
+test("a set-up is in the group it names, and a group the page does not know is shown by its id", () => {
+    const named = (group, name) => ({test: "any", group, name, particles: 2, ms: 1, frames: [[1, 2, 3]], asked: [answer(80)]}), of = cases => ({name: "main", cases});
+    const some = [named("slides", "straight post, a band"), named("slides", "17 degrees"), named("layers", "three sheets hung between two arms"), named("body", "a sheet hung over a ball"), named("repairs", "two sleeves"), named("brand new", "a thing")];
     const said = compare(of(some), of(some));
-    for (const [group] of [["Sticks and slides"], ["Layers stay apart"], ["Lies on a body"], ["Comes out of a tangle"]]) assert.match(said, new RegExp(`\\| ${group} \\| 80 \\| 80 \\| = \\|`));
+    for (const [group] of [["Sticks and slides"], ["Layers stay apart"], ["Lies on a body"], ["Repairs"]]) assert.match(said, new RegExp(`\\| ${group} \\| 80 \\| 80 \\| = \\|`));
     assert.match(compare(of(some), of([...some, named("brand new", "another")])), /\| brand new: another \| 2 cm: 80 \|/);
 });
 test("the page has the day a set-up was added and what it says and tests with the answers, to sort by before a film is open", () => {
@@ -124,12 +121,6 @@ test("the page has the day a set-up was added and what it says and tests with th
     assert.doesNotMatch(made.slice(film), /"added"|"says"|"properties"/);
 });
 
-test("set-ups that ask one question are one entry of the page, told apart by what differs, and any other is an entry of its own", () => {
-    const entry = (test, name) => (({title, label}) => [title, label])(entryOf({test, name}));
-    assert.deepEqual(entry("body", "a hung sheet that starts 3 cm deep in a ball"), ["Starts deep in a body", "ball, 3 cm"]);
-    assert.deepEqual(entry("body", "a trouser leg of two halves that starts 8 cm deep in a thigh"), ["Starts deep in a body", "thigh, 8 cm"]);
-    assert.deepEqual(entry("brand new", "a thing nobody thought of"), ["A thing nobody thought of", ""]);
-});
 test("flat cloth is drawn with its faces half a thickness off on both sides, and a rim along its outline alone", () => {
     const square = [0, 5, 0, 0, 5, 1, 1, 5, 1, 1, 5, 0], triangles = [0, 1, 2, 0, 2, 3], half = [0.15, 0.15, 0.15, 0.15];
     const {over, under} = slab(square, triangles, half), heights = face => [1, 4, 7, 10].map(i => +face[i].toFixed(6));

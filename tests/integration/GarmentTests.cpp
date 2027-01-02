@@ -33,10 +33,10 @@
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/ClothNews.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Body.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Measure.h"
 #include "twintailor/sim/Mesh.h"
@@ -97,7 +97,7 @@ TEST_CASE("a sewn tube stays on the hips") {
     const double hipLine = project::avatarHips;
     doc.arrange(band, Arrangement{.placed = true, .at = {0, waistLine + 2, 80.0 / (2 * pi)}, .wrap = 358});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     run(cloth, body, 5.0);
     double lowest = 1e9;
     double highest = -1e9;
@@ -124,7 +124,7 @@ TEST_CASE("a sewn tube stays on the hips") {
     EXPECT((cloth.fastest() < 10.0), "and it has settled");
 
     // The same every time.
-    Cloth again(mesh, arranged(doc, mesh));
+    Simulator again(mesh, arranged(doc, mesh));
     run(again, body, 5.0);
     EXPECT((length(again.positions()[0][7] - cloth.positions()[0][7]) == 0.0), "the same input gives exactly the same motion");
 }
@@ -138,7 +138,7 @@ void expectTrousersToHang(const Document& doc) {
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     REQUIRE(mesh.panels.size() == 6);
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;
@@ -240,7 +240,7 @@ void expectTheShirtOverTheTrousers(const Document& doc,
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     REQUIRE(mesh.panels.size() == trousers + 6);
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;
@@ -308,7 +308,7 @@ TEST_CASE(
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {});
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     EXPECT((crossings(mesh, cloth.positions()) == 0), "its pieces start clear of each other");
     const Body& body = project::avatar();
     run(cloth, body, 4.0);
@@ -362,7 +362,7 @@ TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     REQUIRE(mesh.panels.size() == 2);  // a stocking for each leg
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     const auto heights = [&] {
         double low = 1e9;
@@ -560,7 +560,7 @@ TEST_CASE(
 
     const ClothMesh mesh = meshOf(made.doc, shapes, {.particleDistance = 2_cm});
     REQUIRE((mesh.panels.size() == 4 && !mesh.stitches.empty()));
-    const Cloth cloth(mesh, arranged(made.doc, mesh));
+    const Simulator cloth(mesh, arranged(made.doc, mesh));
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const auto& at = cloth.positions()[p];
         Vec3 normal{};
@@ -594,7 +594,7 @@ TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm",
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     REQUIRE(mesh.panels.size() == 4);  // front, back, left sleeve, right sleeve
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;
@@ -642,7 +642,7 @@ TEST_CASE(
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;
@@ -843,18 +843,18 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem",
     doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, 105.0 / (2 * pi) + 3}, .wrap = 340});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     onTheAvatar(session);
-    session.simulate(true);
+    session.play();
     // Until it is sewn and has hung under its own weight for a while: a skirt
     // still falling into place would move its waist by itself, whatever the change.
     frames(session, 2);
-    for (int frame = 0; frame < 900 && session.cloth().sewing; ++frame) {
+    for (int frame = 0; frame < 900 && session.cloth().state->sewing; ++frame) {
         session.update();
     }
-    REQUIRE(!session.cloth().sewing);
+    REQUIRE(!session.cloth().state->sewing);
     frames(session, 180);
     const auto waistAndHem = [&] {
-        const sim::PanelMesh& panel = *session.cloth().mesh->find(skirt);
-        const auto& at = session.cloth().positions[static_cast<std::size_t>(&panel - session.cloth().mesh->panels.data())];
+        const PanelMesh& panel = *session.cloth().state->mesh->find(skirt);
+        const auto& at = session.cloth().state->positions[static_cast<std::size_t>(&panel - session.cloth().state->mesh->panels.data())];
         double waist = 0.0;
         double hem = 0.0;
         for (const uint32_t i : panel.along(rect.top())->points) {
@@ -886,7 +886,7 @@ TEST_CASE("a tapered stocking sews shut round a leg with no particle left throug
     doc.add(Seam::between({stocking, rect.left()}, {stocking, rect.right()}));
     doc.arrange(stocking, Arrangement{.placed = true, .at = {10.4, 42, 6.8}, .tilt = 7, .wrap = 350});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     const auto widestStitch = [&] {
         double widest = 0.0;
@@ -984,7 +984,7 @@ TEST_CASE(
     const ClothMesh mesh = meshOf(doc, shapes);
     EXPECT((std::ranges::none_of(mesh.stitches, [](const Stitch& stitch) { return stitch.seam == SeamId{}; })),
            "every stitch is a seam's: none holds a pleat");
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 12.0);
     double widest = 0.0;
@@ -1023,7 +1023,7 @@ TEST_CASE(
             }
         }
         const ClothMesh mesh = meshOf(doc, evaluate(doc));
-        Cloth cloth(mesh, arranged(doc, mesh));
+        Simulator cloth(mesh, arranged(doc, mesh));
         const Body& body = project::avatar();
         const auto nearestToBody = [&] {
             double nearest = 1e9;
@@ -1076,7 +1076,7 @@ TEST_CASE(
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);
     const Placement start = arranged(doc, mesh);
-    Cloth cloth(mesh, start);
+    Simulator cloth(mesh, start);
     const Body& body = project::avatar();
     run(cloth, body, 10.0);
     double widest = 0.0;
@@ -1130,7 +1130,7 @@ TEST_CASE("the flared pleated skirt sample with its pleats stitched down comes t
             }
         }
         const ClothMesh mesh = meshOf(doc, evaluate(doc));
-        Cloth cloth(mesh, arranged(doc, mesh));
+        Simulator cloth(mesh, arranged(doc, mesh));
         // Where a particle of the front's waist is round the body, in degrees.
         const auto round = [&] {
             const Vec3 p = cloth.positions()[1][0];
@@ -1239,7 +1239,7 @@ TEST_CASE(
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     const auto widestStitch = [&] {
         double widest = 0.0;
@@ -1431,7 +1431,7 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     run(cloth, project::avatar(), 11.0);
     // Its pleats twitch now and then: the fastest it moves is looked for through a whole second, not at one moment.
     double fastest = 0.0;
@@ -1454,7 +1454,7 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);
-    Cloth cloth(mesh, arranged(doc, mesh));
+    Simulator cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
     double widest = 0.0;
@@ -1495,22 +1495,22 @@ TEST_CASE(
     const PanelId red = doc.panels().back();
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     onTheAvatar(session);
-    session.simulate(true);
+    session.play();
     frames(session, 2);
-    for (int frame = 0; frame < 1200 && session.cloth().sewing; ++frame) {
+    for (int frame = 0; frame < 1200 && session.cloth().state->sewing; ++frame) {
         session.update();
     }
-    REQUIRE(!session.cloth().sewing);
+    REQUIRE(!session.cloth().state->sewing);
     frames(session, 120);
     // Where each spot of a flat panel is in space.
     const auto shownOf = [&](PanelId panel) {
-        const sim::ClothMesh& mesh = *session.cloth().mesh;
+        const ClothMesh& mesh = *session.cloth().state->mesh;
         std::vector<std::pair<Vec2, Vec3>> spots;
-        const sim::PanelMesh* flat = mesh.find(panel);
+        const PanelMesh* flat = mesh.find(panel);
         if (!flat) {
             return spots;
         }
-        const auto& at = session.cloth().positions[static_cast<std::size_t>(flat - mesh.panels.data())];
+        const auto& at = session.cloth().state->positions[static_cast<std::size_t>(flat - mesh.panels.data())];
         for (std::size_t i = 0; i < flat->points.size(); ++i) {
             spots.emplace_back(flat->points[i], at[i]);
         }
@@ -1600,10 +1600,10 @@ struct Skirt {
 };
 
 struct Shape {
-    std::shared_ptr<const sim::ClothMesh> mesh;
-    sim::Placement at;
+    std::shared_ptr<const ClothMesh> mesh;
+    Placement at;
 };
-Shape shapeOf(const Session& session) { return {session.cloth().mesh, session.cloth().positions}; }
+Shape shapeOf(const Session& session) { return {session.cloth().state->mesh, session.cloth().state->positions}; }
 
 // The garment as it hangs, and a session with it.
 struct Hanging {
@@ -1612,11 +1612,11 @@ struct Hanging {
     Shape draped;
 
     void play(double seconds) {
-        session.simulate(true);
+        session.play();
         for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) {
             session.update();
         }
-        session.simulate(false);
+        session.pause();
         session.update();
     }
 
@@ -1658,9 +1658,9 @@ double furthest(const Shape& was,
     const auto by = [&](bool fromAnchor) {
         double most = 0.0;
         for (std::size_t p = 0; p < was.mesh->panels.size(); ++p) {
-            const sim::PanelMesh& before = was.mesh->panels[p];
+            const PanelMesh& before = was.mesh->panels[p];
             for (std::size_t q = 0; q < is.mesh->panels.size(); ++q) {
-                const sim::PanelMesh& after = is.mesh->panels[q];
+                const PanelMesh& after = is.mesh->panels[q];
                 if (after.panel != before.panel || after.triangles.empty()) {
                     continue;
                 }
@@ -1919,11 +1919,11 @@ TEST_CASE("a sheet that lies over a ball, sewn to nothing, keeps its place when 
         session.update();
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    session.simulate(true);
+    session.play();
     for (int i = 0; i < 60; ++i) {
         session.update();
     }
-    session.simulate(false);
+    session.pause();
     session.update();
     const Shape hung = shapeOf(session);
     const auto moves = [&](const char* what) {
@@ -1961,8 +1961,8 @@ std::vector<std::filesystem::path> scenes() {
 }
 
 // The furthest any of the cloth is from where it was, in cm; infinite once a place is no number.
-double furthestMoved(const sim::Placement& from,
-                     const sim::Placement& to) {
+double furthestMoved(const Placement& from,
+                     const Placement& to) {
     double furthest = 0.0;
     for (std::size_t panel = 0; panel < from.size(); ++panel) {
         for (std::size_t point = 0; point < from[panel].size(); ++point) {
@@ -2000,20 +2000,20 @@ TEST_CASE("every scene kept beside this test opens and plays") {
             EXPECT(session.clothShown() == draped, "cloth that was saved hangs again");
             REQUIRE(session.mesh());
             REQUIRE(!session.mesh()->panels.empty());
-            for (const sim::PanelMesh& panel : session.mesh()->panels) {
+            for (const PanelMesh& panel : session.mesh()->panels) {
                 EXPECT(panel.problem.empty(), panel.problem);
             }
 
-            const sim::Placement start = session.shownPositions();
-            const double before = session.cloth().time;
-            session.simulate(true);
+            const Placement start = session.shownPositions();
+            const double before = session.cloth().state->time;
+            session.play();
             for (int step = 0; step < 60; ++step) {
                 const auto problem = session.update();
                 EXPECT(!problem, problem.value_or(""));
             }
             REQUIRE(session.clothShown());  // cloth that breaks down is dropped
-            EXPECT(session.cloth().time > before, "it was simulated");
-            const sim::Placement& end = session.shownPositions();
+            EXPECT(session.cloth().state->time > before, "it was simulated");
+            const Placement& end = session.shownPositions();
             REQUIRE(end.size() == start.size());
             // Cloth that only falls for a second falls 490 cm.
             EXPECT(furthestMoved(start, end) < 500.0, "no cloth is thrown away");

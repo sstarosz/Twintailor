@@ -49,7 +49,7 @@ the referenced edge, evaluation reports the broken seam.
 | Authored construction | `OpData` in a panel's ordered layers | A `Rect` keeps its width expression. A later `SetLength` layer can refer to an edge the rectangle created. |
 | Evaluated geometry | `evaluate(Document)` produces `Result`, including a `Pattern` per panel, resolved values, seam results and errors | The Table draws the vertices, edges and internal lines at their evaluated positions. |
 | Cloth geometry | `ClothMesh` and `Placement` | Meshing produces cloth triangles. Arrangement gives them initial 3D positions, and simulation produces draped positions. |
-| Saved scene state | `SceneState`, including an optional `SavedDrape` | A project file keeps panel visibility, participation and the current drape alongside the document. |
+| Saved scene state | `SceneState`, including the `ClothSnapshot` if there is cloth | A project file keeps panel visibility and the current drape alongside the document. |
 
 For a waistband, the data path is short. A rectangle's width expression
 refers to the waist parameter. Changing the parameter preserves that
@@ -91,9 +91,9 @@ and pull requests, the name of its meta issue (which lists the module's issues) 
 
 | Folder | Holds | May use |
 | --- | --- | --- |
-| `libs/core/` | The document (parameters, panels, operations, seams, the avatar, the measurements of it), formulas, evaluation to 2D outlines, files, and what every library shares: the vector maths (`core/Math.h`) and finding one of many (`core/Find.h`) | the standard library; to put a saved file on the disk, the system |
+| `libs/core/` | The document (parameters, panels, operations, seams, the avatar, the measurements of it), the cloth as data (`ClothMesh`, `ClothSnapshot`), formulas, evaluation to 2D outlines, files, and what every library shares: the vector maths (`core/Math.h`) and finding one of many (`core/Find.h`) | the standard library; to put a saved file on the disk, the system |
 | `libs/sim/` | Meshing, arrangement in space, bodies (an avatar's file read in its unit and axes), measuring round them and along their skin (`Measure`), the cloth solver, the garment as OBJ text | `core`, CDT |
-| `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread; `Threading` says how it runs), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, what is selected, and the tool and selection mode in use, from `Tools`), `TableGizmo` (the table's gizmo), `TableCorners`, `TableEdges` and `TableSeams` (the corners, edges and seams as they lie on the table, and which a click or a box takes), `TablePanels` (whether a box takes a panel), `MeasureCommands` (the measurements of the body: made, placed again, renamed, removed), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames and the cloth's steps take, part by part, for View > Developer) | `core`, `sim` |
+| `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `SimulationController` (private: makes the mesh and the body from the document and runs the cloth's thread; `Threading` says how), `Session` (commands, undo and the cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, what is selected, and the tool and selection mode in use, from `Tools`), `TableGizmo` (the table's gizmo), `TableCorners`, `TableEdges` and `TableSeams` (the corners, edges and seams as they lie on the table, and which a click or a box takes), `TablePanels` (whether a box takes a panel), `MeasureCommands` (the measurements of the body: made, placed again, renamed, removed), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames and the cloth's steps take, part by part, for View > Developer) | `core`, `sim` |
 | `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene (its `labels` are words, such as a tape's length, that `Labels` draws flat to the screen in front of it); `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Its tests skip where there is no Vulkan | `session`, Vulkan headers |
 | `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView`, `DeveloperPanel` only show and report; `run` is the program as it runs. | `session`, `render`, Qt 6 Widgets |
 | `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package; `cli.cpp` is `twintailor-cli`, the program for a terminal: `--version` | `ui`; `cli.cpp` only `version`, which is `core/Version.h` in a library of its own |
@@ -127,19 +127,19 @@ An operation is one step in a panel's chain (a `Rect`, a `Cut`, a `Mirror`). Eve
 
 ### The cloth and its solver
 
-`sim::Cloth` is one garment's cloth through its life: it is carried over when the
+`sim::Simulator` is one garment's cloth through its life: it is carried over when the
 pattern changes, brought back by undo, and keeps the drape of a panel that has no
 mesh for a while. How a step is worked out is a solver's, and each solver has a
 folder of its own in `libs/sim/src/`, with its own code and memory. The one
 there is now is `xpbd::Solver`.
 
 - A solver is given the `ClothMesh`, a `Drape` (where each panel starts, how fast,
-  and whether it is draped already), the `Behaviour` and, at each step, the
-  `Body`. It gives back where the cloth is and what `Step.h` names: the times of a
+  and whether it is draped already) and, at each step, the
+  `Environment`. It gives back where the cloth is and what `Step.h` names: the times of a
   step and what can be watched.
-- A solver never includes another solver's files, nor `Cloth.h`. What it may use
+- A solver never includes another solver's files, nor `Simulator.h`. What it may use
   of `libs/sim/src/` is what knows no solver: `Drape`, `Locator`, `Spread`.
-- Only `Cloth.cpp` names a solver.
+- Only `Simulator.cpp` names a solver.
 
 ## How data flows
 
@@ -147,7 +147,7 @@ there is now is `xpbd::Solver`.
                               │
                          sim::meshOf ──▶ ClothMesh ──arranged──▶ Placement
                                                                    │
-                                                              sim::Cloth (own thread)
+                                                              sim::Simulator (own thread)
                                                                    │
     session::Session keeps all of it in step with the document ◀───┘
                               │
@@ -225,8 +225,8 @@ drape that was kept for it. The cloth has its own thread, which stops once nothi
 - **A file is saved whole or not at all**: written beside the old one, put on
   the disk, then put in its place (`writeFile`). Its last line is `end`, and a
   file without it is not opened.
-- **How the scene is left is saved, but is not the document.** Hidden,
-  deactivated and frozen panels, hidden seams, the body hidden or see-through and the
+- **How the scene is left is saved, but is not the document.** Hidden
+  panels and seams, the body see-through and the
   drape are `SceneState` (`core/SceneState.h`): saved in the file beside the
   pattern, never an undo step, and a change of it counts as unsaved (the
   title's "*"), as a change of the document does.
@@ -247,7 +247,7 @@ drape that was kept for it. The cloth has its own thread, which stops once nothi
 
 ### Computing
 
-- **`evaluate`, `sim::meshOf`, `sim::Cloth` never throw** for a problem of the
+- **`evaluate`, `sim::meshOf`, `sim::Simulator` never throw** for a problem of the
   pattern. Problems are reported where they are (`Result::errors`,
   `SeamResult::problem`, `PanelMesh::problem`). Document verbs throw only for
   an unknown handle. Errors a caller must handle come back as
@@ -362,14 +362,14 @@ drape that was kept for it. The cloth has its own thread, which stops once nothi
   and preview, undo, redo, and what takes part. `Session` does it, in one place;
   a window only shows it. Pulling the cloth is no change.
 - **Draped cloth keeps its weight and friction** while new seams close
-  (`sim::Cloth::draped`); the drapes kept for undo and the file say which cloth
+  (`sim::Simulator::draped`); the drapes kept for undo and the file say which cloth
   is draped. Of the rest, only pieces sewn to each other are held up, until their threads are drawn in.
 - **Nothing starts a panel's cloth again but Reset** (of some panels only, too: the others keep their drape), and another avatar. A
   panel moved in space takes its drape along (`sim::Motion`); undo and redo
   bring the drape back (`Session` keeps it per `Editor::step`, for states they
   can come to, the newest 64), an avatar's
   drape too; an opened file hangs its saved drape. A panel with no cloth for a
-  while (`PanelMesh::problem`) keeps its drape in `sim::Cloth` and takes it
+  while (`PanelMesh::problem`) keeps its drape in `sim::Simulator` and takes it
   back. Pulling the cloth and Reset change no document, and each is an undo
   step of its own (`Editor::addStep`): a state that Reset left with no cloth
   comes back with none.
@@ -389,7 +389,7 @@ The budgets and the measured times are in
   `render::Scene` when what it shows changed and does not change it after it is
   drawn; the camera and the gizmo are handed over beside it.
 - **The interface never waits for the cloth.** It runs in
-  `session::Simulation` on its own thread; nothing else touches it.
+  `session::SimulationController` on its own thread; nothing else touches it.
 - **Hot loops are written for speed:** no allocation per step or per pixel,
   flat arrays, what does not change within a step worked out once before it.
 

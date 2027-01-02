@@ -21,11 +21,13 @@
 #include <utility>
 #include <vector>
 
+#include "twintailor/cloth/Scene.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/DrawingCommands.h"
 #include "twintailor/session/Lengths.h"
@@ -628,7 +630,7 @@ void TableView::lightSeam(std::optional<SeamId> seam) {
 
 QString TableView::gridKey() const { return QString::fromStdString("grid " + formatValue(gridStep(), Unit::Length)); }
 
-void TableView::setMesh(std::shared_ptr<const sim::ClothMesh> mesh) {
+void TableView::setMesh(std::shared_ptr<const cloth::ClothRestShape> mesh) {
     if (mesh == m_mesh) {
         return;
     }
@@ -1002,7 +1004,7 @@ void TableView::keyPressEvent(QKeyEvent* event) {
     } else if (event->key() == Qt::Key_F) {  // as in Maya
         if (std::optional<Bounds> chosen = chosenBounds()) {
             // A single corner or a short edge keeps what is round it in view.
-            constexpr Vec2 around{5.0, 5.0};  // cm
+            constexpr Vec2 around{5.0_cm, 5.0_cm};
             const Vec2 middle = chosen->middle();
             chosen->include(middle - around);
             chosen->include(middle + around);
@@ -4157,7 +4159,8 @@ void TableView::paintEvent(QPaintEvent*) {
         p.setPen(QPen(line, thick, Qt::SolidLine, Qt::SquareCap));
         strokeOutline();
         // The cloth mesh: triangle sides, or why there are none.
-        if (const sim::PanelMesh* mesh = m_mesh ? m_mesh->find(d.panel) : nullptr) {
+        const cloth::PanelRestShape* const meshed = m_mesh ? m_mesh->find(d.panel) : nullptr;
+        if (const PanelMesh* mesh = meshed ? meshed->mesh.get() : nullptr) {
             std::vector<QPointF> at;
             at.reserve(mesh->points.size());
             for (const Vec2& point : mesh->points) {

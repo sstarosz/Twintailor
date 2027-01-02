@@ -5,7 +5,7 @@
 //   sim::Body body = sim::bodyFrom(*avatar);
 //   sim::distanceTo(body, point)    // negative inside the body
 //
-// The body stands on the floor (y = 0, unless the ground is off) at x = 0, z = 0, facing +z. Its surface
+// The body stands on the floor (y = 0) at x = 0, z = 0, facing +z. Its surface
 // should be closed, with its faces counter-clockwise seen from outside, as
 // modelling programs export them.
 
@@ -14,10 +14,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <numbers>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
+#include "twintailor/sim/Skin.h"
 
 namespace twintailor {
 struct BodySurface;
@@ -27,14 +31,10 @@ namespace twintailor::sim {
 
 class DistanceField;
 
-// How high the floor is when there is no ground: so far below that cloth cannot
-// fall for ever, and nothing is ever put there.
-inline constexpr double noGround = -1000.0;
-
-// What the cloth rests on; with no field, no body.
+// With no field, no body.
 struct Body {
     std::shared_ptr<const DistanceField> field{};  // how far the points around its surface are from it
-    double floor = 0.0;                            // the height of the floor, in cm; noGround: the ground is off
+    double leastClothDistance = 0.3_cm;
     friend bool operator==(const Body&,
                            const Body&) = default;
 };
@@ -43,12 +43,6 @@ struct Body {
 // positive where there is no body.
 double distanceTo(const Body& body,
                   Vec3 point);
-
-// How far a point is from a surface (negative inside) and which way is out.
-struct Contact {
-    double distance = 1e30;
-    Vec3 outward{0.0, 1.0, 0.0};
-};
 
 // How far making a body has got, for whoever waits for it, and a way to call
 // it off. The one who makes it writes `done`; any thread may set `stop`.
@@ -74,6 +68,9 @@ public:
     explicit DistanceField(const BodySurface& surface,
                            Progress* progress = nullptr);
     Contact contact(Vec3 point) const;
+    // The same, and exact where the skin is so sharp or so thin that the grid's points do not show it. O(1), and O(log triangles)
+    // there.
+    Contact nearestSkin(Vec3 point) const;
     // The same, but never outside where the skin is rounder than the grid is fine: slower, for the few places it matters.
     Contact contactOnRounds(Vec3 point) const;
     // How fast the distance it gives can change, at most, along any of the
@@ -81,6 +78,14 @@ public:
     // surfaces cross or overlap and the distance jumps. A point that has
     // moved m cm has come at most m times the root of 3 times this nearer.
     double steepest() const { return m_steepest; }
+    // cm: outside it says no more of a point that is this far or farther, than that it is.
+    double band() const { return m_band; }
+    // The box of the surface. Empty, its low corner over its high one, where there is none.
+    const Bounds3& box() const { return m_box; }
+    // cm: the true distance is no more than this less than the one it gives, outside its gaps: as far as the middle of a cell is
+    // from its corners.
+    double coarseness() const { return m_cell * std::numbers::sqrt3 / 2.0; }
+    const Skin& skin() const { return m_skin; }
 
 private:
     // The distances near the surface; false if it was called off.
@@ -93,6 +98,8 @@ private:
     void measureGaps(const BodySurface& surface,
                      std::span<const uint32_t> nearest);
     void findRounds(const BodySurface& surface);
+    void findCoarseCells(const BodySurface& surface);
+    std::optional<std::size_t> cellOf(Vec3 point) const;  // by its lowest corner; none outside the grid
     template <class DistanceOf>
     Contact contactBy(Vec3 point,
                       const DistanceOf& distanceOf) const;
@@ -107,9 +114,11 @@ private:
         return m_distance[indexOf(x, y, z)];
     }
 
+    Bounds3 m_box{.min = {1.0, 1.0, 1.0}, .max = {-1.0, -1.0, -1.0}};
     Vec3 m_origin;
     double m_cell = 0.0, m_band = 0.0;  // between the grid's points; how far from the surface it is exact
     double m_steepest = 0.0;
+    Skin m_skin;
     int m_nx = 0, m_ny = 0, m_nz = 0;
     std::vector<float> m_distance;
     // How much nearer the skin is at some of the grid's points, by those points: a bit of each point says whether it is one of
@@ -117,6 +126,7 @@ private:
     std::vector<float> m_rounds;
     std::vector<uint64_t> m_isRound;
     std::vector<uint32_t> m_roundsBefore;
+    std::vector<uint64_t> m_isCoarse;  // of each cell, by its lowest corner, a bit: whether the grid's distances are wrong there
     // The cells with a gap in them between two parts of the skin, by their lowest corners, and how far each of the
     // two is from each corner.
     std::vector<std::size_t> m_gapCells;

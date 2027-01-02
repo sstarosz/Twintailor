@@ -17,7 +17,7 @@
 #include "twintailor/core/File.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Body.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/session/Samples.h"
@@ -159,7 +159,7 @@ int main(int argc,
     // ---- The cloth ----
     // A step is timed on cloth that has been falling for a second, so that it is in contact and its seams are closing.
     const auto step = [&](const Body& body, Behaviour behaviour) {
-        Cloth cloth(mesh, arranged(doc, mesh), behaviour);
+        Simulator cloth(mesh, arranged(doc, mesh), behaviour);
         for (int i = 0; i < 60; ++i) {
             cloth.step(body);
         }
@@ -172,12 +172,12 @@ int main(int argc,
     report.record("cloth step, 2,800 particles, scanned body", 16.0, step(scanned, plain));
     report.record("cloth step, cloth passing through cloth", 15.0, step(scanned, through));
     {
-        Cloth cloth(mesh, arranged(doc, mesh));
+        Simulator cloth(mesh, arranged(doc, mesh));
         for (int i = 0; i < 60; ++i) {
             cloth.step(scanned);
         }
         report.time("carry the cloth over to the same mesh", 6.0, [&] {
-            const Cloth carried = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh);
+            const Simulator carried = Simulator::continued(mesh, arranged(doc, mesh), cloth, mesh);
             (void)carried;
         });
     }
@@ -186,7 +186,7 @@ int main(int argc,
         const Document pleated = session::samples()[10].build();
         const ClothMesh folds = meshOf(pleated, evaluate(pleated));
         const Placement start = arranged(pleated, folds);
-        Cloth cloth(folds, start);
+        Simulator cloth(folds, start);
         for (int i = 0; i < 60; ++i) {
             cloth.step(scanned);
         }
@@ -195,7 +195,7 @@ int main(int argc,
         there.at.x += 0.1;
         const std::vector<Moved> moved{{front, Motion{.before = pleated.get(front).arrangement, .after = there}}};
         report.time("carry a draped pleated skirt's front through space: a step of a gizmo drag", 8.0, [&] {
-            const Cloth carried = Cloth::continued(folds, start, cloth, folds, moved);
+            const Simulator carried = Simulator::continued(folds, start, cloth, folds, moved);
             (void)carried;
         });
     }
@@ -214,7 +214,7 @@ int main(int argc,
         }
         std::printf("(the trousers have %zu particles)\n", particles);
         const Body& avatar = project::avatar();
-        Cloth cloth(legs, arranged(trousers, legs));
+        Simulator cloth(legs, arranged(trousers, legs));
         for (int i = 0; i < 60; ++i) {
             cloth.step(avatar);
         }
@@ -225,7 +225,7 @@ int main(int argc,
         const session::Sample& garment = session::samples()[static_cast<std::size_t>(sample - 1)];
         const Document worn = garment.build();
         const ClothMesh cut = meshOf(worn, evaluate(worn));
-        Cloth cloth(cut, arranged(worn, cut));
+        Simulator cloth(cut, arranged(worn, cut));
         int steps = 0;
         for (const auto& [moment, until] : {std::pair{"being sewn", 30}, std::pair{"worn", 240}}) {
             for (; steps < until; ++steps) {
@@ -233,7 +233,7 @@ int main(int argc,
             }
             StepTimes least;
             const double took = perf::bestMilliseconds(
-                [&, now = Cloth(cloth)]() mutable {
+                [&, now = Simulator(cloth)]() mutable {
                     now.step(project::avatar());
                     if (least.particles == 0 || now.lastStep().whole() < least.whole()) {
                         least = now.lastStep();

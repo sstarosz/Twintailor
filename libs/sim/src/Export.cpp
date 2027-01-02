@@ -11,6 +11,7 @@
 #include "Arranging.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Normals.h"
 
@@ -76,7 +77,7 @@ std::vector<std::size_t> weldedTo(const ClothMesh& mesh,
                                   const Placement& positions,
                                   const std::vector<std::size_t>& starts,
                                   std::size_t particles) {
-    constexpr double closed = 1e-3;  // cm
+    constexpr double closed = 1e-3_cm;
     std::vector<std::size_t> to(particles);
     std::ranges::iota(to, std::size_t{0});
     const auto first = [&](std::size_t i) {

@@ -4,10 +4,13 @@
 #include <vector>
 
 #include "twintailor/core/Math.h"
+#include "twintailor/core/Units.h"
+
+namespace twintailor {
+struct PanelMesh;
+}  // namespace twintailor
 
 namespace twintailor::sim {
-
-struct PanelMesh;
 
 // For each point of `now`, the spot of `was`, the same panel before a change, whose place in the drape it takes. A
 // sewn edge and a crease take the place they had: new cloth laid straight on beyond a seam would go through the
@@ -16,7 +19,7 @@ struct PanelMesh;
 // of `now`.
 struct Spot {
     Vec2 at;
-    double above = 0.0;  // cm in front of the cloth there
+    double above = 0.0_cm;  // in front of the cloth there
 };
 std::vector<Spot> spotsBefore(const PanelMesh& now,
                               const std::vector<bool>& sewn,

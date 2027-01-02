@@ -74,7 +74,7 @@
 #include "twintailor/render/Renderer.h"
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/Samples.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/ClothNews.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
@@ -459,19 +459,19 @@ TEST_CASE("Space starts and stops the simulation, from the 3D view as well; it k
     for (int i = 0; i < 10; ++i) {
         w.window.tick();
     }
-    const double time = w.window.session().cloth().time;
+    const double time = w.window.session().cloth().state->time;
     EXPECT((time > 0.0), "the cloth moves");
     w.window.space()->key(QKeyCombination(Qt::Key_Space));
     EXPECT((!simulate->isChecked() && simulate->text() == "Simulate"), "Space again pauses it");
     for (int i = 0; i < 10; ++i) {
         w.window.tick();
     }
-    EXPECT((w.window.session().cloth().time == time), "paused, the cloth stands still");
+    EXPECT((w.window.session().cloth().state->time == time), "paused, the cloth stands still");
     w.window.space()->key(QKeyCombination(Qt::Key_Space));
     for (int i = 0; i < 10; ++i) {
         w.window.tick();
     }
-    EXPECT((w.window.session().cloth().time > time), "and starts again where it was");
+    EXPECT((w.window.session().cloth().state->time > time), "and starts again where it was");
 }
 
 TEST_CASE("Reset is undone from the window, and a redone one stops the cloth",
@@ -485,14 +485,15 @@ TEST_CASE("Reset is undone from the window, and a redone one stops the cloth",
     }
     simulate->setChecked(false);
     w.window.tick();
-    const double time = session.cloth().time;
+    const double time = session.cloth().state->time;
     w.window.shelf()->reset()->trigger();
     w.window.tick();
     EXPECT((!session.clothShown() && w.window.helpLine().contains("Ctrl+Z")), "Reset takes the cloth off, and says how to get it back");
     EXPECT(w.window.shelf()->undo()->isEnabled(), "there is something to undo");
     w.window.shelf()->undo()->trigger();
     w.window.tick();
-    EXPECT((session.clothShown() && session.cloth().time == time && !simulate->isChecked()), "undo brings the drape back, standing still");
+    EXPECT((session.clothShown() && session.cloth().state->time == time && !simulate->isChecked()),
+           "undo brings the drape back, standing still");
 
     simulate->setChecked(true);
     w.window.tick();
@@ -694,7 +695,7 @@ TEST_CASE("simulate runs the cloth; copy and instance add a panel beside",
     for (int i = 0; i < 20; ++i) {
         w.window.tick();
     }
-    EXPECT((w.window.session().clothShown() && w.window.session().cloth().time > 0.2), "Simulate lets the cloth fall");
+    EXPECT((w.window.session().clothShown() && w.window.session().cloth().state->time > 0.2), "Simulate lets the cloth fall");
     w.window.shelf()->reset()->trigger();
     w.window.tick();
     EXPECT((!w.window.shelf()->simulate()->isChecked()), "Reset stops it");
@@ -2714,25 +2715,25 @@ TEST_CASE(
         }
         w.window.tick();
     };
-    const auto moved = [&](const sim::Placement& was) {
+    const auto moved = [&](const Placement& was) {
         double most = 0.0;
         for (std::size_t p = 0; p < was.size(); ++p) {
             for (std::size_t i = 0; i < was[p].size(); ++i) {
-                most = std::max(most, length(session.cloth().positions[p][i] - was[p][i]));
+                most = std::max(most, length(session.cloth().state->positions[p][i] - was[p][i]));
             }
         }
         return most;
     };
 
-    sim::Placement positions = session.cloth().positions;
-    double time = session.cloth().time;
+    Placement positions = session.cloth().state->positions;
+    double time = session.cloth().state->time;
     // Move (W): the selected panel is carried, drape and all.
     w.window.shelf()->action(Tool::Move)->trigger();
     w.window.tick();
     const Arrangement before = w.doc().get(front).arrangement;
     drag();
     const Arrangement after = w.doc().get(front).arrangement;
-    EXPECT((!held && !session.simulating() && session.cloth().time == time), "with Move the cloth stays paused too");
+    EXPECT((!held && !session.simulating() && session.cloth().state->time == time), "with Move the cloth stays paused too");
     EXPECT((after.at.x > before.at.x + 1.0 && after.at.y > before.at.y), "and the panel moved in space as it was dragged, right and up");
     EXPECT((moved(positions) > 1.0), "its drape went with it");
     w.window.shelf()->undo()->trigger();
@@ -2743,10 +2744,10 @@ TEST_CASE(
     w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     const std::string pattern = toText(w.doc());
-    positions = session.cloth().positions;
-    time = session.cloth().time;
+    positions = session.cloth().state->positions;
+    time = session.cloth().state->time;
     drag();
-    EXPECT((!held && session.cloth().time == time && moved(positions) < 1e-9), "with Select the paused cloth is not pulled");
+    EXPECT((!held && session.cloth().state->time == time && moved(positions) < 1e-9), "with Select the paused cloth is not pulled");
     EXPECT((!session.simulating() && toText(w.doc()) == pattern), "it stays paused, and the document as it was");
 
     // Playing: a drag pulls the cloth, whatever the tool.
@@ -2783,9 +2784,9 @@ TEST_CASE(
     w.window.showBodySeeThrough(true);
     w.window.select(back);
     w.window.tick();
-    time = session.cloth().time;
+    time = session.cloth().state->time;
     drag();
-    EXPECT((w.doc().get(back).arrangement.at.x > backBefore.at.x + 1.0 && !held && session.cloth().time == time),
+    EXPECT((w.doc().get(back).arrangement.at.x > backBefore.at.x + 1.0 && !held && session.cloth().state->time == time),
            "through a see-through body Move carries the paused panel behind it");
     w.window.shelf()->undo()->trigger();
     w.window.shelf()->action(Tool::Select)->trigger();
@@ -2793,7 +2794,7 @@ TEST_CASE(
     w.window.shelf()->simulate()->setChecked(true);
     w.window.tick();
     drag();
-    EXPECT((held && session.cloth().time > time), "and playing, a drag pulls it");
+    EXPECT((held && session.cloth().state->time > time), "and playing, a drag pulls it");
     w.window.shelf()->simulate()->setChecked(false);
     w.window.tick();
 
@@ -3123,7 +3124,7 @@ TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work a
         return onView(space, {centre.x + render::gizmoViewRingPixels * pixel * std::cos(radians),
                               centre.y - render::gizmoViewRingPixels * pixel * std::sin(radians)});
     };
-    const sim::Placement drape = session.cloth().positions;
+    const Placement drape = session.cloth().state->positions;
     space.press(onRing(0.0), Qt::LeftButton, {});
     for (int step = 1; step <= 6; ++step) {
         space.moveTo(onRing(-15.0 * step), Qt::LeftButton, Qt::ControlModifier);
@@ -3134,7 +3135,7 @@ TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work a
     double turned = 0.0;
     for (std::size_t p = 0; p < drape.size(); ++p) {
         for (std::size_t i = 0; i < drape[p].size(); ++i) {
-            turned = std::max(turned, length(session.cloth().positions[p][i] - drape[p][i]));
+            turned = std::max(turned, length(session.cloth().state->positions[p][i] - drape[p][i]));
         }
     }
     EXPECT((turned > 5.0), "the panel's drape turned");
@@ -4165,9 +4166,9 @@ TEST_CASE("a change on the table, in a dock or in 3D, and undo, pause the cloth,
     // Play is up, no time passes, and the help line says what happened and what to do.
     const auto paused = [&] {
         w.window.tick();  // undo and redo bring back the drape of that state, with its time
-        const double time = session.cloth().time;
+        const double time = session.cloth().state->time;
         frames();
-        return !simulate->isChecked() && simulate->text() == "Simulate" && !session.simulating() && session.cloth().time == time &&
+        return !simulate->isChecked() && simulate->text() == "Simulate" && !session.simulating() && session.cloth().state->time == time &&
                w.window.helpLine().contains("paused the cloth") && w.window.helpLine().contains("Space");
     };
 
@@ -4750,8 +4751,8 @@ TEST_CASE("a seam the cloth could not close says so on its card, which keeps its
     w.window.tick();
     REQUIRE(session.clothShown());
     // One stitched point pulled under the floor and held there, where the one sewn to it cannot follow.
-    const sim::Stitch stitch = session.cloth().mesh->stitches.front();
-    emit w.window.space()->clothPulled(session.cloth().mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0},
+    const Stitch stitch = session.cloth().state->mesh->stitches.front();
+    emit w.window.space()->clothPulled(session.cloth().state->mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0},
                                        session::DragPhase::Begin);
     for (int i = 0; i < 600; ++i) {
         w.window.tick();
@@ -5804,7 +5805,7 @@ TEST_CASE("another avatar is an undo step; Ctrl+Z brings back the one before, an
     for (int i = 0; i < 20; ++i) {
         w.window.tick();
     }
-    const double time = w.window.session().cloth().time;
+    const double time = w.window.session().cloth().state->time;
 
     REQUIRE(w.window.loadAvatar(cube));
     EXPECT((!w.window.shelf()->simulate()->isChecked()), "Play is up: on another body the cloth starts again");
@@ -5817,7 +5818,7 @@ TEST_CASE("another avatar is an undo step; Ctrl+Z brings back the one before, an
     w.waitForTheBody();
     EXPECT((w.window.session().bodySurface().points.size() == points && w.window.outliner()->bodyShown() == "avatarV1.obj"),
            "one undo goes back, the cube loaded twice being one step");
-    EXPECT((w.window.session().clothShown() && w.window.session().cloth().time == time), "with the drape that hung on that body");
+    EXPECT((w.window.session().clothShown() && w.window.session().cloth().state->time == time), "with the drape that hung on that body");
     EXPECT((w.window.isWindowModified()), "which was never saved");
     REQUIRE(w.window.saveAs(folder.filePath("draped.twintail")));
     REQUIRE(w.window.loadAvatar(cube));
@@ -5867,7 +5868,7 @@ TEST_CASE("Play pressed while a new avatar is worked out says so, and the cloth 
     for (int i = 0; i < 10; ++i) {
         w.window.tick();
     }
-    EXPECT((w.window.session().clothShown() && w.window.session().cloth().time > 0.0), "then it plays, with no second press");
+    EXPECT((w.window.session().clothShown() && w.window.session().cloth().state->time > 0.0), "then it plays, with no second press");
     EXPECT(w.window.helpLine().startsWith("Playing"), "and says so");
 
     // Pressed again while the next is worked out, and let go: nothing starts.
@@ -6368,8 +6369,8 @@ TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, an
     emit w.window.outliner()->seamShownChanged(seam, false);
     w.window.showBodySeeThrough(true);
     w.window.tick();
-    const sim::Placement hung = session.cloth().positions;
-    const double time = session.cloth().time;
+    const Placement hung = session.cloth().state->positions;
+    const double time = session.cloth().state->time;
     REQUIRE(w.window.saveAs(path));
     w.window.tick();
     EXPECT((!w.window.isWindowModified()), "all of it is saved");
@@ -6381,15 +6382,15 @@ TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, an
     const auto asLeft = [&] {
         EXPECT((session.clothShown() && !session.simulating() && !w.window.shelf()->simulate()->isChecked()),
                "the cloth is there, standing still");
-        REQUIRE((session.clothShown() && session.cloth().positions.size() == hung.size()));
+        REQUIRE((session.clothShown() && session.cloth().state->positions.size() == hung.size()));
         double off = 0.0;
         for (std::size_t p = 0; p < hung.size(); ++p) {
-            REQUIRE(session.cloth().positions[p].size() == hung[p].size());
+            REQUIRE(session.cloth().state->positions[p].size() == hung[p].size());
             for (std::size_t i = 0; i < hung[p].size(); ++i) {
-                off = std::max(off, length(session.cloth().positions[p][i] - hung[p][i]));
+                off = std::max(off, length(session.cloth().state->positions[p][i] - hung[p][i]));
             }
         }
-        EXPECT((off == 0.0 && session.cloth().time == time), "every particle where it was left");
+        EXPECT((off == 0.0 && session.cloth().state->time == time), "every particle where it was left");
         EXPECT((!session.panelActive(back) && !session.panelShown(front) && !session.seamShown(seam)), "frozen and hidden as left");
         EXPECT((session.bodySeeThrough() && w.window.findChild<QAction*>("seeThroughBody")->isChecked()),
                "the body see-through, and the menu says so");
@@ -6408,14 +6409,15 @@ TEST_CASE("a file opens as it was left: the drape, what is frozen and hidden, an
         w.window.tick();
     }
     std::size_t frozen = 0;
-    while (!(session.cloth().mesh->panels[frozen].panel == back)) {
+    while (!(session.cloth().state->mesh->panels[frozen].panel == back)) {
         ++frozen;
     }
     double most = 0.0;
     for (std::size_t i = 0; i < hung[frozen].size(); ++i) {
-        most = std::max(most, length(session.cloth().positions[frozen][i] - hung[frozen][i]));
+        most = std::max(most, length(session.cloth().state->positions[frozen][i] - hung[frozen][i]));
     }
-    EXPECT((session.cloth().time > time && most == 0.0 && w.window.isWindowModified()), "it runs on from there, but for the frozen panel");
+    EXPECT((session.cloth().state->time > time && most == 0.0 && w.window.isWindowModified()),
+           "it runs on from there, but for the frozen panel");
 }
 
 TEST_CASE("what is typed in a field is saved, without Enter; what cannot be taken stops the save",
@@ -6555,7 +6557,7 @@ TEST_CASE("unsaved work is copied, and what a run that stopped left is offered a
         EXPECT((recover.questions().size() == 1 && w.window.windowTitle().startsWith("mine[*]")), "opened, under its name");
         EXPECT((w.window.isWindowModified() && asNumber(w.doc().get(w.parameter("chest")).value) == 104.0),
                "with the work that was not saved");
-        EXPECT((w.window.session().clothShown() && w.window.session().cloth().time > 0.0), "cloth and all");
+        EXPECT((w.window.session().clothShown() && w.window.session().cloth().state->time > 0.0), "cloth and all");
         EXPECT((copies() == 1 && runs() == 1), "the copy is this run's now");
         choose(w, "fileSave");
         w.window.tick();
@@ -6798,7 +6800,7 @@ TEST_CASE("every sample meshes; random clicks, drags and keys on both views and 
         w.window.openSample(i);
         w.window.tick();
         std::size_t problems = 0;
-        for (const sim::PanelMesh& mesh : w.window.session().mesh()->panels) {
+        for (const PanelMesh& mesh : w.window.session().mesh()->panels) {
             problems += static_cast<std::size_t>(!mesh.problem.empty());
         }
         EXPECT((problems == 0 && !w.window.session().mesh()->panels.empty()),
@@ -7163,11 +7165,11 @@ TEST_CASE("the status bar's help line gives way to the pointer's place; nothing 
 
 namespace {
 
-std::size_t trianglesOf(const sim::ClothMesh& mesh,
+std::size_t trianglesOf(const ClothMesh& mesh,
                         const std::string& without = {},
                         const Document* doc = nullptr) {
     std::size_t triangles = 0;
-    for (const sim::PanelMesh& panel : mesh.panels) {
+    for (const PanelMesh& panel : mesh.panels) {
         if (!doc || doc->get(panel.panel).name != without) {
             triangles += panel.triangles.size();
         }
@@ -7567,7 +7569,7 @@ TEST_CASE("the README's first garment: the trousers drape, take a wider waist, a
     for (int i = 0; i < 400; ++i) {
         w.window.tick();
     }
-    EXPECT((session.clothShown() && !session.cloth().sewing && session.cloth().open.empty()), "every seam closes");
+    EXPECT((session.clothShown() && !session.cloth().state->sewing && session.cloth().open.empty()), "every seam closes");
 
     type(w.window.parameters()->field(w.parameter("waist")), "80");
     for (int i = 0; i < 400; ++i) {
@@ -8808,7 +8810,7 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
     const auto folded = [&](SeamId seam) {
         w.window.tick();
         return std::ranges::count_if(w.window.session().mesh()->stitches,
-                                     [&](const sim::Stitch& s) { return s.seam == seam && s.fold == 180.0; });
+                                     [&](const Stitch& s) { return s.seam == seam && s.fold == 180.0; });
     };
     // The crease's colour within a few pixels of a place on the table, along the seam there.
     const auto creaseDrawn = [&](QPointF at) {
@@ -8869,7 +8871,7 @@ TEST_CASE(
     EXPECT((field("seamOpens")->text() == "180" && field("seamHold")->text() == "50"), "and the card shows them");
     double most = 0.0;
     double least = 180.0;
-    for (const sim::Stitch& stitch : w.window.session().mesh()->stitches) {
+    for (const Stitch& stitch : w.window.session().mesh()->stitches) {
         if (stitch.seam == w.second) {
             most = std::max(most, stitch.fold), least = std::min(least, stitch.fold);
         }
@@ -8913,7 +8915,7 @@ TEST_CASE("a seam is switched off and on with its card; off, it holds nothing an
     w.window.select(w.middle);
     const auto stitched = [&](SeamId seam) {
         w.window.tick();
-        return std::ranges::count_if(w.window.session().mesh()->stitches, [&](const sim::Stitch& s) { return s.seam == seam; });
+        return std::ranges::count_if(w.window.session().mesh()->stitches, [&](const Stitch& s) { return s.seam == seam; });
     };
     // How blue the table is on the second seam's edge of the right panel.
     const auto blue = [&] {
@@ -9531,13 +9533,13 @@ TEST_CASE("Reset the selected panels takes only their cloth off; the others keep
     w.window.tick();
     REQUIRE(session.clothShown());
     const auto indexOf = [&](PanelId panel) {
-        return static_cast<std::size_t>(std::ranges::find(session.cloth().mesh->panels, panel, &sim::PanelMesh::panel) -
-                                        session.cloth().mesh->panels.begin());
+        return static_cast<std::size_t>(std::ranges::find(session.cloth().state->mesh->panels, panel, &PanelMesh::panel) -
+                                        session.cloth().state->mesh->panels.begin());
     };
     const std::size_t front = indexOf(w.panel("front"));
     const std::size_t back = indexOf(w.panel("back"));
-    const sim::Placement hung = session.cloth().positions;
-    const sim::Placement arranged = sim::arranged(session.document(), *session.cloth().mesh);
+    const Placement hung = session.cloth().state->positions;
+    const Placement arranged = sim::arranged(session.document(), *session.cloth().state->mesh);
 
     resetSelected->trigger();
     w.window.tick();
@@ -9547,12 +9549,12 @@ TEST_CASE("Reset the selected panels takes only their cloth off; the others keep
     const auto same = [](const std::vector<Vec3>& a, const std::vector<Vec3>& b) {
         return a.size() == b.size() && std::ranges::equal(a, b, [](Vec3 p, Vec3 q) { return length(p - q) == 0.0; });
     };
-    EXPECT(same(session.cloth().positions[front], arranged[front]), "the selected panel is back where it is arranged");
-    EXPECT(same(session.cloth().positions[back], hung[back]), "the other keeps its drape");
+    EXPECT(same(session.cloth().state->positions[front], arranged[front]), "the selected panel is back where it is arranged");
+    EXPECT(same(session.cloth().state->positions[back], hung[back]), "the other keeps its drape");
 
     w.window.shelf()->undo()->trigger();
     w.window.tick();
-    EXPECT(same(session.cloth().positions[front], hung[front]), "undo brings the drape back");
+    EXPECT(same(session.cloth().state->positions[front], hung[front]), "undo brings the drape back");
 }
 
 TEST_CASE("View > Body wireframe draws the avatar's triangles over it, and changes nothing that is saved",
@@ -9625,7 +9627,7 @@ TEST_CASE("the ground is set under Simulation in the Outliner, and the floor gri
         w.window.tick();
     }
     double lowest = 1e9;
-    for (const auto& panel : session.cloth().positions) {
+    for (const auto& panel : session.cloth().state->positions) {
         for (const Vec3& p : panel) {
             lowest = std::min(lowest, p.y);
         }

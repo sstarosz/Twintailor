@@ -15,8 +15,9 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/cloth/SimulationWorld.h"
 #include "twintailor/sim/Measure.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Normals.h"
@@ -86,6 +87,27 @@ constexpr Colour colourOf(FabricColour fabric) {
 // shows at a glance and what it is (its fabric, an instance) still does.
 constexpr Colour behind(Colour front) { return {front.red * 0.58F, front.green * 0.61F, front.blue * 0.77F, front.alpha}; }
 
+// The cloth last seen; one with no panels while there is none.
+const cloth::ClothSnapshot& clothOf(const session::Session& session) {
+    static const cloth::ClothSnapshot none{.restShape = std::make_shared<const cloth::ClothRestShape>(), .motion = {}};
+    return session.cloth() ? *session.cloth() : none;
+}
+
+// A panel of the cloth last seen and where its particles are. No mesh: the cloth has no such panel.
+struct ShownPanel {
+    const PanelMesh* mesh = nullptr;
+    std::span<const Vec3> positions;  // as many as the mesh has points
+};
+ShownPanel shownPanel(const session::Session& session,
+                      PanelId id) {
+    const cloth::ClothSnapshot& cloth = clothOf(session);
+    const cloth::PanelRestShape* const panel = cloth.restShape->find(id);
+    if (!panel) {
+        return {};
+    }
+    return {panel->mesh.get(), cloth.motion.panels[static_cast<std::size_t>(panel - cloth.restShape->panels.data())].positions};
+}
+
 // The particles along a shown panel's edge, where the cloth has them now, with how far along the edge each lies,
 // flat, as a share of the edge. Empty when the panel is hidden or the cloth has no such edge.
 struct AlongEdge {
@@ -94,20 +116,17 @@ struct AlongEdge {
 };
 AlongEdge alongEdge(const session::Session& session,
                     const PanelEdge& edge) {
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
-    const sim::PanelMesh* panel = mesh.find(edge.panel);
+    const auto [panel, placed] = shownPanel(session, edge.panel);
     if (!panel || !session.panelShown(edge.panel)) {
         return {};
     }
-    const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
-    const sim::EdgeParticles* along = panel->along(edge.edge);
-    if (!along || along->points.empty() || i >= positions.size() || positions[i].size() != panel->points.size()) {
+    const EdgeParticles* along = panel->along(edge.edge);
+    if (!along || along->points.empty()) {
         return {};
     }
-    AlongEdge found{.places = {positions[i][along->points.front()]}, .shares = {0.0}};
+    AlongEdge found{.places = {placed[along->points.front()]}, .shares = {0.0}};
     for (std::size_t k = 1; k < along->points.size(); ++k) {
-        found.places.push_back(positions[i][along->points[k]]);
+        found.places.push_back(placed[along->points[k]]);
         found.shares.push_back(found.shares.back() + length(panel->points[along->points[k]] - panel->points[along->points[k - 1]]));
     }
     const double total = std::max(found.shares.back(), 1e-12);
@@ -223,20 +242,21 @@ void addSewing(Scene& scene,
 // edges, and one from each particle to the particle it is sewn to, which shows
 // which end meets which (a twisted seam's lines cross). A closed seam has none,
 // so that the cloth is seen as it will be, unless it is the selected one, which
-// is in amber and comes last, to lie on top. One the cloth could not close is
-// lined in red. A hidden seam has no lines, and a hidden panel's side of a seam
+// is in amber and comes last, to lie on top. One that waits, because both its
+// sides are held or frozen, is lined in red. A hidden seam has no lines, and a hidden panel's side of a seam
 // is left out with the lines to it. A seam that is off holds nothing: it is
 // lined only while selected, along its edges, in amber.
 void addSeams(Scene& scene,
               const session::Session& session,
               const SceneOptions& options) {
     const Document& doc = session.document();
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
+    const cloth::ClothSnapshot& cloth = clothOf(session);
+    const std::vector<cloth::PanelRestShape>& panels = cloth.restShape->panels;
+    const std::vector<cloth::PanelMotion>& states = cloth.motion.panels;
     const auto pixel = static_cast<float>(options.pixel);
     const auto placed = [&](std::size_t panel, std::uint32_t point) {
-        return panel < positions.size() && panel < mesh.panels.size() && positions[panel].size() == mesh.panels[panel].points.size() &&
-               point < positions[panel].size();
+        return panel < states.size() && panel < panels.size() && states[panel].positions.size() == panels[panel].mesh->points.size() &&
+               point < states[panel].positions.size();
     };
     // The lines along the sewn parts of the edges, where the cloth has them.
     const auto edgesOf = [&](SeamId seam, Colour colour, float width) {
@@ -251,31 +271,32 @@ void addSeams(Scene& scene,
         }
         return edges;
     };
+    const std::vector<cloth::WaitingSeam> waiting = cloth::waitingSeams(cloth);
     std::vector<Lines> selected;
     // A seam's stitches follow each other.
-    const auto ofOneSeam = [](const sim::Stitch& a, const sim::Stitch& b) { return a.seam == b.seam; };
-    for (const auto& stitches : mesh.stitches | std::views::chunk_by(ofOneSeam)) {
+    const auto ofOneSeam = [](const Stitch& a, const Stitch& b) { return a.seam == b.seam; };
+    for (const auto& stitches : cloth.restShape->stitches | std::views::chunk_by(ofOneSeam)) {
         const SeamId id = stitches.front().seam;
         // A mesh a few frames old may name a seam that is gone, or off by now.
         if (!doc.contains(id) || !doc.get(id).on || !session.seamShown(id)) {
             continue;
         }
         const bool chosen = std::ranges::contains(options.seams, id);
-        const bool leftOpen = findBy(session.cloth().open, id, &sim::OpenSeam::seam) != nullptr;
+        const bool leftOpen = std::ranges::contains(waiting, id, &cloth::WaitingSeam::seam);
         const Colour colour = chosen ? selectedColour : leftOpen ? openColour : seamColour;
         Lines threads{.points = {}, .colour = colour, .width = threadWidth * pixel, .lift = seamLift};
         if (!chosen) {
             threads.colour.alpha = threadAlpha;
         }
         bool closed = true;
-        for (const sim::Stitch& stitch : stitches) {
+        for (const Stitch& stitch : stitches) {
             if (!placed(stitch.panelA, stitch.pointA) || !placed(stitch.panelB, stitch.pointB)) {
                 continue;
             }
-            const Vec3 a = positions[stitch.panelA][stitch.pointA];
-            const Vec3 b = positions[stitch.panelB][stitch.pointB];
+            const Vec3 a = states[stitch.panelA].positions[stitch.pointA];
+            const Vec3 b = states[stitch.panelB].positions[stitch.pointB];
             closed = closed && length(a - b) <= sim::joinedWithin;
-            if (session.panelShown(mesh.panels[stitch.panelA].panel) && session.panelShown(mesh.panels[stitch.panelB].panel)) {
+            if (session.panelShown(panels[stitch.panelA].id) && session.panelShown(panels[stitch.panelB].id)) {
                 threads.points.insert(threads.points.end(), {pointOf(a), pointOf(b)});
             }
         }
@@ -319,18 +340,11 @@ void addPanelLines(Scene& scene,
     if (!options.selected || !session.panelShown(*options.selected)) {
         return;
     }
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
-    const sim::PanelMesh* panel = mesh.find(*options.selected);
+    const auto [panel, placed] = shownPanel(session, *options.selected);
     const PanelResult* shape = findBy(session.editor().shapes().panels, *options.selected, &PanelResult::panel);
     if (!panel || !shape) {
         return;
     }
-    const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
-    if (i >= positions.size() || positions[i].size() != panel->points.size()) {
-        return;
-    }
-    const std::vector<Vec3>& placed = positions[i];
     // The pieces of the flat line from `from` to `to`, two points each, where the cloth has them.
     const auto onCloth = [&](Vec2 from, Vec2 to, std::vector<Point>& points) {
         const Vec2 way = to - from;
@@ -405,8 +419,8 @@ const BodyShape::Laid& laidOn(BodyShape& body,
 
 // Where the cloth has a spot of its flat panel now: between the particles of the flat triangle it is in, or, when
 // the outline has changed so that it is in none, at the particle nearest it.
-Vec3 onCloth(const sim::PanelMesh& panel,
-             const std::vector<Vec3>& placed,
+Vec3 onCloth(const PanelMesh& panel,
+             std::span<const Vec3> placed,
              Vec2 flat) {
     for (const auto& t : panel.triangles) {
         const std::array<Vec2, 3> corner{panel.points[t[0]], panel.points[t[1]], panel.points[t[2]]};
@@ -434,17 +448,11 @@ void addClothSpot(Scene& scene,
     if (!session.panelShown(spot.panel)) {
         return;
     }
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
-    const sim::PanelMesh* panel = mesh.find(spot.panel);
+    const auto [panel, placed] = shownPanel(session, spot.panel);
     if (!panel || panel->points.empty()) {
         return;
     }
-    const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
-    if (i >= positions.size() || positions[i].size() != panel->points.size()) {
-        return;
-    }
-    scene.markers.push_back({.place = pointOf(onCloth(*panel, positions[i], spot.flat)),
+    scene.markers.push_back({.place = pointOf(onCloth(*panel, placed, spot.flat)),
                              .facing = std::nullopt,
                              .colour = clothSpotColour,
                              .radius = clothSpotRadius,
@@ -560,8 +568,9 @@ void addTapes(Scene& scene,
     }
 }
 
-// The floor: a line every 10 cm for two metres around the middle, stronger every metre.
-void addFloor(Scene& scene) {
+// The ground: a line every 10 cm for two metres around the middle, stronger every metre.
+void addFloor(Scene& scene,
+              float height) {
     Lines fine{{}, {1.0F, 1.0F, 1.0F, 0.06F}};
     Lines metres{{}, {1.0F, 1.0F, 1.0F, 0.18F}};
     constexpr int reach = 200;
@@ -569,7 +578,7 @@ void addFloor(Scene& scene) {
         Lines& into = at % 100 == 0 ? metres : fine;
         const auto a = static_cast<float>(at);
         constexpr auto r = static_cast<float>(reach);
-        into.points.insert(into.points.end(), {{a, 0.0F, -r}, {a, 0.0F, r}, {-r, 0.0F, a}, {r, 0.0F, a}});
+        into.points.insert(into.points.end(), {{a, height, -r}, {a, height, r}, {-r, height, a}, {r, height, a}});
     }
     scene.lines.push_back(std::move(fine));
     scene.lines.push_back(std::move(metres));
@@ -607,13 +616,13 @@ namespace {
 // band that joins the sheets there, so that it is lit as an edge and not as the face. Triangles are added by the
 // caller, and so are the points beside creases.
 void addSides(Surface& surface,
-              const sim::PanelMesh& panel,
+              const PanelMesh& panel,
               std::span<const Vec3> places,
               std::span<const Vec3> normals) {
     const std::size_t particles = places.size();
     // Out of the panel, across its outline: the outline runs counter-clockwise seen from the front.
     std::vector<Vec3> outwards(particles);
-    for (const sim::EdgeParticles& edge : panel.edges) {
+    for (const EdgeParticles& edge : panel.edges) {
         for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
             const std::uint32_t a = edge.points[k];
             const std::uint32_t b = edge.points[k + 1];
@@ -685,7 +694,7 @@ struct Nose {
 // and the cloth beside two such neighbours on the outline is lit as the panel lies there, up to the band. A
 // particle a stitch holds is drawn where it is, with the other cloth.
 void addSheets(Surface& surface,
-               const sim::PanelMesh& panel,
+               const PanelMesh& panel,
                std::span<const Vec3> places,
                std::span<const char> sewn) {
     const auto particles = static_cast<std::uint32_t>(places.size());
@@ -712,11 +721,11 @@ void addSheets(Surface& surface,
         }
         onACrease.emplace_back(std::minmax(a, b));
     };
-    for (const sim::Hinge& hinge : panel.hinges) {
+    for (const Hinge& hinge : panel.hinges) {
         if (hinge.a >= particles || hinge.b >= particles || hinge.crease >= panel.creases.size()) {
             continue;
         }
-        const sim::CreaseLine& crease = panel.creases[hinge.crease];
+        const CreaseLine& crease = panel.creases[hinge.crease];
         if (crease.hold <= 0.0 || (crease.angle == 0.0 && crease.endAngle == 0.0)) {
             continue;
         }
@@ -726,7 +735,7 @@ void addSheets(Surface& surface,
         lineAlong(hinge.a, hinge.b);
     }
     if (sewn.size() == particles) {
-        for (const sim::EdgeParticles& edge : panel.edges) {
+        for (const EdgeParticles& edge : panel.edges) {
             for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
                 const std::uint32_t a = edge.points[k];
                 const std::uint32_t b = edge.points[k + 1];
@@ -798,7 +807,7 @@ void addSheets(Surface& surface,
         Nose& nose = noses[k];
         nose.into = {acrossTheLine(left[k].into), acrossTheLine(right[k].into)};
         const double turn = std::min(std::numbers::pi - std::acos(std::clamp(dot(nose.into[0], nose.into[1]), -1.0, 1.0)), mostRoundTurn);
-        constexpr double flat = 0.05;  // radians: less is not a fold to round
+        constexpr double flat = 0.05_rad;  // less is not a fold to round
         if (turn < flat || length(nose.into[0]) <= 0.0 || length(nose.into[1]) <= 0.0) {
             continue;
         }
@@ -942,7 +951,7 @@ void addSheets(Surface& surface,
     // The band along the outline, of the points that face out across it, and through the points of a fold's
     // round that lie on the outline: its front faces out.
     const auto edgeOf = [&](std::uint32_t k) { return Corner{k + 2 * particles, k + 3 * particles}; };
-    for (const sim::EdgeParticles& edge : panel.edges) {
+    for (const EdgeParticles& edge : panel.edges) {
         for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
             const std::uint32_t a = edge.points[k];
             const std::uint32_t b = edge.points[k + 1];
@@ -984,39 +993,120 @@ BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
 
 namespace {
 
-// A panel's cloth coloured by what the steps watch: one surface for each colour of `heat`, with the
-// triangles whose hottest particle falls in it. A point of a layer shows particle k % particles(); one between
-// two particles, the hotter of them.
-void addWatched(Scene& scene,
-                const Surface& surface,
-                const std::vector<float>& values,
-                double top) {
+// Of each particle of a panel, how sharply the cloth is bent across the sides it is on, more or less than as cut: the
+// sharpest. Two triangles turned against each other by an angle are cloth bent round a radius of the distance between
+// their middles, for each rad. O(triangles), and it asks for memory: for a developer's eyes, not in a step.
+std::vector<float> bent(const PanelMesh& mesh,
+                        std::span<const Vec3> positions) {
+    std::vector<float> sharpest(positions.size(), 0.0F);
+    const auto areaOf = [&](std::uint32_t a, std::uint32_t b, std::uint32_t far) {
+        return std::abs(cross(mesh.points[b] - mesh.points[a], mesh.points[far] - mesh.points[a])) / 2.0;
+    };
+    for (const cloth::SideAtRest& side : cloth::bendsAtRest(mesh, {}).sides) {
+        const double areas = areaOf(side.a, side.b, side.left) + areaOf(side.a, side.b, side.right);
+        if (areas <= 0.0) {
+            continue;
+        }
+        const double turned =
+            std::remainder(cloth::turnOf(positions[side.a], positions[side.b], positions[side.left], positions[side.right]) - side.turn,
+                           2.0 * std::numbers::pi);
+        const auto curvature = static_cast<float>(std::abs(turned) * length(mesh.points[side.b] - mesh.points[side.a]) / areas);
+        for (const std::uint32_t end : {side.a, side.b}) {
+            sharpest[end] = std::max(sharpest[end], curvature);
+        }
+    }
+    return sharpest;
+}
+
+// Of each particle of a panel, what the colouring shows: for threads, the value of its triangles furthest from none.
+// O(triangles).
+std::vector<float> deformed(const PanelMesh& mesh,
+                            const cloth::PanelMotion& motion,
+                            ClothColouring by) {
+    const std::span<const Vec3> positions = motion.positions;
+    if (by == ClothColouring::PressedOn) {
+        return motion.pressedOn.size() == positions.size() ? motion.pressedOn : std::vector<float>(positions.size(), 0.0F);
+    }
+    if (by == ClothColouring::NearCloth) {
+        std::vector<float> nearness(positions.size(), 0.0F);
+        for (std::size_t k = 0; k < nearness.size() && k < motion.roomToCloth.size(); ++k) {
+            nearness[k] = motion.roomToCloth[k] == cloth::NearCloth::nothingNear ? 0.0F : motion.roomToCloth[k] >= -static_cast<float>(cloth::SolverSettings{}.thicknessTolerance) ? 1.0F : 2.0F;
+        }
+        return nearness;
+    }
+    if (by == ClothColouring::Seams) {
+        std::vector<float> sewing(positions.size(), 0.0F);
+        for (std::size_t k = 0; k < sewing.size() && k < motion.sewing.size(); ++k) {
+            sewing[k] = static_cast<float>(motion.sewing[k]);
+        }
+        return sewing;
+    }
+    if (by == ClothColouring::Bent) {
+        return bent(mesh, positions);
+    }
+    if (by == ClothColouring::Speed) {
+        std::vector<float> speeds(positions.size(), 0.0F);
+        for (std::size_t k = 0; k < speeds.size() && k < motion.velocities.size(); ++k) {
+            speeds[k] = static_cast<float>(length(motion.velocities[k]));
+        }
+        return speeds;
+    }
+    const std::vector<cloth::TriangleAtRest> atRest = cloth::trianglesAtRest(mesh);
+    std::vector<float> furthest(positions.size(), 0.0F);
+    for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
+        if (atRest[t].area <= 0.0) {
+            continue;
+        }
+        const auto& [a, b, c] = mesh.triangles[t];
+        const cloth::Strain strain = cloth::strainOf(cloth::threadsOf(atRest[t], positions[a], positions[b], positions[c]));
+        const double value = by == ClothColouring::Sheared                   ? std::abs(strain.shear)
+                             : std::abs(strain.warp) > std::abs(strain.weft) ? strain.warp
+                                                                             : strain.weft;
+        for (const std::uint32_t corner : mesh.triangles[t]) {
+            if (std::abs(value) > std::abs(furthest[corner])) {
+                furthest[corner] = static_cast<float>(value);
+            }
+        }
+    }
+    return furthest;
+}
+
+// A panel's cloth coloured by `values` of its particles, from `low` to `top`: one surface for each colour of `scale`,
+// with the triangles whose particle furthest from none falls in it. A point of a layer shows particle
+// k % particles(); one between two particles, the one of them that is further from none.
+void addColoured(Scene& scene,
+                 const Surface& surface,
+                 const std::vector<float>& values,
+                 std::span<const Colour> scale,
+                 double low,
+                 double top) {
     const std::size_t particles = surface.particles();
     const std::size_t layered = surface.points.size() - surface.between.size();
+    const auto further = [](float one, float other) { return std::abs(one) > std::abs(other) ? one : other; };
     const auto valueAt = [&](std::uint32_t point) {
         if (point < layered) {
             return values[point % particles];
         }
         const Surface::Between& between = surface.between[point - layered];
-        return std::max(values[between.from], values[between.to]);
+        return further(values[between.from], values[between.to]);
     };
-    std::array<std::vector<std::uint32_t>, heat.size()> byColour;
+    std::vector<std::vector<std::uint32_t>> byColour(scale.size());
     for (std::size_t t = 0; t + 2 < surface.triangles.size(); t += 3) {
-        const float hottest =
-            std::max({valueAt(surface.triangles[t]), valueAt(surface.triangles[t + 1]), valueAt(surface.triangles[t + 2])});
-        const double share = top > 0.0 ? static_cast<double>(hottest) / top : 0.0;
+        const float value =
+            further(further(valueAt(surface.triangles[t]), valueAt(surface.triangles[t + 1])), valueAt(surface.triangles[t + 2]));
+        const double share = top > low ? (static_cast<double>(value) - low) / (top - low) : 0.0;
         const auto at =
-            static_cast<std::size_t>(std::clamp(share * static_cast<double>(heat.size()), 0.0, static_cast<double>(heat.size() - 1)));
+            static_cast<std::size_t>(std::clamp(share * static_cast<double>(scale.size()), 0.0, static_cast<double>(scale.size() - 1)));
         byColour[at].insert(byColour[at].end(), surface.triangles.begin() + static_cast<std::ptrdiff_t>(t),
                             surface.triangles.begin() + static_cast<std::ptrdiff_t>(t) + 3);
     }
-    for (std::size_t c = 0; c < heat.size(); ++c) {
+    for (std::size_t c = 0; c < scale.size(); ++c) {
         if (byColour[c].empty()) {
             continue;
         }
         Surface coloured = surface;
         coloured.triangles = std::move(byColour[c]);
-        coloured.colour = Colour{heat[c].red, heat[c].green, heat[c].blue, surface.colour.alpha};
+        coloured.colour = Colour{scale[c].red, scale[c].green, scale[c].blue, surface.colour.alpha};
         coloured.back = behind(coloured.colour);
         scene.surfaces.push_back(std::move(coloured));
     }
@@ -1061,40 +1151,56 @@ Scene sceneOf(const session::Session& session,
     }
 
     const Document& doc = session.document();
-    const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
+    const cloth::ClothSnapshot& cloth = clothOf(session);
+    const std::vector<cloth::PanelRestShape>& panels = cloth.restShape->panels;
+    const std::vector<cloth::PanelMotion>& states = cloth.motion.panels;
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
-    const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
-    // What the steps watch, if it is of the cloth shown now.
-    const session::ClothNews& news = session.cloth();
-    const bool watching = session.clothShown() && news.watching != sim::Watched::Nothing && news.watched.size() == positions.size();
-    const double top = watching ? sim::topOf(news.watching, news.watched) : 0.0;
+    std::vector<const PanelMesh*> meshes;
+    for (const cloth::PanelRestShape& panel : panels) {
+        meshes.push_back(panel.mesh.get());
+    }
+    const std::vector<std::vector<Vec3>> normals = sim::clothNormals(meshes, cloth.restShape->stitches, cloth::positionsOf(cloth.motion));
     // The particles a shut stitch of a seam with a fold holds: the two sides share a normal there
     // (sim::clothNormals), and the cloth beside them is lit as each side lies. A seam with no fold, as a dart's
     // legs or a side seam, is lit across as cloth inside a panel is: it is no line.
-    std::vector<std::vector<char>> sewn(mesh.panels.size());
-    for (const sim::Stitch& stitch : mesh.stitches) {
+    std::vector<std::vector<char>> sewn(panels.size());
+    for (const Stitch& stitch : cloth.restShape->stitches) {
         const std::size_t a = stitch.panelA;
         const std::size_t b = stitch.panelB;
-        if (stitch.seam == SeamId{} || stitch.under != 0.0 || stitch.fold == 0.0 || a >= positions.size() || b >= positions.size()) {
+        if (stitch.seam == SeamId{} || stitch.under != 0.0 || stitch.fold == 0.0 || a >= states.size() || b >= states.size()) {
             continue;
         }
-        if (stitch.pointA >= positions[a].size() || stitch.pointB >= positions[b].size()) {
+        if (stitch.pointA >= states[a].positions.size() || stitch.pointB >= states[b].positions.size()) {
             continue;
         }
-        if (length(positions[a][stitch.pointA] - positions[b][stitch.pointB]) > sim::joinedWithin) {
+        if (length(states[a].positions[stitch.pointA] - states[b].positions[stitch.pointB]) > sim::joinedWithin) {
             continue;
         }
         for (const auto& [panel, point] : {std::pair{a, stitch.pointA}, std::pair{b, stitch.pointB}}) {
             if (sewn[panel].empty()) {
-                sewn[panel].assign(positions[panel].size(), 0);
+                sewn[panel].assign(states[panel].positions.size(), 0);
             }
             sewn[panel][point] = 1;
         }
     }
-    for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {
-        const sim::PanelMesh& panel = mesh.panels[i];
-        if (positions[i].size() != panel.points.size() || panel.triangles.empty() || !session.panelShown(panel.panel)) {
+    std::vector<std::vector<float>> values(panels.size());  // of each panel's particles, for a colouring
+    if (options.colouring != ClothColouring::Fabric) {
+        // Red never stands for less: cloth at rest is not all red by its noise. A bend round 2 m, 0.1 cm/s or 0.1 Pa is none.
+        scene.hottest = options.colouring == ClothColouring::Bent                                                      ? 0.005
+                        : options.colouring == ClothColouring::Speed || options.colouring == ClothColouring::PressedOn ? 0.1
+                                                                                                                       : 0.001;
+        for (std::size_t i = 0; i < panels.size() && i < states.size(); ++i) {
+            if (states[i].positions.size() == panels[i].mesh->points.size() && !states[i].positions.empty()) {
+                values[i] = deformed(*panels[i].mesh, states[i], options.colouring);
+                for (const float value : values[i]) {
+                    scene.hottest = std::max<double>(scene.hottest, std::abs(value));
+                }
+            }
+        }
+    }
+    for (std::size_t i = 0; i < panels.size() && i < states.size(); ++i) {
+        const PanelMesh& panel = *panels[i].mesh;
+        if (states[i].positions.size() != panel.points.size() || panel.triangles.empty() || !session.panelShown(panel.panel)) {
             continue;
         }
         const bool instance = doc.contains(panel.panel) && std::ranges::any_of(doc.operations(panel.panel), [&](OpId op) {
@@ -1107,11 +1213,12 @@ Scene sceneOf(const session::Session& session,
         const bool marked = instance && options.markInstances;
         surface.colour = marked ? instanceColour : colourOf(fabric.front);
         // Seen through, the cloth's two sides are one sheet of glass, as the see-through body is.
-        if (!session.panelActive(panel.panel)) {
+        const SimulationMode simulationMode = doc.contains(panel.panel) ? doc.get(panel.panel).simulationMode : SimulationMode::Active;
+        if (simulationMode == SimulationMode::Deactivated) {
             surface.colour.alpha = inactiveAlpha;
             surface.nearestOnly = true;
         }
-        const bool frozen = session.panelFrozen(panel.panel);
+        const bool frozen = simulationMode == SimulationMode::Frozen;
         if (frozen || selected) {
             const float alpha = surface.colour.alpha;
             surface.colour = !selected ? frozenColour : frozen ? selectedFrozenColour : selectedPanelColour;
@@ -1124,12 +1231,12 @@ Scene sceneOf(const session::Session& session,
         }
         surface.panel = panel.panel;
         if (selected) {
-            for (const Vec3& p : positions[i]) {
+            for (const Vec3& p : states[i].positions) {
                 include(scene.chosen, p);
             }
         }
-        addSides(surface, panel, positions[i], normals[i]);
-        addSheets(surface, panel, positions[i], sewn[i]);
+        addSides(surface, panel, states[i].positions, normals[i]);
+        addSheets(surface, panel, states[i].positions, sewn[i]);
         if (options.mesh) {
             for (const auto& t : panel.triangles) {
                 for (std::size_t side = 0; side < 3; ++side) {
@@ -1137,14 +1244,33 @@ Scene sceneOf(const session::Session& session,
                 }
             }
         }
-        if (watching && news.watched[i].size() == positions[i].size()) {
-            addWatched(scene, surface, news.watched[i], top);
-        } else {
+        if (values[i].empty()) {
             scene.surfaces.push_back(std::move(surface));
+        } else {
+            if (options.colouring == ClothColouring::Length) {
+                addColoured(scene, surface, values[i], shorterToLonger, -scene.hottest, scene.hottest);
+            } else if (options.colouring == ClothColouring::NearCloth) {
+                addColoured(scene, surface, values[i], ofNearness, 0.0, static_cast<double>(ofNearness.size()));
+            } else if (options.colouring == ClothColouring::Seams) {
+                addColoured(scene, surface, values[i], ofSewing, 0.0, static_cast<double>(ofSewing.size()));
+            } else if (options.colouring == ClothColouring::PressedOn && states[i].squeezed.size() == values[i].size()) {
+                // One colour more, past the hottest, for the particles held between two parts of the avatar.
+                std::array<Colour, heat.size() + 1> withSqueezed{};
+                std::ranges::copy(heat, withSqueezed.begin());
+                withSqueezed.back() = squeezedColour;
+                const double past = scene.hottest * static_cast<double>(withSqueezed.size()) / static_cast<double>(heat.size());
+                for (std::size_t k = 0; k < values[i].size(); ++k) {
+                    values[i][k] = states[i].squeezed[k] ? static_cast<float>(past)
+                                                         : std::min(values[i][k], static_cast<float>(scene.hottest) * 0.999F);
+                }
+                addColoured(scene, surface, values[i], withSqueezed, 0.0, past);
+            } else {
+                addColoured(scene, surface, values[i], heat, 0.0, scene.hottest);
+            }
         }
     }
     if (options.floorGrid) {
-        addFloor(scene);
+        addFloor(scene, static_cast<float>(session.document().ground().height));
     }
     if (!wire.points.empty()) {
         scene.lines.push_back(std::move(wire));
@@ -1168,11 +1294,9 @@ std::optional<Bounds3> extentOf(const session::Session& session,
                                 const BodyShape* body) {
     std::optional<Bounds3> box =
         body && body->of == session.sharedBody() ? body->box : bounds(std::span<const Vec3>(session.shownBody().points));
-    const std::vector<sim::PanelMesh>& panels = session.shownMesh().panels;
-    const sim::Placement& positions = session.shownPositions();
-    for (std::size_t i = 0; i < positions.size() && i < panels.size(); ++i) {
-        if (session.panelShown(panels[i].panel)) {
-            for (const Vec3& p : positions[i]) {
+    for (const cloth::PanelMotion& panel : clothOf(session).motion.panels) {
+        if (session.panelShown(panel.id)) {
+            for (const Vec3& p : panel.positions) {
                 include(box, p);
             }
         }

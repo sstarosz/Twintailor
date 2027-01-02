@@ -14,10 +14,10 @@
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/FrameTimes.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/session/Threading.h"
 #include "twintailor/ui/Outliner.h"
 #include "twintailor/ui/Shelf.h"
 
+class QDialog;
 class QDockWidget;
 class QLabel;
 class QLockFile;
@@ -44,8 +44,7 @@ class ValueField;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    explicit MainWindow(session::Threading threading = session::Threading::OwnThread,
-                        QWidget* parent = nullptr);
+    explicit MainWindow(QWidget* parent = nullptr);
     ~MainWindow() override;
 
     // Another document in the window, at once, with its scene as `state` leaves
@@ -104,8 +103,8 @@ public:
     std::optional<OpId> viewedStep() const { return m_viewUntil; }
     // The body shown in 3D or hidden; hidden, it is also out of the simulation.
     void showBody(bool shown);
-    void showBodySeeThrough(bool seeThrough);       // the body drawn so that cloth inside it shows
-    void setGround(bool on);                        // the simulation's ground: without it the cloth goes below y = 0
+    void showBodySeeThrough(bool seeThrough);  // the body drawn so that cloth inside it shows
+    void setGround(const Ground& ground);
     void chooseSetting(Outliner::Setting setting);  // as a click on its row in the Outliner
     void markInstances(bool on);                    // instances drawn violet in 3D; remembered by the program
 
@@ -183,9 +182,9 @@ private:
                         const QString& file);
     // The status line says it before the window stops to read or write a file.
     void sayAtOnce(const QString& words);
-    // The status line's bar while the body is being made ready for the cloth
-    // (Session::bodyProgress, 0 to 1); none: no bar.
-    void showPreparing(std::optional<double> done);
+    // While an avatar is loaded (Session::loadingAvatar) a progress takes all the window's input, with Cancel where the
+    // load can be taken back. The window goes on drawing and answering the system.
+    void showAvatarLoad();
     // The surface in an avatar's file the user chose; none, with why in the help line, if it cannot be read.
     std::optional<BodySurface> readChosenAvatar(const QString& path);
     // An avatar into the document, as one undo step; nothing if it is the one worn.
@@ -202,6 +201,14 @@ private:
     ChoosingAvatar holdTheRest();
     void endChoosing();   // the preview goes, and the rest is as it was
     void stopChoosing();  // as Cancel, if an avatar is being chosen
+    void setSimulationMode(const std::vector<PanelId>& panels,
+                           SimulationMode simulationMode);
+    // Those of the panels that are frozen, or left out, move again.
+    void freeFrom(SimulationMode from,
+                  std::vector<PanelId> panels);
+    // All of them, or move again if all of them are so already.
+    void switchSimulationMode(const std::vector<PanelId>& panels,
+                              SimulationMode to);
     // Shows what came of a command or a change: the new state, or why not, in the
     // help line and on `field`. With `since`, how long it took, for View > Developer.
     bool answer(const std::expected<void, std::string>& done,
@@ -313,9 +320,11 @@ private:
     QLabel* m_problemNote;
     void noteProblem(const QString& why,
                      const QWidget& over,
-                     QPoint at);  // m_problemNote shown at `at` in `over`
-    QLabel* m_pointerAt;          // where the pointer is on the table
-    QProgressBar* m_preparing;
+                     QPoint at);      // m_problemNote shown at `at` in `over`
+    QLabel* m_pointerAt;              // where the pointer is on the table
+    QDialog* m_avatarLoad = nullptr;  // null: no avatar is loaded, or only for a moment so far
+    QProgressBar* m_avatarLoadBar = nullptr;
+    std::optional<double> m_avatarLoadSince;  // on m_clock, in ms
     QTimer* m_timer;
     void paceTicks();  // the timer follows the screen's rate
     // View > Developer: what the frames take in this window, on this screen, and the cloth's steps.
@@ -331,10 +340,10 @@ private:
     QString m_settingsFile;            // where they are kept between runs; empty: nowhere
     session::Drafting m_drafting;      // the tool, the selection, and the drags in progress
     std::optional<ChoosingAvatar> m_choosing;
-    std::optional<session::Edit> m_numberDragged, m_pulled;  // while a number or the cloth is dragged
-    std::optional<session::Edit> m_coloured;                 // while a fabric's colour is being picked
-    std::optional<MeasurementId> m_litMeasurement;           // whose row the pointer is on, in Parameters
-    std::shared_ptr<const Avatar> m_shownAvatar;             // the document's, as last shown
+    std::optional<session::Edit> m_numberDragged;   // while a number is dragged
+    std::optional<session::Edit> m_coloured;        // while a fabric's colour is being picked
+    std::optional<MeasurementId> m_litMeasurement;  // whose row the pointer is on, in Parameters
+    std::shared_ptr<const Avatar> m_shownAvatar;    // the document's, as last shown
     QAction* m_exportAction = nullptr;
     QAction* m_seeThroughAction = nullptr;
     QAction* m_bodyWireAction = nullptr;
@@ -366,7 +375,7 @@ private:
     void startPicking(OpId layer,
                       ReferenceId reference);
     std::uint64_t m_shownVersion = 0;
-    std::uint64_t m_countedMesh = 0;  // the mesh the attribute editor's counts are of, and of which panels
+    std::shared_ptr<const cloth::ClothRestShape> m_countedMesh;  // the mesh the attribute editor's counts are of, and of which panels
     std::optional<PanelId> m_countedPanel;
     std::vector<PanelId> m_countedOthers;
     ViewLayout m_layout = ViewLayout::SideBySide;

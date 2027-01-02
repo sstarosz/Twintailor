@@ -1,4 +1,5 @@
 #include "twintailor/render/Camera.h"
+#include "twintailor/core/Units.h"
 
 #include <algorithm>
 #include <array>
@@ -10,8 +11,8 @@ namespace twintailor::render {
 
 namespace {
 
-constexpr double nearest = 10.0, farthest = 20000.0;  // cm the camera may come to, or go from, its target
-constexpr double lightAbove = 0.4;                    // how far above the eye the light stands
+constexpr double nearest = 10.0_cm, farthest = 20000.0_cm;  // that the camera may come to, or go from, its target
+constexpr double lightAbove = 0.4;                          // how far above the eye the light stands
 
 // Width over height, never so narrow that nothing can be worked out.
 constexpr double aspectOf(ViewSize size) { return std::max(size.width / static_cast<double>(std::max(size.height, 1)), 0.01); }

@@ -18,6 +18,7 @@
 #include <CDT.h>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Units.h"
 #include "Arranging.h"
 #include "Spread.h"
 
@@ -202,7 +203,7 @@ std::vector<KeptEdge> keptEdges(const Pattern& pattern,
     std::ranges::sort(onOutline);
     onOutline.erase(std::ranges::unique(onOutline).begin(), onOutline.end());
 
-    constexpr double same = 1e-6;  // cm
+    constexpr double same = 1e-6_cm;
     std::vector<KeptEdge> kept;
     std::size_t pieces = 0;
     for (const OutlineEdge& side : outline.edges) {
@@ -1110,7 +1111,7 @@ private:
 // inside, `keptOff` from the lines and no particle is as close as `keptApart` (a Poisson disc sampling).
 // Where a place lies and when it is tried come from the square it is in, counted from the panel's anchor:
 // so the same spot gets the same particle however the outline changes away from it, and a drape carried
-// over to a changed pattern keeps its particles there exactly (Cloth::continued).
+// over to a changed pattern keeps its particles there exactly (Simulator::setModel).
 std::size_t spreadInside(std::vector<Vec2>& points,
                          const Lines& lines,
                          double distance,
@@ -1643,27 +1644,6 @@ PanelMesh meshPanel(PanelId panel,
 
 }  // namespace
 
-const EdgeParticles* PanelMesh::along(const EdgeRef& edge) const {
-    const auto found = std::ranges::find(edges, edge, &EdgeParticles::edge);
-    return found == edges.end() ? nullptr : &*found;
-}
-
-double PanelMesh::area() const {
-    double sum = 0.0;
-    for (const std::array<uint32_t, 3>& t : triangles) {
-        const Vec2 a = points[t[0]];
-        const Vec2 b = points[t[1]];
-        const Vec2 c = points[t[2]];
-        sum += cross(b - a, c - a) / 2.0;
-    }
-    return sum;
-}
-
-const PanelMesh* ClothMesh::find(PanelId panel) const {
-    const auto found = std::ranges::find(panels, panel, &PanelMesh::panel);
-    return found == panels.end() ? nullptr : &*found;
-}
-
 namespace {
 
 // A pleat as the cloth has it. Its visible fold and its inner fold are creases, the first turning the cloth
@@ -1963,7 +1943,7 @@ ClothMesh meshOfCreased(const Document& doc,
     // waistband: the layers of a pleat, each as thick as the cloth, cannot all end at one line, and edge to
     // edge the ones pushed off it leave holes in the seam. Where a seam is sewn through pleats, the pleated
     // side's edge lies `lapsUnder` in from the other side's edge, a layer under it.
-    constexpr double lapsUnder = 0.3;  // cm
+    constexpr double lapsUnder = 0.3_cm;
     struct Shows {
         SeamId seam;
         uint32_t panel, point;

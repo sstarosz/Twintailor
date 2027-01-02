@@ -42,6 +42,11 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 ## The solver
 
 - It is true cloth physics, not a cure for one garment. Every rule in it holds for any cloth.
+- A pattern or an avatar that is wrong stays wrong in the drape. The solver shows the fault and does not make up for it.
+- Nothing in it is made or tuned for one garment or one avatar. A garment that goes wrong is made again as the smallest set-up
+  with a known answer, and only that decides whether the solver is changed.
+- Garments are no part of the physics rating or of the comparisons of speed. They are run now and then, to find physics that no
+  test asks for yet.
 - The same start gives the same drape, every time.
 - A start moved by a hair, or particles a little nearer together, give nearly the same drape.
 - How fast the computer is never changes the drape. A slow one shows slow motion and skips no step. Two computers end about 98 %
@@ -49,11 +54,31 @@ Where a line does not hold yet, [known limits](known-limits.md) says so. This is
 - The size of the particles changes how fine the drape is, not how the cloth behaves.
 - Cloth does not break at any thickness and particle size the program allows. A crease that cannot be made gives way.
 - Seams pull as a real force does, not in a slow even creep.
+- A number that is not physics, as how fast a seam closes, is a setting of the solver with a default, never a constant inside it.
+- Cloth that is pinned or frozen is not moved, by a seam neither. A seam between cloth that cannot move stays open and costs no
+  work; it pulls again when a pin or a freeze changes.
+- A seam that is shut is one cloth. It never opens, whatever pulls at it: a pull that is too strong makes the cloth longer.
+- A crease turns the cloth as far as it is asked and the cloth allows. 180 degrees means pressed flat: the two layers lie one
+  thickness apart, never in each other, and the solver gives up the rest. A positive angle folds forward, a negative one backward.
+- A crease keeps the angle it is asked for at any particle size. One that is pressed is sharp at its line; one that is held less
+  turns in a round fold, rounder in thick cloth. Beside it the cloth curves as its stiffness and weight say.
 - Cloth comes to rest, and then nothing trembles, creeps or turns.
 - At rest no cloth goes through cloth, and no skin shows through. Crossings on the way there are not a fault.
 - A piece laid further out stays outside.
 - It is judged by physics with a known answer. Samples show faults, but do not decide what is better.
+- It is for cloth that looks right and answers at once, not for measuring. A length is right within half a millimetre or 5 % of
+  the answer, whichever is more. Nearer is better, but is not paid for with speed, and a difference nobody can see is not looked
+  into.
+- A step asks for no memory and copies no particle data. What it needs is made before, kept, and swapped.
+- A step goes over the same data once where once is enough. Each pass of it says in the code what it goes over and what it costs
+  (as O(particles), O(triangles)), and why a second one is needed where there is one.
+- It is made fast first by the right algorithm, the right data structure and by doing no work twice. Code written for one kind of
+  processor, as instructions for two numbers at once written by hand, comes after that, and on the owner's word.
 - A solver has its own place and knows of no other.
+- What a fabric is like is worked out from the fabric alone, apart from the solver (`cloth/Material.h`).
+- A pin and a hand that holds cloth are two things, and stay two.
+- No number of the solver is saved with the garment.
+- The program has two threads, the window's and the simulation's, and no more.
 
 ## Files and export
 

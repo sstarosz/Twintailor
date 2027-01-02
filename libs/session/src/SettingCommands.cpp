@@ -140,6 +140,32 @@ std::expected<Nothing, std::string> SetWearOrder::apply(Document& doc,
     return Nothing{};
 }
 
+std::expected<Nothing, std::string> SetSimulationMode::apply(Document& doc,
+                                                             const Result&) const {
+    for (const PanelId panel : panels) {
+        doc.setSimulationMode(panel, simulationMode);
+    }
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> HideBody::apply(Document& doc,
+                                                    const Result&) const {
+    doc.hideBody();
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> ShowBody::apply(Document& doc,
+                                                    const Result&) const {
+    doc.showBody();
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> SetGround::apply(Document& doc,
+                                                     const Result&) const {
+    doc.setGround(ground);
+    return Nothing{};
+}
+
 std::expected<AddFabric::Done, std::string> AddFabric::apply(Document& doc,
                                                              const Result&) const {
     const auto taken = [&](const std::string& name) {

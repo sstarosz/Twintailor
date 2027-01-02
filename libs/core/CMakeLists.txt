@@ -1,4 +1,5 @@
 twintailor_library(core SOURCES
+    src/ClothMesh.cpp
     src/Curves.cpp
     src/Document.cpp
     src/Drawing.cpp

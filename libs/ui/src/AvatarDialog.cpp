@@ -11,6 +11,7 @@
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Expr.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/ui/ValueField.h"
 
@@ -19,7 +20,7 @@ namespace twintailor::ui {
 namespace {
 
 // 100 km: no body, and beyond it the numbers soon stop meaning anything.
-constexpr double tooTall = 1e7;  // cm
+constexpr double tooTall = 1e7_cm;
 
 // The axes in the order they are offered, with their names for people.
 struct Offered {

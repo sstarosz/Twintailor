@@ -59,6 +59,8 @@ physics would not give.
 ### The solver (`libs/sim`)
 
 - It is held to [its requirements](docs/requirements.md#the-solver). No quick fixes.
+- After each part that comes into the solver, developer mode shows it and its rating is run and looked at with the owner, before
+  the next part.
 - Measure before changing it, at several particle sizes, and look at the pictures. One sample proves little.
 - A change comes with its [physics rating](docs/cloth-physics.md) beside `main`, which GitHub comments on the pull request.
   Explain or fix each set-up that ends worse. It blocks nothing; the owner weighs it.

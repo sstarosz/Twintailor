@@ -1,6 +1,11 @@
+#include "twintailor/core/ClothSnapshot.h"
+#include "twintailor/core/ClothMesh.h"
 #include "twintailor/core/File.h"
 
 #ifdef _WIN32
+#include <span>
+#include <ranges>
+#include <limits>
 #include <windows.h>
 #else
 #include <fcntl.h>
@@ -297,26 +302,9 @@ void write(std::string& out,
     }
 }
 
-// How the scene was left: a line for each thing deactivated ("frozen", the word
-// files have had for it), frozen ("still") or hidden, then the
-// drape: how many panels' cloth follows, "eager" and SavedDrape::eagerness if
-// that is not 1, "pushed" and SavedDrape::pushedOut once cloth was pushed out, "searched" and SavedDrape::searchedWithin if that is known,
-// "parts" and SavedDrape::lookedForParts if one is not 0,
-// and for each panel its anchor, how many particles (flat u v, space x y z) and
-// triangles, "draped" if it has hung, "eager" and DrapedPanel::eagernessOfParts
-// if that is not 1, "least" and DrapedPanel::leastOfParts if that is known, "with" and DrapedPanel::goesWith if it goes
-// with one, then a line for each, one for how fast
-// each particle goes ("s") and one for where it was when near cloth was last
-// searched for and how much further round it ("n"), and one for each that was stopped ("r"), and one for where each was
-// when the skin under the cloth was last looked for ("k"): without them the cloth would slip when it is played on.
+// How the scene was left: a line for each thing hidden.
 void write(std::string& out,
            const SceneState& state) {
-    for (PanelId panel : state.inactive) {
-        add(out, "frozen {}\n", panel.value);
-    }
-    for (PanelId panel : state.frozen) {
-        add(out, "still {}\n", panel.value);
-    }
     for (PanelId panel : state.hidden) {
         add(out, "hidden {}\n", panel.value);
     }
@@ -326,72 +314,101 @@ void write(std::string& out,
     for (MeasurementId measurement : state.hiddenMeasurements) {
         add(out, "hiddenmeasure {}\n", measurement.value);
     }
-    if (state.bodyHidden) {
-        out += "body hidden\n";
-    }
     if (state.bodySeeThrough) {
         out += "body seethrough\n";
     }
-    if (state.groundOff) {
-        out += "ground off\n";
+}
+
+// Whether a panel that stood still in this cloth is free now: its seams may stand open, and are to be drawn in again.
+bool freed(const Document& doc,
+           const ClothSnapshot& cloth) {
+    const auto is = [&](PanelId panel, SimulationMode mode) { return doc.contains(panel) && doc.get(panel).simulationMode == mode; };
+    return std::ranges::any_of(cloth.deactivated,
+                               [&](PanelId panel) { return is(panel, SimulationMode::Active) || is(panel, SimulationMode::Frozen); }) ||
+           std::ranges::any_of(cloth.frozen, [&](PanelId panel) { return is(panel, SimulationMode::Active); });
+}
+
+// The cloth as it hangs: how many panels' cloth follows, "eager" and SolverMemory::eagerness if that is not 1, "pushed"
+// and SolverMemory::pushedOut once cloth was pushed out, "searched" and SolverMemory::searchedWithin if that is known,
+// "parts" and SolverMemory::lookedForParts if one is not 0. Then for each panel its anchor, how many particles (flat u v,
+// space x y z) and triangles, "draped" if it has hung, "eager" and its eagernessOfParts if that is not 1, "least" and its
+// leastOfParts if there is one, "with" and the panel it goes with. Then a line for each particle, and what is known of
+// it: how fast it goes ("s"), where it was when near cloth was last searched for and how much further round it ("n"),
+// whether it was stopped ("r"), and where it was when the skin under the cloth was last looked for ("k"): without
+// them the cloth would slip when it is played on.
+void write(std::string& out,
+           const ClothSnapshot& cloth,
+           const Document& doc) {
+    const std::vector<PanelMesh>& panels = cloth.mesh->panels;
+    const SolverMemory& memory = cloth.memory;
+    std::vector<std::size_t> written;
+    for (std::size_t p = 0; p < panels.size() && p < cloth.positions.size(); ++p) {
+        if (!panels[p].triangles.empty() && cloth.positions[p].size() == panels[p].points.size() && doc.contains(panels[p].panel)) {
+            written.push_back(p);
+        }
     }
-    if (!state.drape) {
+    if (written.empty()) {
         return;
     }
-    add(out, "drape {} {:d} {}", state.drape->time, state.drape->sewing, state.drape->panels.size());
-    if (state.drape->eagerness != 1.0) {
-        add(out, " eager {}", state.drape->eagerness);
+    add(out, "drape {} {:d} {}", cloth.time, cloth.sewing || freed(doc, cloth), written.size());
+    if (memory.eagerness != 1.0) {
+        add(out, " eager {}", memory.eagerness);
     }
-    if (const PushedOut& pushed = state.drape->pushedOut; pushed != PushedOut{} || state.drape->eagerness != 1.0) {
+    if (const PushedOut& pushed = memory.pushedOut; pushed != PushedOut{} || memory.eagerness != 1.0) {
         add(out, " pushed {} {} {} {} {} {}", pushed.between, pushed.fewest[0], pushed.fewest[1], pushed.inVain[0], pushed.inVain[1],
             pushed.leftSome);
     }
-    if (state.drape->searchedWithin > 0.0) {
-        add(out, " searched {}", state.drape->searchedWithin);
+    if (!memory.searchedAt.empty() && memory.searchedWithin > 0.0) {
+        add(out, " searched {}", memory.searchedWithin);
     }
-    if (const auto& [inVain, since, together] = state.drape->lookedForParts; inVain != 0 || since != 0 || together != 0) {
+    if (const auto& [inVain, since, together] = memory.lookedForParts; inVain != 0 || since != 0 || together != 0) {
         add(out, " parts {} {} {}", inVain, since, together);
     }
     out += '\n';
-    for (const DrapedPanel& cloth : state.drape->panels) {
-        const std::size_t particles = std::min(cloth.flat.size(), cloth.at.size());
-        add(out, "cloth {} {} {} {} {}", cloth.panel.value, cloth.anchor.x, cloth.anchor.y, particles, cloth.triangles.size());
-        if (cloth.draped) {
+    for (const std::size_t p : written) {
+        const PanelMesh& panel = panels[p];
+        const std::vector<Vec3>& at = cloth.positions[p];
+        // What is known of each particle; nothing, if it is not known of them all.
+        const auto ofEach = [&](const auto& lists) {
+            using One = std::ranges::range_value_t<std::ranges::range_value_t<decltype(lists)>>;
+            return p < lists.size() && lists[p].size() == at.size() ? std::span<const One>(lists[p]) : std::span<const One>();
+        };
+        add(out, "cloth {} {} {} {} {}", panel.panel.value, panel.anchor.x, panel.anchor.y, at.size(), panel.triangles.size());
+        if (std::ranges::contains(cloth.draped, static_cast<std::uint32_t>(p))) {
             out += " draped";
         }
-        if (cloth.eagernessOfParts != 1.0) {
-            add(out, " eager {}", cloth.eagernessOfParts);
+        if (p < memory.eagernessOfParts.size() && memory.eagernessOfParts[p] != 1.0) {
+            add(out, " eager {}", memory.eagernessOfParts[p]);
         }
-        if (cloth.leastOfParts) {
-            add(out, " least {}", *cloth.leastOfParts);
+        if (p < memory.leastOfParts.size() && std::isfinite(memory.leastOfParts[p])) {
+            add(out, " least {}", memory.leastOfParts[p]);
         }
-        if (cloth.goesWith) {
-            add(out, " with {}", cloth.goesWith->value);
+        if (p < memory.goesWith.size() && memory.goesWith[p] && doc.contains(panels[*memory.goesWith[p]].panel)) {
+            add(out, " with {}", panels[*memory.goesWith[p]].panel.value);
         }
         out += '\n';
-        for (std::size_t i = 0; i < particles; ++i) {
-            add(out, "d {} {} {} {} {}\n", cloth.flat[i].x, cloth.flat[i].y, cloth.at[i].x, cloth.at[i].y, cloth.at[i].z);
+        for (std::size_t i = 0; i < at.size(); ++i) {
+            add(out, "d {} {} {} {} {}\n", panel.points[i].x, panel.points[i].y, at[i].x, at[i].y, at[i].z);
         }
-        for (const auto& [a, b, c] : cloth.triangles) {
+        for (const auto& [a, b, c] : panel.triangles) {
             add(out, "f {} {} {}\n", a, b, c);
         }
-        if (cloth.speed.size() == particles) {
-            for (const Vec3& speed : cloth.speed) {
-                add(out, "s {} {} {}\n", speed.x, speed.y, speed.z);
+        for (const Vec3& speed : ofEach(cloth.speeds)) {
+            add(out, "s {} {} {}\n", speed.x, speed.y, speed.z);
+        }
+        for (const double turn : p < cloth.turns.size() ? std::span<const double>(cloth.turns[p]) : std::span<const double>()) {
+            add(out, "u {}\n", turn);
+        }
+        for (const auto& [from, further] : ofEach(memory.searchedAt)) {
+            add(out, "n {} {} {} {}\n", from.x, from.y, from.z, further);
+        }
+        if (p < memory.stopped.size()) {
+            for (const auto& [particle, asked] : memory.stopped[p]) {
+                add(out, "r {} {} {} {}\n", particle, asked.x, asked.y, asked.z);
             }
         }
-        if (cloth.searchedAt.size() == particles) {
-            for (const auto& [at, further] : cloth.searchedAt) {
-                add(out, "n {} {} {} {}\n", at.x, at.y, at.z, further);
-            }
-        }
-        for (const auto& [particle, asked] : cloth.stopped) {
-            add(out, "r {} {} {} {}\n", particle, asked.x, asked.y, asked.z);
-        }
-        if (cloth.skinFoundAt.size() == particles) {
-            for (const Vec3& at : cloth.skinFoundAt) {
-                add(out, "k {} {} {}\n", at.x, at.y, at.z);
-            }
+        for (const Vec3& from : ofEach(memory.skinFoundAt)) {
+            add(out, "k {} {} {}\n", from.x, from.y, from.z);
         }
     }
 }
@@ -429,6 +446,12 @@ std::string toText(const Document& doc,
             out += '\n';
         }
     }
+    if (doc.bodyHidden()) {
+        out += "body hidden\n";
+    }
+    if (const Ground& ground = doc.ground(); ground != Ground{}) {
+        add(out, "ground {} {}\n", ground.on ? "on" : "off", ground.height);
+    }
     for (PanelId id : doc.panels()) {
         const Panel& panel = doc.get(id);
         add(out, "panel {} {} {:d} {} {} {}", id.value, quoted(panel.name), panel.construction, panel.at.x, panel.at.y, panel.angle);
@@ -446,6 +469,11 @@ std::string toText(const Document& doc,
         // Next to the body says nothing: it is what a panel is unless told.
         if (panel.wearOrder != 0) {
             add(out, "worn {}\n", panel.wearOrder);
+        }
+        if (panel.simulationMode == SimulationMode::Deactivated) {
+            add(out, "frozen {}\n", id.value);  // the word files have had for it
+        } else if (panel.simulationMode == SimulationMode::Frozen) {
+            add(out, "still {}\n", id.value);
         }
         if (panel.fabric) {
             add(out, "panelfabric {}\n", panel.fabric->value);
@@ -516,6 +544,9 @@ std::string toText(const Document& doc,
         }
     }
     write(out, state);
+    if (state.cloth && state.cloth->mesh) {
+        write(out, *state.cloth, doc);
+    }
     if (doc.avatar()) {
         write(out, *doc.avatar());
     }
@@ -791,22 +822,24 @@ std::array<uint32_t, 3> readTriangle(Words& words,
     return triangle;
 }
 
-// A drape as far as it has been read.
-struct ReadingDrape {
-    std::size_t panels = 0;                    // how many the drape's line announces
-    std::size_t particles = 0, triangles = 0;  // how many the latest cloth line announces
-    std::size_t line = 0;                      // the drape's line
+// The cloth as far as it has been read.
+struct ReadingCloth {
+    ClothMesh mesh;
+    ClothSnapshot cloth;
+    std::vector<std::optional<PanelId>> goesWith;  // per panel: SolverMemory::goesWith, once all of them are there
+    std::size_t panels = 0;                        // how many the drape's line announces
+    std::size_t particles = 0, triangles = 0;      // how many the latest cloth line announces
+    std::size_t line = 0;                          // the drape's line; 0: there was none
 
     // Whether everything that was announced has come.
-    bool whole(const SavedDrape& drape) const { return drape.panels.size() == panels && latestWhole(drape); }
-    bool latestWhole(const SavedDrape& drape) const {
-        if (drape.panels.empty()) {
+    bool whole() const { return mesh.panels.size() == panels && latestWhole(); }
+    bool latestWhole() const {
+        if (mesh.panels.empty()) {
             return true;
         }
-        const DrapedPanel& latest = drape.panels.back();
-        const auto allOrNone = [&](const auto& some) { return some.empty() || some.size() == particles; };
-        return latest.at.size() == particles && latest.triangles.size() == triangles && allOrNone(latest.speed) &&
-               allOrNone(latest.searchedAt) && allOrNone(latest.skinFoundAt);
+        const auto allOrNone = [&](const auto& lists) { return lists.back().empty() || lists.back().size() == particles; };
+        return cloth.positions.back().size() == particles && mesh.panels.back().triangles.size() == triangles && allOrNone(cloth.speeds) &&
+               allOrNone(cloth.memory.searchedAt) && allOrNone(cloth.memory.skinFoundAt);
     }
 };
 
@@ -886,7 +919,7 @@ private:
             {"measure", &Reader::readMeasurement},
             {"ease", &Reader::readEase},
             {"fabric", &Reader::readFabric},
-            {"frozen", &Reader::readInactive},
+            {"frozen", &Reader::readDeactivated},
             {"still", &Reader::readFrozen},
             {"hidden", &Reader::readHidden},
             {"hiddenseam", &Reader::readHiddenSeam},
@@ -898,6 +931,7 @@ private:
             {"d", &Reader::readParticle},
             {"f", &Reader::readClothTriangle},
             {"s", &Reader::readSpeed},
+            {"u", &Reader::readTurn},
             {"n", &Reader::readSearchedAt},
             {"r", &Reader::readStopped},
             {"k", &Reader::readSkinFoundAt},
@@ -919,8 +953,8 @@ private:
         if (m_version == 0) {
             return FileError{0, "the file is empty"};
         }
-        if (m_state.drape && !m_drape.whole(*m_state.drape)) {
-            return FileError{m_drape.line, "the draped cloth is cut short: the file is incomplete"};
+        if (m_cloth.line > 0 && !m_cloth.whole()) {
+            return FileError{m_cloth.line, "the draped cloth is cut short: the file is incomplete"};
         }
         if (m_body.avatar) {
             if (m_body.avatar->surface.points.size() != m_body.points || m_body.avatar->surface.triangles.size() != m_body.triangles) {
@@ -932,6 +966,9 @@ private:
             return FileError{
                 m_lineNumber,
                 "the file is incomplete: its end is missing, as after a copy or a download that broke off. Open another copy of it"};
+        }
+        if (!m_cloth.mesh.panels.empty()) {
+            finishCloth();
         }
         return SavedScene{std::move(m_doc), std::move(m_state)};
     }
@@ -1276,17 +1313,11 @@ private:
         m_doc.setGrain(*m_panel, words.real());
     }
 
+    void readDeactivated(Words& words) { m_doc.setSimulationMode(knownPanel(words), SimulationMode::Deactivated); }
+    void readFrozen(Words& words) { m_doc.setSimulationMode(knownPanel(words), SimulationMode::Frozen); }
+
     // ---- How the scene was left ----
 
-    void readInactive(Words& words) {
-        m_state.inactive.push_back(knownPanel(words));
-        std::erase(m_state.frozen, m_state.inactive.back());
-    }
-    void readFrozen(Words& words) {
-        if (const PanelId panel = knownPanel(words); !std::ranges::contains(m_state.inactive, panel)) {
-            m_state.frozen.push_back(panel);
-        }
-    }
     void readHidden(Words& words) { m_state.hidden.push_back(knownPanel(words)); }
 
     void readHiddenSeam(Words& words) {
@@ -1308,7 +1339,7 @@ private:
     void readBody(Words& words) {
         const std::string how = words.word();
         if (how == "hidden") {
-            m_state.bodyHidden = true;
+            m_doc.hideBody();
         } else if (how == "seethrough") {
             m_state.bodySeeThrough = true;
         } else {
@@ -1318,27 +1349,34 @@ private:
 
     void readGround(Words& words) {
         const std::string how = words.word();
-        if (how != "off") {
+        if (how != "on" && how != "off") {
             throw Problem{std::format("\"{}\" is not a way of having the ground this version knows", how)};
         }
-        m_state.groundOff = true;
+        Ground ground{.on = how == "on"};
+        if (!words.done()) {  // a file of 0.2 says no height
+            ground.height = words.real();
+        }
+        if (ground.height < Ground::lowestHeight || ground.height > Ground::highestHeight) {
+            throw Problem{std::format("the ground's height must be between {:g} and {:g} cm", Ground::lowestHeight, Ground::highestHeight)};
+        }
+        m_doc.setGround(ground);
     }
 
     void readDrape(Words& words) {
-        if (m_state.drape) {
+        if (m_cloth.line > 0) {
             throw Problem{"there is a second drape"};
         }
-        m_state.drape.emplace();
-        m_state.drape->time = words.real();
-        m_state.drape->sewing = words.whole() != 0;
-        m_drape.panels = words.count(mostOfAnAvatar);
+        SolverMemory& memory = m_cloth.cloth.memory;
+        m_cloth.cloth.time = words.real();
+        m_cloth.cloth.sewing = words.whole() != 0;
+        m_cloth.panels = words.count(mostOfAnAvatar);
         while (!words.done()) {
             const std::string what = words.word();
             if (what == "eager") {
-                m_state.drape->eagerness = readEagerness(words);
-                m_state.drape->pushedOut.between = m_state.drape->eagerness;  // "pushed" after it says otherwise
+                memory.eagerness = readEagerness(words);
+                memory.pushedOut.between = memory.eagerness;  // "pushed" after it says otherwise
             } else if (what == "pushed") {
-                PushedOut& pushed = m_state.drape->pushedOut;
+                PushedOut& pushed = memory.pushedOut;
                 pushed.between = readEagerness(words);
                 const auto times = [&] { return static_cast<std::uint32_t>(words.count(PushedOut::notYet)); };
                 for (std::array<std::uint32_t, 2>* const each : {&pushed.fewest, &pushed.inVain}) {
@@ -1348,19 +1386,19 @@ private:
                 }
                 pushed.leftSome = times();
             } else if (what == "searched") {
-                m_state.drape->searchedWithin = words.real();
-                if (m_state.drape->searchedWithin <= 0.0) {
+                memory.searchedWithin = words.real();
+                if (memory.searchedWithin <= 0.0) {
                     throw Problem{"near cloth is searched for within more than 0 cm"};
                 }
             } else if (what == "parts") {
-                for (int& times : m_state.drape->lookedForParts) {
+                for (int& times : memory.lookedForParts) {
                     times = static_cast<int>(words.count());
                 }
             } else {
                 throw Problem{std::format("\"{}\" is nothing this version knows of a drape", what)};
             }
         }
-        m_drape.line = m_lineNumber;
+        m_cloth.line = m_lineNumber;
     }
 
     static double readEagerness(Words& words) {
@@ -1380,85 +1418,127 @@ private:
     }
 
     void readCloth(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.size() == m_drape.panels) {
+        if (m_cloth.mesh.panels.size() == m_cloth.panels) {
             throw Problem{"there is more cloth than the drape announces"};
         }
-        if (!m_drape.latestWhole(*m_state.drape)) {
+        if (!m_cloth.latestWhole()) {
             throw Problem{"the cloth before this one is cut short"};
         }
-        DrapedPanel cloth;
-        cloth.panel = knownPanel(words);
-        cloth.anchor = words.vec2();
-        m_drape.particles = words.count(mostOfAnAvatar);
-        m_drape.triangles = words.count(mostOfAnAvatar);
+        PanelMesh panel;
+        panel.panel = knownPanel(words);
+        panel.anchor = words.vec2();
+        m_cloth.particles = words.count(mostOfAnAvatar);
+        m_cloth.triangles = words.count(mostOfAnAvatar);
+        double eagerness = 1.0;
+        double least = std::numeric_limits<double>::infinity();
+        std::optional<PanelId> with;
         while (!words.done()) {
             if (const std::string how = words.word(); how == "draped") {
-                cloth.draped = true;
+                m_cloth.cloth.draped.push_back(static_cast<std::uint32_t>(m_cloth.mesh.panels.size()));
             } else if (how == "eager") {
-                cloth.eagernessOfParts = readEagerness(words);
+                eagerness = readEagerness(words);
             } else if (how == "least") {
-                cloth.leastOfParts = readLeast(words);
+                least = readLeast(words);
             } else if (how == "with") {
-                cloth.goesWith = knownPanel(words);
+                with = knownPanel(words);
             } else {
                 throw Problem{std::format("\"{}\" is not a way of draping this version knows", how)};
             }
         }
-        m_state.drape->panels.push_back(std::move(cloth));
+        m_cloth.mesh.panels.push_back(std::move(panel));
+        m_cloth.goesWith.push_back(with);
+        m_cloth.cloth.positions.emplace_back();
+        m_cloth.cloth.speeds.emplace_back();
+        m_cloth.cloth.turns.emplace_back();
+        SolverMemory& memory = m_cloth.cloth.memory;
+        memory.eagernessOfParts.push_back(eagerness);
+        memory.leastOfParts.push_back(least);
+        memory.searchedAt.emplace_back();
+        memory.stopped.emplace_back();
+        memory.skinFoundAt.emplace_back();
     }
 
     void readParticle(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().at.size() == m_drape.particles) {
+        if (m_cloth.mesh.panels.empty() || m_cloth.cloth.positions.back().size() == m_cloth.particles) {
             throw Problem{"there is a particle more than the cloth announces"};
         }
         const Vec2 flat = words.vec2();
         const Vec3 at = words.vec3();
-        m_state.drape->panels.back().flat.push_back(flat);
-        m_state.drape->panels.back().at.push_back(at);
+        m_cloth.mesh.panels.back().points.push_back(flat);
+        m_cloth.cloth.positions.back().push_back(at);
     }
 
     void readClothTriangle(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().triangles.size() == m_drape.triangles) {
+        if (m_cloth.mesh.panels.empty() || m_cloth.mesh.panels.back().triangles.size() == m_cloth.triangles) {
             throw Problem{"there is a triangle more than the cloth announces"};
         }
-        m_state.drape->panels.back().triangles.push_back(
-            readTriangle(words, m_drape.particles, "a triangle of the cloth names a particle that is not there"));
+        m_cloth.mesh.panels.back().triangles.push_back(
+            readTriangle(words, m_cloth.particles, "a triangle of the cloth names a particle that is not there"));
     }
 
     void readSpeed(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().speed.size() == m_drape.particles) {
+        if (m_cloth.mesh.panels.empty() || m_cloth.cloth.speeds.back().size() == m_cloth.particles) {
             throw Problem{"there is a speed more than the cloth has particles"};
         }
-        m_state.drape->panels.back().speed.push_back(words.vec3());
+        m_cloth.cloth.speeds.back().push_back(words.vec3());
+    }
+
+    void readTurn(Words& words) {
+        if (m_cloth.mesh.panels.empty()) {
+            throw Problem{"a side's turn comes before any cloth"};
+        }
+        m_cloth.cloth.turns.back().push_back(words.real());
     }
 
     void readSearchedAt(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().searchedAt.size() == m_drape.particles) {
+        if (m_cloth.mesh.panels.empty() || m_cloth.cloth.memory.searchedAt.back().size() == m_cloth.particles) {
             throw Problem{"near cloth was searched for round a particle more than the cloth has"};
         }
         SearchedFrom from{.at = words.vec3()};
         if (!words.done()) {
             from.further = words.real();
         }
-        m_state.drape->panels.back().searchedAt.push_back(from);
+        m_cloth.cloth.memory.searchedAt.back().push_back(from);
     }
 
     void readSkinFoundAt(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty() || m_state.drape->panels.back().skinFoundAt.size() == m_drape.particles) {
+        if (m_cloth.mesh.panels.empty() || m_cloth.cloth.memory.skinFoundAt.back().size() == m_cloth.particles) {
             throw Problem{"the skin was looked for under a particle more than the cloth has"};
         }
-        m_state.drape->panels.back().skinFoundAt.push_back(words.vec3());
+        m_cloth.cloth.memory.skinFoundAt.back().push_back(words.vec3());
     }
 
     void readStopped(Words& words) {
-        if (!m_state.drape || m_state.drape->panels.empty()) {
+        if (m_cloth.mesh.panels.empty()) {
             throw Problem{"a particle was stopped where no cloth is"};
         }
         const long long particle = words.whole();
-        if (particle < 0 || std::cmp_greater_equal(particle, m_drape.particles)) {
+        if (particle < 0 || std::cmp_greater_equal(particle, m_cloth.particles)) {
             throw Problem{"a particle was stopped that the cloth does not have"};
         }
-        m_state.drape->panels.back().stopped.push_back({.particle = static_cast<uint32_t>(particle), .asked = words.vec3()});
+        m_cloth.cloth.memory.stopped.back().push_back({.particle = static_cast<uint32_t>(particle), .asked = words.vec3()});
+    }
+
+    // What the file says of the cloth in other lines, once they have all been read.
+    void finishCloth() {
+        ClothSnapshot& cloth = m_cloth.cloth;
+        cloth.deactivated = m_doc.panels(SimulationMode::Deactivated);
+        cloth.frozen = m_doc.panels(SimulationMode::Frozen);
+        // A file of 0.2 says "draped" only while seams were closing: closed, what took part had hung.
+        const bool says = cloth.sewing || !cloth.draped.empty();
+        for (std::size_t p = 0; p < m_cloth.mesh.panels.size(); ++p) {
+            PanelMesh& panel = m_cloth.mesh.panels[p];
+            panel.particleDistance = m_doc.get(panel.panel).particleDistance.value_or(defaultParticleDistance);
+            if (!says && m_doc.get(panel.panel).simulationMode != SimulationMode::Deactivated) {
+                cloth.draped.push_back(static_cast<std::uint32_t>(p));
+            }
+            const auto with = std::ranges::find(m_cloth.mesh.panels, m_cloth.goesWith[p], &PanelMesh::panel);
+            cloth.memory.goesWith.push_back(with == m_cloth.mesh.panels.end()
+                                                ? std::nullopt
+                                                : std::optional(static_cast<std::uint32_t>(with - m_cloth.mesh.panels.begin())));
+        }
+        cloth.mesh = std::make_shared<const ClothMesh>(std::move(m_cloth.mesh));
+        m_state.cloth = std::make_shared<const ClothSnapshot>(std::move(cloth));
     }
 
     // ---- The avatar ----
@@ -1507,7 +1587,7 @@ private:
 
     Document m_doc;
     SceneState m_state;
-    ReadingDrape m_drape;
+    ReadingCloth m_cloth;
     ReadingAvatar m_body;
     std::vector<uint32_t> m_seen;    // every id read so far
     std::optional<PanelId> m_panel;  // the panel the "op" lines belong to

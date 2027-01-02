@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <span>
 
 #include "Faces.h"
@@ -28,48 +29,7 @@ constexpr double finestCell = 1.0_cm;  // between the points of a distance field
 constexpr double usualBand = 4.0_cm;   // how far from the surface its distances are exact
 constexpr double mostGridPoints = 6.0e7;
 constexpr std::uint32_t none = 0xFFFFFFFFU;  // as a triangle: there is none
-constexpr double largestBody = 1.0e7;        // cm: 100 km. No grid is laid round anything larger.
-
-// The point of triangle abc nearest to p.
-constexpr Vec3 nearestOn(Vec3 p,
-                         Vec3 a,
-                         Vec3 b,
-                         Vec3 c) {
-    const Vec3 ab = b - a;
-    const Vec3 ac = c - a;
-    const Vec3 ap = p - a;
-    const double d1 = dot(ab, ap);
-    const double d2 = dot(ac, ap);
-    if (d1 <= 0.0 && d2 <= 0.0) {
-        return a;
-    }
-    const Vec3 bp = p - b;
-    const double d3 = dot(ab, bp);
-    const double d4 = dot(ac, bp);
-    if (d3 >= 0.0 && d4 <= d3) {
-        return b;
-    }
-    const double vc = d1 * d4 - d3 * d2;
-    if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0) {
-        return a + ab * (d1 / (d1 - d3));
-    }
-    const Vec3 cp = p - c;
-    const double d5 = dot(ab, cp);
-    const double d6 = dot(ac, cp);
-    if (d6 >= 0.0 && d5 <= d6) {
-        return c;
-    }
-    const double vb = d5 * d2 - d1 * d6;
-    if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0) {
-        return a + ac * (d2 / (d2 - d6));
-    }
-    const double va = d3 * d6 - d5 * d4;
-    if (va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0) {
-        return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
-    }
-    const double scale = 1.0 / (va + vb + vc);
-    return a + ab * (vb * scale) + ac * (vc * scale);
-}
+constexpr double largestBody = 1.0e7_cm;     // 100 km. No grid is laid round anything larger.
 
 // Between eight places of known distance, by how far along each way: k counts them, x first, then y, then z.
 template <class DistanceAt>
@@ -112,6 +72,7 @@ DistanceField::DistanceField(const BodySurface& surface,
     if (std::max({size.x, size.y, size.z}) > largestBody) {
         return;
     }
+    m_box = box;
     while (true) {
         const double margin = m_band + 2.0 * m_cell;
         m_origin = box.min - Vec3{margin, margin, margin};
@@ -199,6 +160,8 @@ DistanceField::DistanceField(const BodySurface& surface,
     }
     m_steepest = most / m_cell;
     findRounds(surface);
+    m_skin = Skin(surface);
+    findCoarseCells(surface);
     if (progress) {
         progress->done = 1.0F;
     }
@@ -558,6 +521,36 @@ bool DistanceField::measure(const BodySurface& surface,
     return progress == nullptr || !progress->stop;
 }
 
+// A fingertip, an edge or a thin rod that lies between the grid's points is not where they say: the skin itself, which should be at
+// no distance, comes out far from it. Those cells, and the cells beside them, ask the skin. O(area of the skin / cell²).
+void DistanceField::findCoarseCells(const BodySurface& surface) {
+    const double off = m_cell / 10.0;
+    m_isCoarse.assign(m_distance.size() / 64 + 1, 0);
+    for (const auto& [a, b, c] : surface.triangles) {
+        const Vec3 from = surface.points[a];
+        const Vec3 one = surface.points[b] - from;
+        const Vec3 other = surface.points[c] - from;
+        const int rows = 1 + static_cast<int>(2.0 * std::max({length(one), length(other), length(other - one)}) / m_cell);
+        for (int i = 0; i <= rows; ++i) {
+            for (int j = 0; i + j <= rows; ++j) {
+                const Vec3 place = from + one * (static_cast<double>(i) / rows) + other * (static_cast<double>(j) / rows);
+                const std::optional<std::size_t> cell = cellOf(place);
+                if (!cell || std::abs(contact(place).distance) <= off) {
+                    continue;
+                }
+                for (const int z : {-1, 0, 1}) {
+                    for (const int y : {-1, 0, 1}) {
+                        for (const int x : {-1, 0, 1}) {
+                            const std::size_t beside = *cell + x + (static_cast<std::ptrdiff_t>(z) * m_ny + y) * m_nx;
+                            m_isCoarse[beside / 64] |= uint64_t{1} << (beside % 64);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // Where two parts of the skin face each other across less than about a cell, an arm beside the side, the grid's points on
 // either side of the gap lie under one of the two, and between them it says that all of the gap is inside. Such a cell gets
 // the distances to each of the two by itself, at its corners: either skin is smooth there, and only the nearer one is not.
@@ -790,6 +783,24 @@ void DistanceField::measureGaps(const BodySurface& surface,
 
 Contact DistanceField::contact(Vec3 point) const {
     return contactBy(point, [this](std::size_t i) { return static_cast<double>(m_distance[i]); });
+}
+
+Contact DistanceField::nearestSkin(Vec3 point) const {
+    const std::optional<std::size_t> cell = cellOf(point);
+    if (cell && (m_isCoarse[*cell / 64] >> (*cell % 64) & 1U) != 0) {
+        if (const std::optional<Contact> skin = m_skin.nearest(point, 2.0 * m_cell)) {
+            return *skin;
+        }
+    }
+    return contact(point);
+}
+
+std::optional<std::size_t> DistanceField::cellOf(Vec3 point) const {
+    const Vec3 local = (point - m_origin) * (1.0 / m_cell);
+    // A point that is no number fails every comparison.
+    const bool within = !m_distance.empty() && local.x >= 0.0 && local.y >= 0.0 && local.z >= 0.0 && local.x < m_nx - 1 &&
+                        local.y < m_ny - 1 && local.z < m_nz - 1;
+    return within ? std::optional(indexOf(static_cast<int>(local.x), static_cast<int>(local.y), static_cast<int>(local.z))) : std::nullopt;
 }
 
 Contact DistanceField::contactOnRounds(Vec3 point) const {

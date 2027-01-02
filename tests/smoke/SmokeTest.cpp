@@ -35,7 +35,7 @@
 #include "twintailor/core/Math.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/Body.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Simulator.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
@@ -309,7 +309,7 @@ void findCrossings(ClothMesh mesh,
 
 Seen lookAt(const Document& doc,
             const ClothMesh& mesh,
-            const Cloth& cloth,
+            const Simulator& cloth,
             const BodySurface& skin,
             double size,
             bool pulled) {
@@ -362,7 +362,7 @@ Played play(const Garment& garment,
             at = at + Vec3{aHair(), aHair(), aHair()};
         }
     }
-    Cloth cloth(mesh, opened);
+    Simulator cloth(mesh, opened);
     const auto run = [&](double seconds, auto&& before) {
         for (const double until = cloth.time() + seconds - 1e-6; cloth.time() < until && cloth.sound();) {
             before();
@@ -420,7 +420,7 @@ bool seesAFoldedBand() {
     doc.arrange(sheet, Arrangement{.placed = true, .at = {0, 90, 0}});
     doc.add(Seam::between({band, bandRect.bottom()}, {sheet, sheetRect.top()}));
     const ClothMesh mesh = meshOf(doc, evaluate(doc));
-    const Cloth cloth(mesh, arranged(doc, mesh));
+    const Simulator cloth(mesh, arranged(doc, mesh));
     return lookAt(doc, mesh, cloth, {}, 1.0, false).turnedSeam == "band to sheet";
 }
 
@@ -807,7 +807,7 @@ int main(int argc,
     page << R"(<!DOCTYPE html><meta charset="utf-8"><title>Smoke test</title>
 <style>body{background:#1b1e25;color:#eee;font:16px system-ui}div{display:flex;gap:8px;margin:4px 0 8px}figure{margin:0}img{display:block}</style>
 <p>Marked: <b style="color:#ff3ce6">a seam folded over</b>, <b style="color:#ff2d23">cloth through cloth</b>,
-<b style="color:#aa5f28">through the layer sewn over it</b>, <b style="color:#28e1d7">the skin shows</b>. Dim: hidden behind something. Cloth is blue on its back, narrow pieces are yellow.</p>
+<b style="color:#aa5f28">through the layer sewn over it</b>, <b style="color:#28e1d7">the skin shows</b>. Dim: hidden behind something. Simulator is blue on its back, narrow pieces are yellow.</p>
 )";
     const BodySurface skin = loadObj(project::avatarPath()).value();
     for (const Garment& garment : garments) {

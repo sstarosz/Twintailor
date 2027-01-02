@@ -114,7 +114,7 @@ std::vector<PleatStitches> stitchesOf(const Pleat& pleat);
 struct HipLine {
     Vec2 from;
     Vec2 to;
-    double folded = 0.0;  // cm
+    double folded = 0.0_cm;
 };
 std::vector<HipLine> hipLinesOf(const Pattern& pattern);
 
@@ -143,7 +143,7 @@ struct EdgeSpan {
 // its angle there.
 struct FoldedBack {
     double at = 0.0;
-    double angle = 0.0;  // degrees
+    double angle = 0.0_deg;
 };
 
 // The creases that fold the cloth of an edge right back (160 degrees or more, held), in the order along it.

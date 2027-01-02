@@ -12,9 +12,11 @@
 
 #include "twintailor/sim/Layout.h"
 
-namespace twintailor::sim {
-
+namespace twintailor {
 struct ClothMesh;
+}  // namespace twintailor
+
+namespace twintailor::sim {
 
 // For every particle, the faces around it added up, weighted by their area.
 // At a fold the faces on its two sides cancel, and the cloth faces out of the
@@ -32,5 +34,9 @@ struct ClothMesh;
 // positions do not fit has an empty list.
 std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh,
                                             const Placement& positions);
+// The same of panels that are not held in one ClothMesh; Stitch::panelA and panelB index `panels`.
+std::vector<std::vector<Vec3>> clothNormals(std::span<const PanelMesh* const> panels,
+                                            std::span<const Stitch> stitches,
+                                            const std::vector<std::span<const Vec3>>& positions);
 
 }  // namespace twintailor::sim

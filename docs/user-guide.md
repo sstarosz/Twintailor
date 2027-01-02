@@ -733,7 +733,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   which hides it in the 3D view only (it is still simulated), and a button that
   deactivates it: it stays where it is, seen through,
   nothing touches it and its seams hold nothing, until it is activated again.
-  Neither changes the pattern or is an undo step; both are saved with the file,
+  Both are saved with the file; deactivating is an undo step, hiding is not,
   so a part of a garment simulated and then deactivated stays as it was.
   With several panels selected, the eye or the button of one of them does the
   same to them all: select a jacket's panels and hide them with one click.
@@ -747,7 +747,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   drape the shirt, freeze it, then sew the skirt over it. Changing what is sewn to
   it leaves it exactly as it is. The same button or key
   unfreezes it, and it moves again from where it is. A frozen panel is drawn
-  pale blue in 3D and on the table, whatever its fabric's colour, with a snowflake beside its name there. It is not
+  pale blue in 3D and on the table, whatever its fabric's colour, with a snowflake beside its name there. It is
   an undo step and is saved with the file. A panel is either frozen or
   deactivated: freezing a deactivated one activates it. For cloth that other
   cloth lies on, freeze it: deactivated, even for a moment, it lets that cloth
@@ -757,12 +757,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   Cloth that has gone into the body, or is behind it, shows through, and can be
   clicked and dragged through it. The body is still in the simulation.
 - **Simulation**: the first row of the Outliner. Choose it and the Attribute
-  Editor shows how the cloth behaves: **Ground**. The ground is
-  on by default: the avatar stands on the floor (y = 0) and the cloth rests on
-  it. Switched off, the cloth goes through y = 0, as for a sock that goes under
-  a foot; it still stops on a floor 10 m below, so that it cannot fall for
+  Editor shows how the cloth behaves: **Ground** and **Ground height**. The ground is
+  on by default, at 0 cm, where the avatar stands, and the cloth rests on
+  it. Switched off, the cloth goes through it, as for a sock that goes under
+  a foot; it still stops 10 m below, so that it cannot fall for
   ever. Like the body's looks it is saved with the file, is no undo step, and
-  pauses the cloth when it is switched. Choosing a panel or a seam shows that
+  pauses the cloth when it is changed. Choosing a panel or a seam shows that
   instead.
 - **Cloth keeps off cloth**: two layers lie as far apart as those two are thick, half a
   millimetre more, whatever the particles' distance. Cloth that is not through
@@ -875,10 +875,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   A white line marked "new cloth" shows where another cloth starts: another
   sample, the cloth dropped and draped again, or carried over an edit. Reset
   forgets what was kept, to time a new case from nothing.
-  "Colour the cloth by" colours the cloth in 3D from blue to red by what each
-  step does to each particle: how many pairs of cloth near cloth the search
-  put it in, how far it was pushed off cloth or out of the body, how much it
-  is stretched, or whether it is tangled. It works while the simulation is
+  "Colour the cloth by" colours the cloth in 3D by what it is doing: how much longer or shorter its threads are, how far it is
+  sheared or bent, how fast it goes, what presses on it, or how its **seams** are doing: green where a seam is shut and the two
+  panels are one cloth, light blue where it is still being drawn together, red where it waits because both sides are held or
+  frozen. The text beside it counts those stitches. It works while the simulation is
   paused too: then it shows the latest step, so that one moment can be looked
   at in each way.
 
@@ -1014,7 +1014,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   file differs from what you see, and closing the window, New, Open and a
   sample ask first (Save, Don't Save, Cancel). Whatever the file holds counts,
   the cloth too: playing or pulling it shows "*". Undone, or put back, counts
-  as saved. Hiding, deactivating, freezing and the body's looks are not undo steps. Not
+  as saved. Hiding a panel and seeing through the body are not undo steps; hiding the body is. Not
   in the file, so no "*": the selection, the tool, the cameras and which views
   are shown. Save first takes what is typed in a field, as a click anywhere
   else does, and writes the new file beside the old one and puts it on the disk

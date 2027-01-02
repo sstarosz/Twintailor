@@ -35,7 +35,7 @@
 #include "twintailor/render/Renderer.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Samples.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/ClothNews.h"
 #include "twintailor/session/TableEdges.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Mesh.h"
@@ -135,9 +135,9 @@ void clothOnItsOwnThread(MainWindow& window,
     perf::Frames fresh;
     perf::Frames same;
     const auto timed = [&] {
-        const double before = window.session().cloth().time;
+        const double before = window.session().cloth().state->time;
         const double one = perf::bestMilliseconds([&] { frame(window); }, 1);
-        (window.session().cloth().time > before ? fresh : same).add(one);
+        (window.session().cloth().state->time > before ? fresh : same).add(one);
     };
     const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(30);
     while (fresh.count() < 40 && std::chrono::steady_clock::now() < limit) {
@@ -754,7 +754,7 @@ int main(int argc,
             emit window.attributes()->particleDistanceDragged(front, finestParticleDistance, session::DragPhase::End);
             const auto finest = [&] {
                 const auto& panels = window.session().mesh()->panels;
-                return std::ranges::any_of(panels, [&](const sim::PanelMesh& panel) {
+                return std::ranges::any_of(panels, [&](const PanelMesh& panel) {
                     return panel.panel == front && panel.particleDistance == finestParticleDistance;
                 });
             };
@@ -781,7 +781,7 @@ int main(int argc,
             frame(window);
         }
         report.record("frame with a cloth step in it, 3D shown", 40.0, best(40));
-        report.expect(window.session().clothShown() && window.session().cloth().time > 1.0, "the cloth's time moves on");
+        report.expect(window.session().clothShown() && window.session().cloth().state->time > 1.0, "the cloth's time moves on");
         window.shelf()->simulate()->setChecked(false);
 
         // ---- The cloth on its own thread: the frame only picks up the news ----
