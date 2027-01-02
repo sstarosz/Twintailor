@@ -2211,7 +2211,8 @@ double thinnerBetweenSkins(const ClothContact& contact,
 
 // The lengths are solved, and solved again each time the floor, the avatar or the pressure between two cloths come out
 // otherwise than the solve took them to be (SolverSettings::mostPlaneRounds, mostPressureRounds). Where cloth presses
-// on cloth, in short solves until they do not, and then to the end.
+// on cloth, in short solves until they do not, and then to the end. Not while a seam is being shut: the cloth between its
+// threads would be left further from where it belongs, and a stitch stays open more often.
 void solvePart(std::span<JoinedPanels> cloths,
                std::span<const uint32_t> group,
                std::span<ClothContact> contacts,
@@ -2221,7 +2222,8 @@ void solvePart(std::span<JoinedPanels> cloths,
                Diagnostics& stepInOut,
                std::chrono::steady_clock::time_point& clock) {
     bool clothPresses = std::ranges::any_of(contacts, &ClothContact::presses);
-    bool toTheEnd = !clothPresses;
+    const bool sewing = std::ranges::any_of(group, [&](uint32_t which) { return cloths[which].closing > 0; });
+    bool toTheEnd = sewing || !clothPresses;
     int iterations = 0;
     for (int round = 0;; ++round) {
         const int most =
@@ -2243,14 +2245,14 @@ void solvePart(std::span<JoinedPanels> cloths,
         clothPresses = clothPresses || pressed;
         const bool sameAgain = !others && !pressed;
         const bool finished = solved.farthestOff <= settings.lengthTolerance;
-        if ((sameAgain && (finished || toTheEnd)) || iterations >= settings.mostIterationsInAPart ||
+        if ((sameAgain && (finished || toTheEnd)) || (!sewing && iterations >= settings.mostIterationsInAPart) ||
             round + 1 >= (clothPresses ? settings.mostPressureRounds : settings.mostPlaneRounds)) {
             stepInOut.partsWithPressureUnsettled += pressed ? 1 : 0;
             stepInOut.lengthSolvesAtLimit += finished ? 0 : 1;
             stepInOut.farthestOffAtLimit = std::max(stepInOut.farthestOffAtLimit, finished ? 0.0_cm : solved.farthestOff);
             break;
         }
-        toTheEnd = sameAgain || !clothPresses;
+        toTheEnd = sewing || sameAgain || !clothPresses;
     }
 }
 
