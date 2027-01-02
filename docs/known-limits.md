@@ -725,6 +725,8 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
   - Loose cloth in sharp folds can go on moving beside a seam that is shut: 5 of 90 such belts kept a fold that moves at 5 to 29 cm
     a second. Their pressures are not settled after the 12 rounds there are (`SolverSettings::mostPressureRounds`).
   - A band sewn 1 cm shorter than the way round a tube shuts, and until it does it slides 3 cm down on it.
+  - A jacket's body sewn round a shirt's with 1 cm to spare ends with its hem 0.6 to 1.5 cm above the shirt's: what presses on the shirt
+    while the seams shut lifts it, and it does not slide back.
   - An edge gathered onto a shorter one is taken up along the seam itself, over 2 cm: the folds right at the seam are finer than the
     particles show, and the cloth there is drawn smaller than it was cut. What it is drawn in by at the seam is about two fifths of
     that from 0.5 to 1 cm beside it, a quarter to 1.5 cm and a tenth to 2 cm. Farther down it is as it was cut. How hard a fabric is
