@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <span>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -74,16 +75,22 @@ struct ThreadAndCloth {
         : other(std::move(under)) {
         sewn.positions = {{-4, height, z}, {-5, height, z - 1}, {-5, height, z + 1},
                           {4, height, z},  {5, height, z - 1},  {5, height, z + 1}};
-        sewn.triangles = {{0, 1, 2}, {3, 4, 5}};
+        sewn.triangles = {{0, 1, 2}, {3, 5, 4}};
         for (const auto& [a, b, c] : sewn.triangles) {
             const auto flat = [&](uint32_t corner) { return Vec2{sewn.positions[corner].x, sewn.positions[corner].z}; };
             sewn.inPattern.push_back({flat(a), flat(b), flat(c)});
         }
         const std::array<ClothSurface, 2> surfaces{sewn.surface(), other.surface()};
         near.find(surfaces, 0.5_cm);
-        threads.find(surfaces, near, std::array{ThreadEnds{.surface = 0, .from = 0, .to = 3}});
+        threads.find(surfaces, near, std::array{ThreadEnds{.surface = 0, .from = 0, .to = 3, .thickness = thickness}});
     }
-    Vec3 crest(std::size_t bend) const { return other.positions[threads.bends()[bend].particle]; }
+    std::span<const ThreadCrest> crests() const {
+        return threads.bent().empty() ? std::span<const ThreadCrest>{} : std::span(threads.bent()[0].crest).first(threads.bent()[0].crests);
+    }
+    Vec3 at(const ThreadCrest& crest) const {
+        return other.positions[crest.particles[0]] * (1.0 - crest.shareOfSecond) +
+               other.positions[crest.particles[1]] * crest.shareOfSecond;
+    }
 };
 
 bool isNear(double a,
@@ -93,48 +100,57 @@ bool isNear(double a,
 
 }  // namespace
 
-// A thread pulled by 1 is pulled by 1 on both sides of a crest: each side pulls it down by the sine of its slope, and what
-// is left along the straight way is its cosine.
-TEST_CASE("a thread over a fold presses its crest down by what bends the thread there, and draws its ends by the rest") {
-    // A fold that stands 3 cm higher than the thread, 3 to 4 to 5 on either side.
+TEST_CASE("a thread over a fold lies on its crest, above it by the thickness that the two cloths need") {
     const ThreadAndCloth over(1_cm, bentAlong({{-3, 0}, {-1, 0}, {0, 4}, {1, 0}, {3, 0}}));
-    REQUIRE(over.threads.bends().size() == 1);
-    const ThreadBend& bend = over.threads.bends()[0];
-    CHECK(isNear(over.crest(0).y, 4_cm));
-    CHECK(isNear(bend.shareOfWay, 0.5));
-    CHECK(isNear(bend.sharesOfPull, 2.0 * 3.0 / 5.0));
-    CHECK(isNear(over.threads.pullsStraight(0), 4.0 / 5.0));
-    EXPECT((bend.outward.y > 0.999), "the thread lies on the upper side");
+    REQUIRE(over.crests().size() == 1);
+    const Vec3 crest = over.at(over.crests()[0]);
+    CHECK((isNear(crest.x, 0_cm) && isNear(crest.y, 4_cm) && isNear(crest.z, 0_cm)));
+    CHECK(isNear(over.crests()[0].thickness, thickness));
+    EXPECT((over.threads.bent()[0].outward.y > 0.999), "the thread lies on the upper side");
+}
+
+TEST_CASE("a thread bends where it goes over a fold, also between two particles of it") {
+    for (const double z : {0.3_cm, -0.45_cm}) {
+        CAPTURE(z);
+        const ThreadAndCloth over(1_cm, bentAlong({{-3, 0}, {-1, 0}, {0, 4}, {1, 0}, {3, 0}}), z);
+        REQUIRE(over.crests().size() == 1);
+        const Vec3 crest = over.at(over.crests()[0]);
+        CHECK((isNear(crest.x, 0_cm) && isNear(crest.y, 4_cm) && isNear(crest.z, z)));
+    }
+}
+
+TEST_CASE("a thread lies over a fold until it goes past its crest by the thickness") {
+    for (const double height : {3.9999_cm, 4.05_cm}) {
+        CAPTURE(height);
+        CHECK(ThreadAndCloth(height, bentAlong({{-3, 0}, {-1, 0}, {0, 4}, {1, 0}, {3, 0}}), 0.3_cm).crests().size() == 1);
+    }
+    CHECK(ThreadAndCloth(4.15_cm, bentAlong({{-3, 0}, {-1, 0}, {0, 4}, {1, 0}, {3, 0}}), 0.3_cm).crests().empty());
 }
 
 TEST_CASE("a thread over several folds lies on the highest and on those that stand over its way there, and on no other") {
     // Crests 3, 1 and 2.8 cm over the thread: from the first to the last it goes straight, and the one between is under it.
     const ThreadAndCloth over(1_cm, bentAlong({{-3, 0}, {-2, 4}, {-1, 0}, {0, 2}, {1, 0}, {2, 3.8}, {3, 0}}));
-    REQUIRE(over.threads.bends().size() == 2);
-    CHECK(isNear(over.crest(0).x, -2_cm));
-    CHECK(isNear(over.crest(1).x, 2_cm));
-    const double down = 0.2 / std::hypot(0.2, 4.0);
-    CHECK(isNear(over.threads.bends()[0].sharesOfPull, 3.0 / std::hypot(3.0, 2.0) + down));
-    CHECK(isNear(over.threads.bends()[1].sharesOfPull, 2.8 / std::hypot(2.8, 2.0) - down));
-    // The steeper end draws least.
-    CHECK(isNear(over.threads.pullsStraight(0), 2.0 / std::hypot(3.0, 2.0)));
+    REQUIRE(over.crests().size() == 2);
+    CHECK(isNear(over.at(over.crests()[0]).x, -2_cm));
+    CHECK(isNear(over.at(over.crests()[1]).x, 2_cm));
 }
 
 TEST_CASE("a thread lies on the side of the cloth that its ends are on, also where most of that cloth is beneath it") {
     // Two low folds with a deep hollow between them.
     const ThreadAndCloth over(1_cm, bentAlong({{-3, 0}, {-1, 0}, {-0.5, 1.5}, {0, -4}, {0.5, 1.5}, {1, 0}, {3, 0}}));
-    REQUIRE(over.threads.bends().size() == 2);
-    for (const ThreadBend& bend : over.threads.bends()) {
-        CHECK(bend.outward.y > 0.999);
-        CHECK(bend.sharesOfPull > 0.0);
-    }
-    CHECK(over.threads.pullsStraight(0) > 0.0);
+    REQUIRE(over.crests().size() == 2);
+    CHECK(over.threads.bent()[0].outward.y > 0.999);
 }
 
-TEST_CASE("a fold that has fallen over an end of the thread holds it back, and nothing draws the ends together") {
-    const ThreadAndCloth over(1_cm, bentAlong({{-1, 0}, {0, 3}, {4, 4}, {6, 3}, {4, 2.5}, {1, 2}, {1, 0}}));
-    REQUIRE(!over.threads.bends().empty());
-    CHECK(over.threads.pullsStraight(0) == 0.0);
+TEST_CASE("of cloth that bends a thread in more places than it can have, the places that bend it most stay") {
+    // Its roof goes up steeply, is nearly flat in seven places, and goes down steeply.
+    const ThreadAndCloth over(
+        1_cm,
+        bentAlong(
+            {{-3, 0}, {-2, 4}, {-1.5, 4.05}, {-1, 4.08}, {-0.5, 4.1}, {0, 4.11}, {0.5, 4.1}, {1, 4.08}, {1.5, 4.05}, {2, 4}, {3, 0}}));
+    REQUIRE(over.crests().size() == ThreadOverCloth::mostCrests);
+    CHECK(isNear(over.at(over.crests().front()).x, -2_cm));
+    CHECK(isNear(over.at(over.crests().back()).x, 2_cm));
 }
 
 TEST_CASE("a thread is straight that goes past cloth, or only once through it") {
@@ -145,8 +161,6 @@ TEST_CASE("a thread is straight that goes past cloth, or only once through it") 
                                            std::tuple{2_cm, wall, 0.0_cm},  // through a corner
                                            std::tuple{5_cm, fold, 0.0_cm}, std::tuple{1_cm, fold, 3_cm}}) {
         CAPTURE(height, z);
-        const ThreadAndCloth over(height, bentAlong(cloth), z);
-        CHECK(over.threads.bends().empty());
-        CHECK(over.threads.pullsStraight(0) == 1.0);
+        CHECK(ThreadAndCloth(height, bentAlong(cloth), z).threads.bent().empty());
     }
 }

@@ -269,7 +269,7 @@ struct Diagnostics {
     std::size_t stitchesClosing = 0;   // whose thread pulls, after the step
     std::size_t foldsToBegin = 0;      // of those closing: between them the cloth lies flat still (SolverSettings::foldAsCut)
     std::size_t foldsCaught = 0;       // of those closing: the cloth of their own fold lies between them, and they close slowly
-    std::size_t threadsOverCloth = 0;  // of those closing: other cloth stands between their ends, and their threads press it down
+    std::size_t threadsOverCloth = 0;  // of those closing: other cloth stands between their ends, and their threads lie over it
     std::size_t stitchesWaiting = 0;   // between cloth that nothing moves
     std::size_t stitchesShut = 0;      // whose particles are one: nothing of the step is for them
     // Of those closing: near enough to shut, and open because cloth would go through cloth as their two particles become one.
@@ -445,9 +445,8 @@ struct ClothContact {
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
     bool isNew = true;                     // it has not taken part in a part of a step yet
     bool presses = false;                  // in the solve that runs
-    // For cloth that is on the wrong side of the other (PlacesToPass), and cloth that a thread presses down (ThreadBend), else
-    // nothing and without end: how fast the two go past each other at least, until they are as far apart as they need, and how
-    // hard they are pushed at most.
+    // For cloth that is on the wrong side of the other (PlacesToPass), else nothing and without end: how fast the two go past each
+    // other at least, until they are as far apart as they need, and how hard they are pushed at most.
     std::optional<double> passesAt{};  // cm/s
     double passesUntil = 0.0_cm;       // as thicknessLessUnmoved, which then is what this part of the step is to reach
     double mostPushes = std::numeric_limits<double>::infinity();  // dyn
@@ -527,12 +526,40 @@ struct OpenStitch {
     double flatFor = 0.0_s;            // how long that cloth lies flat while the thread pulls
     double drawnFlatTo = 0.0_cm;       // how near the thread draws them while it does; 0: as near as it can
     bool drawnInWhole = false;
-    double pullsStraight = 1.0;  // of its pull, what draws its ends straight together: less where it lies over cloth (ThreadsOverCloth)
+    bool liesOverCloth = false;   // then it pulls as a BentThread does, and not straight
+    double pullsOverCloth = 0.0;  // dyn, as the last part of a step ended
     // As a part of the step begins.
     Vec3 between{};                              // from a to b, once it is drawn in whole
     Vec3 fromAToB{};                             // 1 long
     Vec3 pull{};                                 // dyn, on a
     double holdsAlong = 0.0, holdsAcross = 0.0;  // dyn for each cm that b moves away from a, along the thread and across it
+};
+
+// An open stitch's thread that lies over other cloth, bent over its crests (ThreadsOverCloth). It slides over them, so it has
+// one pull T all along it: each of its places is drawn by T towards the place before it and by T towards the one after it. That
+// presses the crests down, lifts the ends over them and brings them together, each by no more than it takes: an end that the
+// fold holds back goes up along it, and nothing squeezes it against the fold.
+// It is drawn in as a contact is pushed (ClothContact): as far as it is to go in this part of the step, by `mostPushes` at most.
+struct BentThread {
+    static constexpr std::size_t mostPlaces = ThreadOverCloth::mostCrests + 2;
+    struct Place {
+        uint32_t cloth = 0xffffffff;  // in SimulationWorld's cloths, or ClothContact::doesNotMove
+        std::array<uint32_t, 2> particles{};
+        std::array<double, 2> shares{1.0, 0.0};
+        Vec3 beside{};  // cm, where the thread is from there; of a place that does not move: where it is
+    };
+    uint32_t stitch = 0;  // of its cloth's openStitches
+    uint32_t count = 0;
+    std::array<Place, mostPlaces> places{};
+    double drawnInAt = 0.0_cm_per_s;
+    double mostPushes = 0.0;  // dyn
+    // Where its places go in this part of the step by themselves: from each to the next, 1 long and in cm.
+    std::array<Vec3, mostPlaces - 1> ways{};
+    std::array<double, mostPlaces - 1> far{};
+    double drawnInBy = 0.0_cm;  // by so much it is to be shorter than that
+    // As a contact's.
+    double stiffness = 0.0, stiffnessBelowMost = 0.0, pressure = 0.0, solvedApart = 0.0_cm;
+    bool presses = false;
 };
 
 // A side between two triangles of two panels (or of one that is sewn to itself), from one stitch of a seam to the next.
@@ -654,6 +681,7 @@ struct JoinedPanels {
     static constexpr uint32_t notOfASeam = 0xffffffff;
     std::vector<OpenStitch> openStitches;  // first those whose thread pulls, `closing` of them, then those that wait
     std::size_t closing = 0;
+    std::vector<BentThread> bentThreads;
 
     StretchSolve stretch;
     std::optional<uint32_t> inHand;      // the particle a hand has taken
@@ -816,7 +844,7 @@ private:
     std::vector<uint32_t> m_firstOfPoint, m_firstNearestOfPoint, m_nextNearestOfPoint;
     std::vector<std::uint8_t> m_pairSaysTheSame;  // of each pair of the search: another one stands for this touch
     void findPairsThatSayTheSame();
-    void layThreadsOverCloth();
+    void layThreadsOverCloth(const SolverSettings& settings);
     void makeContacts(const SolverSettings& settings,
                       Diagnostics& stepInOut);
     void keepSkinUnder(uint32_t which,

@@ -406,6 +406,7 @@ namespace {
 // those stands a fold of the third.
 struct SewnOverAFold {
     static constexpr double high = 3.0_cm;
+    static constexpr double gramsPerArea = cloth::tests::Sheet{}.weight / 1e4;  // g/cm²
     cloth::tests::Sheets sheets{{cloth::tests::Sheet{.side = 14.0_cm, .particleDistance = 1.0_cm, .meshed = cloth::tests::Meshed::InRows},
                                  cloth::tests::Sheet{.side = 8.0_cm, .particleDistance = 1.0_cm, .meshed = cloth::tests::Meshed::InRows},
                                  cloth::tests::Sheet{.side = 8.0_cm, .particleDistance = 1.0_cm, .meshed = cloth::tests::Meshed::InRows}},
@@ -466,6 +467,50 @@ TEST_CASE("a seam over a fold that nothing moves lifts its edges over it") {
     const ClothMotion now = over.sheets.world.snapshot()->motion;
     for (const Stitch& stitch : over.sheets.restShape.stitches) {
         CHECK(now.panels[1].positions[stitch.pointA].y > SewnOverAFold::high - 0.5_cm);
+    }
+}
+
+// Each edge goes half the way of its thread, up over the fold, and is drawn no harder than seamGathers and its weight take its
+// sheet along. So the seam gives the two no more than that work. One that squeezes its edges against the fold's sides gives
+// them far more, and they fly off it.
+TEST_CASE("a seam over a fold gives its cloth no more than the work of closing, however it starts") {
+    for (const Mobility ofFold : {Mobility::Dynamic, Mobility::Frozen}) {
+        for (const int start : {0, 1, 2, 3}) {
+            CAPTURE(ofFold == Mobility::Frozen, start);
+            SewnOverAFold over;
+            over.sheets.restShape.panels[0].mobility = ofFold;
+            double weighTogether = 0.0;  // g, the two sheets that are sewn
+            for (const std::size_t sheet : {1U, 2U}) {
+                std::vector<Vec3>& positions = over.sheets.start.panels[sheet].positions;
+                for (std::size_t i = 0; i < positions.size(); ++i) {
+                    positions[i].y += 1e-4_cm * std::sin(static_cast<double>(start) * static_cast<double>(7 * i + sheet));
+                }
+                weighTogether += std::reduce(over.sheets.areas[sheet].begin(), over.sheets.areas[sheet].end()) * over.gramsPerArea;
+            }
+            over.sheets.begin();
+            const double gravity = length(over.sheets.environment.gravity);
+            const auto energy = [&] {
+                double sum = 0.0;  // erg
+                const ClothMotion now = over.sheets.world.snapshot()->motion;
+                for (std::size_t sheet = 0; sheet < now.panels.size(); ++sheet) {
+                    for (std::size_t i = 0; i < now.panels[sheet].positions.size(); ++i) {
+                        const Vec3 velocity = now.panels[sheet].velocities[i];
+                        sum += over.sheets.areas[sheet][i] * over.gramsPerArea *
+                               (dot(velocity, velocity) / 2.0 + gravity * now.panels[sheet].positions[i].y);
+                    }
+                }
+                return sum;
+            };
+            const double atFirst = energy();
+            const double wayOfAnEdge = std::hypot(SewnOverAFold::high, 1.0_cm);
+            const double most = weighTogether * (gravity + SolverSettings{}.seamGathers) * wayOfAnEdge;
+            double highest = 0.0;
+            for (int step = 0; step < 40; ++step) {
+                over.sheets.step(1);
+                highest = std::max(highest, energy() - atFirst);
+            }
+            CHECK(highest < most);
+        }
     }
 }
 

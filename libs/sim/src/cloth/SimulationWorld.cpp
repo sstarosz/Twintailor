@@ -1473,6 +1473,83 @@ double apartOf(const ClothContact& contact,
     return apart;
 }
 
+// Of a place of a bent thread: what its particles have in one of the vectors of the solve. Nothing where it does not move. O(1).
+Vec3 atPlace(const BentThread::Place& place,
+             std::span<const JoinedPanels> cloths,
+             std::vector<Vec3> StretchSolve::* vectors) {
+    if (place.cloth == ClothContact::doesNotMove) {
+        return {};
+    }
+    const std::vector<Vec3>& of = cloths[place.cloth].stretch.*vectors;
+    return of[place.particles[0]] * place.shares[0] + of[place.particles[1]] * place.shares[1];
+}
+
+void addToPlace(const BentThread::Place& place,
+                std::span<JoinedPanels> cloths,
+                Vec3 by,
+                std::vector<Vec3> StretchSolve::* vectors) {
+    if (place.cloth == ClothContact::doesNotMove) {
+        return;
+    }
+    JoinedPanels& cloth = cloths[place.cloth];
+    for (std::size_t i = 0; i < place.particles.size(); ++i) {
+        if (const uint32_t k = place.particles[i]; cloth.inverseMasses[k] > 0.0) {
+            (cloth.stretch.*vectors)[k] = (cloth.stretch.*vectors)[k] + by * place.shares[i];
+        }
+    }
+}
+
+// g: how hard the pull along one piece of a bent thread turns back, for each cm that its ends go across it. That is the second
+// half of what its energy, pull times length, changes by; the first is the pull along it. Without it the ways of a hard pull
+// would be wrong as soon as the cloth moved, and the thread would throw its ends from side to side.
+double holdsAcross(const BentThread& thread,
+                   std::size_t piece) {
+    constexpr double shortest = 0.5_mm;
+    return thread.pressure / std::max(thread.far[piece], shortest);
+}
+
+// Where a bent thread pulls one of its places when it pulls by 1. O(1).
+Vec3 pullOnPlace(const BentThread& thread,
+                 std::size_t place) {
+    return (place + 1 < thread.count ? thread.ways[place] : Vec3{}) - (place > 0 ? thread.ways[place - 1] : Vec3{});
+}
+
+// cm, how much shorter a bent thread gets where its places go by what they have in `vectors`. O(1).
+double shortensBy(const BentThread& thread,
+                  std::span<const JoinedPanels> cloths,
+                  std::vector<Vec3> StretchSolve::* vectors) {
+    double shorter = 0.0;
+    for (std::size_t i = 0; i + 1 < thread.count; ++i) {
+        shorter += dot(thread.ways[i], atPlace(thread.places[i], cloths, vectors) - atPlace(thread.places[i + 1], cloths, vectors));
+    }
+    return shorter;
+}
+
+// cm, how much shorter a bent thread is than it is to be, with the moves of the solve so far: under 0, longer. O(1).
+double apartOf(const BentThread& thread,
+               std::span<const JoinedPanels> cloths) {
+    return shortensBy(thread, cloths, &StretchSolve::moves) - thread.drawnInBy;
+}
+
+// Adds to the places of a bent thread a pull `along` it, and `times` what holdsAcross makes of `vectors`. O(1).
+void pullOn(const BentThread& thread,
+            std::span<JoinedPanels> cloths,
+            double along,
+            double times,
+            std::vector<Vec3> StretchSolve::* vectors,
+            std::vector<Vec3> StretchSolve::* sum) {
+    std::array<Vec3, BentThread::mostPlaces> by{};
+    for (std::size_t i = 0; i + 1 < thread.count; ++i) {
+        const Vec3 apart = atPlace(thread.places[i], cloths, vectors) - atPlace(thread.places[i + 1], cloths, vectors);
+        const Vec3 pull = thread.ways[i] * along + alongPlane(apart, thread.ways[i]) * (times * holdsAcross(thread, i));
+        by[i] = by[i] + pull;
+        by[i + 1] = by[i + 1] - pull;
+    }
+    for (std::size_t i = 0; i < thread.count; ++i) {
+        addToPlace(thread.places[i], cloths, by[i], sum);
+    }
+}
+
 // cm, how far A has slid over B from where they grip each other, with the moves of the solve so far. Both places are the
 // same points of their cloths for the whole step. O(1).
 Vec3 slidOf(const ClothContact& contact,
@@ -1503,24 +1580,43 @@ void aloneInContact(std::span<JoinedPanels> cloths,
         }
         solve.inContact.clear();
     }
+    // By `along` the way n and by `across` it.
+    const auto hold = [&](uint32_t which, uint32_t k, Vec3 n, double along, double across) {
+        StretchSolve& solve = cloths[which].stretch;
+        Symmetric3& held = solve.heldByContact[k];
+        if (held.xx + held.yy + held.zz <= 0.0) {
+            solve.inContact.push_back(k);
+        }
+        held.xx += along * n.x * n.x, held.xy += along * n.x * n.y, held.xz += along * n.x * n.z;
+        held.yy += along * n.y * n.y, held.yz += along * n.y * n.z, held.zz += along * n.z * n.z;
+        held.xx += across * (1.0 - n.x * n.x), held.xy -= across * n.x * n.y, held.xz -= across * n.x * n.z;
+        held.yy += across * (1.0 - n.y * n.y), held.yz -= across * n.y * n.z, held.zz += across * (1.0 - n.z * n.z);
+    };
     for (const ClothContact& contact : pressing) {
-        const Vec3 n = contact.fromBToA;
         for (std::size_t i = 0; i < contact.shares.size(); ++i) {
-            if (contact.cloths[i] == ClothContact::doesNotMove) {
-                continue;
+            if (contact.cloths[i] != ClothContact::doesNotMove) {
+                const double squared = contact.shares[i] * contact.shares[i];
+                hold(contact.cloths[i], contact.particles[i], contact.fromBToA, contact.stiffness * squared, contact.grip * squared);
             }
-            StretchSolve& solve = cloths[contact.cloths[i]].stretch;
-            const uint32_t k = contact.particles[i];
-            Symmetric3& held = solve.heldByContact[k];
-            if (held.xx + held.yy + held.zz <= 0.0) {
-                solve.inContact.push_back(k);
+        }
+    }
+    for (const uint32_t which : group) {
+        for (const BentThread& thread : cloths[which].bentThreads) {
+            for (std::size_t i = 0; thread.presses && i < thread.count; ++i) {
+                const BentThread::Place& place = thread.places[i];
+                for (std::size_t k = 0; place.cloth != ClothContact::doesNotMove && k < place.particles.size(); ++k) {
+                    const double squared = place.shares[k] * place.shares[k];
+                    for (std::size_t piece = i > 0 ? i - 1 : 0; piece < std::min<std::size_t>(i + 1, thread.count - 1); ++piece) {
+                        if (squared > 0.0) {
+                            hold(place.cloth, place.particles[k], thread.ways[piece], 0.0, holdsAcross(thread, piece) * squared);
+                        }
+                    }
+                    const Vec3 way = pullOnPlace(thread, i);
+                    if (const double size = length(way); squared * size > 0.0) {
+                        hold(place.cloth, place.particles[k], way * (1.0 / size), thread.stiffness * size * size * squared, 0.0);
+                    }
+                }
             }
-            const double holds = contact.stiffness * contact.shares[i] * contact.shares[i];
-            held.xx += holds * n.x * n.x, held.xy += holds * n.x * n.y, held.xz += holds * n.x * n.z;
-            held.yy += holds * n.y * n.y, held.yz += holds * n.y * n.z, held.zz += holds * n.z * n.z;
-            const double grips = contact.grip * contact.shares[i] * contact.shares[i];
-            held.xx += grips * (1.0 - n.x * n.x), held.xy -= grips * n.x * n.y, held.xz -= grips * n.x * n.z;
-            held.yy += grips * (1.0 - n.y * n.y), held.yz -= grips * n.y * n.z, held.zz += grips * (1.0 - n.z * n.z);
         }
     }
     for (const uint32_t which : group) {
@@ -1559,6 +1655,12 @@ std::optional<double> weightOfFreeCloth(std::span<const JoinedPanels> cloths,
     double weight = 0.0;
     for (const uint32_t which : group) {
         const JoinedPanels& cloth = cloths[which];
+        if (std::ranges::any_of(cloth.bentThreads, [](const BentThread& thread) {
+                return std::ranges::any_of(std::span(thread.places).first(thread.count),
+                                           [](const BentThread::Place& place) { return place.cloth == ClothContact::doesNotMove; });
+            })) {
+            return std::nullopt;
+        }
         if (!cloth.stretch.onPlanes.empty() || std::ranges::any_of(cloth.inverseMasses, [](double each) { return each <= 0.0; })) {
             return std::nullopt;
         }
@@ -1626,6 +1728,14 @@ LengthSolve keepLengths(std::span<JoinedPanels> cloths,
                       }
                       return contact.presses;
                   }));
+    for (const uint32_t which : group) {
+        for (const BentThread& thread : cloths[which].bentThreads) {
+            if (thread.presses) {
+                pullOn(thread, cloths, thread.pressure - thread.stiffness * apartOf(thread, cloths), -1.0, &StretchSolve::moves,
+                       &StretchSolve::left);
+            }
+        }
+    }
     aloneInContact(cloths, group, pressing);
     // What cloth does to itself moves it nowhere as a whole. The iterations find that only as they end, and a solve that
     // stops at their limit would leave the cloth a speed that nothing gave it. So the way that all of it goes together,
@@ -1707,6 +1817,14 @@ LengthSolve keepLengths(std::span<JoinedPanels> cloths,
             const Vec3 apart = contact.fromBToA * dot(contact.fromBToA, parts);
             addToContact(cloths, contact, apart * contact.stiffness + (parts - apart) * contact.grip, &StretchSolve::changed);
         }
+        for (const uint32_t which : group) {
+            for (const BentThread& thread : cloths[which].bentThreads) {
+                if (thread.presses) {
+                    pullOn(thread, cloths, thread.stiffness * shortensBy(thread, cloths, &StretchSolve::direction), 1.0,
+                           &StretchSolve::direction, &StretchSolve::changed);
+                }
+            }
+        }
         double along = 0.0;
         for (const uint32_t which : group) {
             const StretchSolve& solve = cloths[which].stretch;
@@ -1731,34 +1849,51 @@ LengthSolve keepLengths(std::span<JoinedPanels> cloths,
 // Between two solves. A contact that pressed in the last solve held its two places as a spring does, so it may have
 // pulled where it should let go: its pressure becomes what it pushed with, and nothing where it pulled. One that did not
 // press had no part in the solve, so what it would push with now is no pressure yet: it presses in the next solve.
-// Whether a pressure is another by more than moves the two places by `tolerance`, or a contact presses that did not, or
-// pulled: then the lengths are solved again. O(contacts).
-bool pressuresChange(std::span<ClothContact> contactsInOut,
+// Whether its pressure is another by more than moves the two places by `tolerance`, or it presses and did not, or
+// pulled: then the lengths are solved again. A bent thread the same. O(1).
+template <typename Pressing>
+bool pressureChanges(Pressing& pressingInOut,
                      std::span<const JoinedPanels> cloths,
                      double seconds,
                      double tolerance) {
     bool changed = false;
+    pressingInOut.solvedApart = apartOf(pressingInOut, cloths);
+    const double most = pressingInOut.mostPushes * seconds * seconds;
+    const double pushes = pressingInOut.pressure - pressingInOut.stiffness * pressingInOut.solvedApart;
+    const double least = pressingInOut.stiffness * tolerance;
+    if (pressingInOut.presses && pressingInOut.stiffness > 0.0 && pushes > most) {
+        // As hard as it may be pushed: so it is, as long as that does not take it farther than it is to go.
+        pressingInOut.pressure = most;
+        pressingInOut.stiffness = 0.0;
+        changed = true;
+    } else if (pressingInOut.presses && pressingInOut.stiffness == 0.0 && pressingInOut.solvedApart > tolerance) {
+        pressingInOut.stiffness = pressingInOut.stiffnessBelowMost;
+        changed = true;
+    } else if (pressingInOut.presses) {
+        const double next = std::max(0.0, pushes);
+        changed = std::abs(next - pressingInOut.pressure) > least || pushes < -least;
+        pressingInOut.pressure = next;
+    } else {
+        changed = pushes > least;
+    }
+    pressingInOut.presses = pushes > 0.0;
+    return changed;
+}
+
+// Of the contacts and the bent threads of a group. O(those).
+bool pressuresChange(std::span<ClothContact> contactsInOut,
+                     std::span<JoinedPanels> cloths,
+                     std::span<const uint32_t> group,
+                     double seconds,
+                     double tolerance) {
+    bool changed = false;
     for (ClothContact& contact : contactsInOut) {
-        contact.solvedApart = apartOf(contact, cloths);
-        const double most = contact.mostPushes * seconds * seconds;
-        const double pushes = contact.pressure - contact.stiffness * contact.solvedApart;
-        const double least = contact.stiffness * tolerance;
-        if (contact.presses && contact.stiffness > 0.0 && pushes > most) {
-            // As hard as it may be pushed: so it is, as long as that does not take it farther than it is to go.
-            contact.pressure = most;
-            contact.stiffness = 0.0;
-            changed = true;
-        } else if (contact.presses && contact.stiffness == 0.0 && contact.solvedApart > tolerance) {
-            contact.stiffness = contact.stiffnessBelowMost;
-            changed = true;
-        } else if (contact.presses) {
-            const double next = std::max(0.0, pushes);
-            changed = changed || std::abs(next - contact.pressure) > least || pushes < -least;
-            contact.pressure = next;
-        } else {
-            changed = changed || pushes > least;
+        changed = pressureChanges(contact, cloths, seconds, tolerance) || changed;
+    }
+    for (const uint32_t which : group) {
+        for (BentThread& thread : cloths[which].bentThreads) {
+            changed = pressureChanges(thread, cloths, seconds, tolerance) || changed;
         }
-        contact.presses = pushes > 0.0;
     }
     return changed;
 }
@@ -1850,6 +1985,14 @@ std::size_t findCaught(JoinedPanels& cloth) {
     return caught;
 }
 
+// cm, of the fabric of a particle's panel: one of them, where it is sewn to others. O(panels of the cloth).
+double thicknessAt(const JoinedPanels& cloth,
+                   uint32_t particle) {
+    const uint32_t point = cloth.aPointThere[particle];
+    const auto its = std::ranges::find_if(cloth.panels, [&](const JoinedPanel& each) { return point < each.firstPoint + each.points; });
+    return cloth.thicknessOfPanel[static_cast<std::size_t>(its - cloth.panels.begin())];
+}
+
 // The seam in the middle of a fold shuts first. Pulled before that, the cloth on both sides of it crumples.
 bool waitsForSeam(const OpenStitch& stitch,
                   const JoinedPanels& cloth) {
@@ -1871,12 +2014,12 @@ void drawThreads(JoinedPanels& cloth,
     for (OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
         const Vec3 between = positions[stitch.b] - positions[stitch.a];
         const double apart = length(between);
-        const double mostPull = stitch.mostPull * settings.seamStretchesAtMost * stitch.pullsStraight;
+        const double mostPull = stitch.mostPull * settings.seamStretchesAtMost;
         const double mostLonger = mostPull / stitch.stiffness;
         stitch.caughtNearShutFor =
             stitch.foldIsCaught && apart < settings.foldNearlyShut * stitch.clothBetween ? stitch.caughtNearShutFor + seconds : 0.0;
         const bool slipsOut = stitch.caughtNearShutFor > 0.0 && stitch.caughtNearShutFor < settings.foldSlipsOutFor;
-        if (waitsForSeam(stitch, cloth) || slipsOut) {
+        if (waitsForSeam(stitch, cloth) || slipsOut || stitch.liesOverCloth) {
             stitch.threadLength = apart;
             stitch.pull = {};
             stitch.drawnInWhole = false;
@@ -2228,7 +2371,7 @@ void solvePart(std::span<JoinedPanels> cloths,
             others = planesChange(cloths[which], settings) || others;
         }
         addTime(stepInOut, StepPart::Ground, clock);
-        const bool pressed = pressuresChange(contacts, cloths, seconds, settings.thicknessTolerance);
+        const bool pressed = pressuresChange(contacts, cloths, group, seconds, settings.thicknessTolerance);
         others = clothGripsChange(contacts, cloths, p, settings.gripGives, settings.planeTolerance) || others;
         stepInOut.solvesForPressure += pressed ? 1 : 0;
         addTime(stepInOut, StepPart::ClothOnCloth, clock);
@@ -2260,6 +2403,56 @@ void goWithSkin(ClothContact& contactInOut,
     contactInOut.fromBToA = way.turn(contactInOut.fromBToA);
     contactInOut.slid = way.turn(contactInOut.slid) - went;
     contactInOut.passesUntil = contactInOut.thickness + dot(contactInOut.fromBToA, contactInOut.onSkin);
+}
+
+// A bent thread as a part of the step begins: it is to be drawn in from as long as it is now. It begins with the pull that the
+// last part ended with. O(1).
+void beginPull(BentThread& threadInOut,
+               double pullsSoFar,
+               std::span<const JoinedPanels> cloths,
+               int p,
+               double part,
+               const SolverSettings& settings) {
+    double longAsBegan = 0.0;
+    const auto began = [&](const BentThread::Place& place) {
+        Vec3 at = place.beside;
+        for (std::size_t k = 0; place.cloth != ClothContact::doesNotMove && k < place.particles.size(); ++k) {
+            at = at + asPartBegan(cloths[place.cloth], p)[place.particles[k]] * place.shares[k];
+        }
+        return at;
+    };
+    for (std::size_t i = 0; i + 1 < threadInOut.count; ++i) {
+        const Vec3 way = began(threadInOut.places[i + 1]) - began(threadInOut.places[i]);
+        threadInOut.far[i] = length(way);
+        threadInOut.ways[i] = threadInOut.far[i] > 0.0 ? way * (1.0 / threadInOut.far[i]) : Vec3{};
+        longAsBegan += threadInOut.far[i];
+    }
+    threadInOut.drawnInBy = std::min(threadInOut.drawnInAt * part, longAsBegan);
+    for (std::size_t i = 0; i < threadInOut.count; ++i) {
+        // What its places go by themselves shortens it already.
+        const BentThread::Place& place = threadInOut.places[i];
+        if (place.cloth != ClothContact::doesNotMove) {
+            const std::span<const Vec3> goes = cloths[place.cloth].positions;
+            const Vec3 by =
+                place.beside + goes[place.particles[0]] * place.shares[0] + goes[place.particles[1]] * place.shares[1] - began(place);
+            threadInOut.drawnInBy -= dot(pullOnPlace(threadInOut, i), by);
+        }
+    }
+    double ease = 0.0;  // 1/g, as easeOf
+    for (std::size_t i = 0; i < threadInOut.count; ++i) {
+        const BentThread::Place& place = threadInOut.places[i];
+        const Vec3 pulled = pullOnPlace(threadInOut, i);
+        for (std::size_t k = 0; place.cloth != ClothContact::doesNotMove && k < place.particles.size(); ++k) {
+            const JoinedPanels& cloth = cloths[place.cloth];
+            if (const uint32_t particle = place.particles[k]; cloth.inverseMasses[particle] > 0.0) {
+                ease += place.shares[k] * place.shares[k] * dot(pulled, cloth.stretch.alone[particle] * pulled);
+            }
+        }
+    }
+    threadInOut.stiffness = threadInOut.stiffnessBelowMost = ease > 0.0 ? settings.clothPushesBack / ease : 0.0;
+    threadInOut.pressure = pullsSoFar * part * part;
+    threadInOut.presses = threadInOut.stiffness > 0.0 && threadInOut.pressure + threadInOut.stiffness * threadInOut.drawnInBy > 0.0;
+    threadInOut.pressure = threadInOut.presses ? threadInOut.pressure : 0.0;
 }
 
 // A part of a step for the cloths of a group: where their speed, their weight and the air take them (JoinedPanels::
@@ -2305,6 +2498,11 @@ void proposePart(std::span<JoinedPanels> cloths,
         contact.presses = contact.pressure - contact.stiffness * apartOf(contact, cloths) > 0.0;
         if (!contact.presses) {
             contact.pressure = 0.0;  // the two places part: what pressed between them is gone
+        }
+    }
+    for (const uint32_t which : group) {
+        for (BentThread& thread : cloths[which].bentThreads) {
+            beginPull(thread, cloths[which].openStitches[thread.stitch].pullsOverCloth, cloths, p, part, settings);
         }
     }
     clothGripsChange(contacts, cloths, p, settings.gripGives, settings.planeTolerance);
@@ -3697,6 +3895,11 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         clock = std::chrono::steady_clock::now();
         keepClothFromCloth(p, parts, settings, diagnostics);
         diagnostics.pressuresLetGo += letGoOfPressure(m_contacts, m_cloths, settings);
+        for (JoinedPanels& cloth : m_cloths) {
+            for (const BentThread& thread : cloth.bentThreads) {
+                cloth.openStitches[thread.stitch].pullsOverCloth = thread.pressure / (part * part);
+            }
+        }
         addTime(diagnostics, StepPart::Protection, clock);
         if (m_watcher) {
             m_watcher(Moved::ByAPart);
@@ -3943,31 +4146,75 @@ void SimulationWorld::keepSkinUnder(uint32_t which,
 
 // How the threads that are drawn in lie over other cloth, where the last search found all of it.
 // O(open stitches + ThreadsOverCloth::find).
-void SimulationWorld::layThreadsOverCloth() {
+void SimulationWorld::layThreadsOverCloth(const SolverSettings& settings) {
     m_endsOfThreads.clear();
     m_drawnInOf.clear();
     for (uint32_t c = 0; c < m_cloths.size(); ++c) {
         JoinedPanels& cloth = m_cloths[c];
+        cloth.bentThreads.clear();
         for (uint32_t i = 0; i < cloth.closing; ++i) {
             OpenStitch& stitch = cloth.openStitches[i];
-            stitch.pullsStraight = 1.0;
+            stitch.liesOverCloth = false;
             if (!waitsForSeam(stitch, cloth)) {
-                m_endsOfThreads.push_back({.surface = c, .from = stitch.a, .to = stitch.b});
+                m_endsOfThreads.push_back({.surface = c, .from = stitch.a, .to = stitch.b, .thickness = thicknessAt(cloth, stitch.a)});
                 m_drawnInOf.push_back({c, i});
             }
         }
     }
     m_threadsOverCloth.find(m_surfaces, m_nearCloth, m_endsOfThreads);
-    for (std::size_t thread = 0; thread < m_drawnInOf.size(); ++thread) {
-        const auto& [cloth, stitch] = m_drawnInOf[thread];
-        m_cloths[cloth].openStitches[stitch].pullsStraight = m_threadsOverCloth.pullsStraight(thread);
+    for (const ThreadOverCloth& bent : m_threadsOverCloth.bent()) {
+        const auto& [which, number] = m_drawnInOf[bent.thread];
+        JoinedPanels& cloth = m_cloths[which];
+        OpenStitch& stitch = cloth.openStitches[number];
+        stitch.liesOverCloth = true;
+        BentThread& thread = cloth.bentThreads.emplace_back(
+            BentThread{.stitch = number, .count = bent.crests + 2, .mostPushes = stitch.mostPull * settings.seamStretchesAtMost});
+        thread.places[0] = {.cloth = which, .particles = {stitch.a, stitch.a}};
+        thread.places[thread.count - 1] = {.cloth = which, .particles = {stitch.b, stitch.b}};
+        for (std::size_t i = 0; i < bent.crests; ++i) {
+            const ThreadCrest& crest = bent.crest[i];
+            BentThread::Place& place = thread.places[i + 1];
+            place = {.particles = crest.particles,
+                     .shares = {1.0 - crest.shareOfSecond, crest.shareOfSecond},
+                     .beside = bent.outward * crest.thickness};
+            if (crest.surface < m_cloths.size()) {
+                place.cloth = crest.surface;
+            } else {
+                const std::span<const Vec3> positions = m_surfaces[crest.surface].positions;
+                place.beside =
+                    place.beside + positions[crest.particles[0]] * place.shares[0] + positions[crest.particles[1]] * place.shares[1];
+            }
+        }
+        const auto at = [&](const BentThread::Place& place, std::span<const Vec3> of) {
+            return of[place.particles[0]] * place.shares[0] + of[place.particles[1]] * place.shares[1];
+        };
+        const auto stands = [&](const BentThread::Place& place) {
+            return place.cloth == ClothContact::doesNotMove ? place.beside : place.beside + at(place, m_surfaces[place.cloth].positions);
+        };
+        const auto goes = [&](const BentThread::Place& place) {
+            return place.cloth == ClothContact::doesNotMove ? Vec3{} : at(place, m_cloths[place.cloth].velocities);
+        };
+        double shortens = 0.0;
+        for (std::size_t i = 0; i + 1 < thread.count; ++i) {
+            const Vec3 way = stands(thread.places[i + 1]) - stands(thread.places[i]);
+            if (const double far = length(way); far > 0.0) {
+                shortens += dot(way, goes(thread.places[i]) - goes(thread.places[i + 1])) / far;
+            }
+        }
+        // As the thread of any stitch (drawThreads): as fast as it gets shorter already, and faster by what a seam gathers.
+        thread.drawnInAt = std::max(settings.seamClosesAt, shortens + settings.seamGathers * settings.deltaTime);
+    }
+    for (JoinedPanels& cloth : m_cloths) {
+        for (OpenStitch& stitch : cloth.openStitches) {
+            stitch.pullsOverCloth = stitch.liesOverCloth ? stitch.pullsOverCloth : 0.0;
+        }
     }
 }
 
 // The pairs of the last search become the contacts of this step, each with the pressure it ended the step before with
 // where it is known again (SolverSettings::pressureBegins), and the cloths that have one between them a group
 // that is solved together. Which way a contact presses, and where on its triangle or its sides, stays as the search found
-// it until the next search. A thread that is bent over other cloth presses on it, and the cloth on its ends.
+// it until the next search. A thread that lies over other cloth has all its cloths solved together too.
 // No contact between two places that a thread of an open seam draws together: there the cloths are to meet.
 // O(pairs x log contacts that pressed + cloths), and O(open stitches x log) for the threads.
 void SimulationWorld::makeContacts(const SolverSettings& settings,
@@ -3995,10 +4242,7 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
         if (surface >= cloths) {
             return m_scene.restShape->panels[m_unmovedSurfaces[surface - cloths]].mesh->thickness;
         }
-        const JoinedPanels& cloth = m_cloths[surface];
-        const uint32_t point = cloth.aPointThere[particle];
-        const auto its = std::ranges::find_if(cloth.panels, [&](const JoinedPanel& each) { return point < each.firstPoint + each.points; });
-        return cloth.thicknessOfPanel[static_cast<std::size_t>(its - cloth.panels.begin())];
+        return thicknessAt(m_cloths[surface], particle);
     };
     const auto addContact = [&](const NearPair& pair, std::optional<double> passesAt, double mostPushes) {
         const std::size_t ofA = pair.particlesOfA();
@@ -4102,28 +4346,18 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             }
         }
     }
-    layThreadsOverCloth();
-    for (const ThreadBend& bend : m_threadsOverCloth.bends()) {
-        const auto& [which, number] = m_drawnInOf[bend.thread];
-        const JoinedPanels& cloth = m_cloths[which];
-        const OpenStitch& stitch = cloth.openStitches[number];
-        const Vec3 between = m_surfaces[which].positions[stitch.b] - m_surfaces[which].positions[stitch.a];
-        const double comesTogether = dot(between, cloth.velocities[stitch.a] - cloth.velocities[stitch.b]) / length(between);
-        // The thread has no thickness of its own. No side of a triangle has such a high number as it is given.
-        const NearPair threadAndCrest{.kind = NearPair::Kind::SideAndSide,
-                                      .surfaceA = which,
-                                      .surfaceB = bend.surface,
-                                      .particles = {stitch.a, stitch.b, bend.particle, bend.besideIt},
-                                      .shares = {1.0 - bend.shareOfWay, bend.shareOfWay, 1.0, 0.0},
-                                      .featureA = ~stitch.a,
-                                      .featureB = bend.particle,
-                                      .fromBToA = bend.outward,
-                                      .thickness = thicknessThere(bend.surface, bend.particle) / 2.0};
-        // The crest gives way as fast as the thread is drawn in (drawThreads).
-        addContact(threadAndCrest, std::max(settings.seamClosesAt, comesTogether + settings.seamGathers * settings.deltaTime),
-                   bend.sharesOfPull * stitch.mostPull * settings.seamStretchesAtMost);
+    layThreadsOverCloth(settings);
+    stepInOut.threadsOverCloth = m_threadsOverCloth.bent().size();
+    for (uint32_t which = 0; which < cloths; ++which) {
+        for (const BentThread& thread : m_cloths[which].bentThreads) {
+            for (const BentThread::Place& place : std::span(thread.places).first(thread.count)) {
+                if (place.cloth != ClothContact::doesNotMove) {
+                    const auto [lower, higher] = std::minmax({groupOf(which), groupOf(place.cloth)});
+                    m_groupOfCloth[higher] = lower;
+                }
+            }
+        }
     }
-    stepInOut.threadsOverCloth = m_threadsOverCloth.threadsBent();
     if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
         stepInOut.contactsKnownAgain = m_pressureFromBefore.pressOn(m_contactsBefore, m_contacts);
     }
@@ -4468,12 +4702,10 @@ double SimulationWorld::farthestFromForeseen(int p,
 
 // All that a step keeps for each pair has as much room as the pairs have: it asks for memory only when they did. O(cloths).
 void SimulationWorld::makeRoomForNearCloth() {
-    constexpr std::size_t bendsOfAThread = 4;
-    std::size_t bends = 0;
-    for (const JoinedPanels& cloth : m_cloths) {
-        bends += bendsOfAThread * cloth.openStitches.size();
+    for (JoinedPanels& cloth : m_cloths) {
+        cloth.bentThreads.reserve(cloth.openStitches.size());
     }
-    const std::size_t pairs = m_nearCloth.pairs().capacity() + m_crossed.places().size() + bends;
+    const std::size_t pairs = m_nearCloth.pairs().capacity() + m_crossed.places().size();
     m_contacts.reserve(pairs);
     m_contactsBefore.reserve(pairs);
     m_pressureFromBefore.makeRoom(pairs);
