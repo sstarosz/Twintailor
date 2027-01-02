@@ -222,7 +222,7 @@ struct SolverSettings {
     // How often in a part of a step the pairs that would meet push each other apart, and how often after that a pair of
     // places that stays apart is asked again when another pair shortens a way of it. Then every pair gets its plane, which
     // holds whatever the others do.
-    int mostProtectionRounds = 8;
+    int mostProtectionRounds = 64;
     // Where a part of a step would take a particle farther from where the search foresaw it than the search allows for,
     // cloth near cloth is looked for again, from where the part began and with the ways of the part as what is
     // foreseen: up to this many times in a part. After that it is looked for once more with nothing foreseen, and no
