@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "twintailor/cloth/NearCloth.h"
+#include "twintailor/cloth/Scene.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/core/Units.h"
 
@@ -34,12 +35,15 @@ public:
     // A plane holds each particle outside the skin (Plane), and between its particles cloth is straight: what it meets there is a
     // corner of the skin under a triangle, or an edge of it across a side. Of smooth skin these are as many as its triangles are
     // fine, but only those count that cloth, as it lies there, can rest on from outside: one or two for a triangle.
-    // `sidesByTriangle` as NearCloth's.
+    // `sidesByTriangle` as NearCloth's. The body goes from where it `stands` to where it `arrives` while the particles go their
+    // way; what is found is as it stands.
     // O(triangles), with one look into the distances for each, and O(log triangles of the skin) for one that is near it.
     std::span<const OverSkin> find(const ClothSurface& cloth,
                                    std::span<const std::uint8_t> sidesByTriangle,
                                    const sim::DistanceField& body,
-                                   double seenFrom);
+                                   double seenFrom,
+                                   const Pose& stands = {},
+                                   const Pose& arrives = {});
 
 private:
     std::vector<OverSkin> m_found;

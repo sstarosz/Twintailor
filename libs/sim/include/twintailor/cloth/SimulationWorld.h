@@ -451,6 +451,11 @@ struct ClothContact {
     // The surfaces of A and B, NearPair's featureA, and its featureB for two sides: 0 for what presses on a triangle.
     std::array<uint32_t, 4> places{};
     NearPair::Kind kind = NearPair::Kind::ParticleAndTriangle;
+    // For cloth on an edge or a corner of a body (OverSkin), which goes with the body through the parts of a step.
+    static constexpr uint32_t ofNoBody = 0xffffffff;
+    uint32_t collider = ofNoBody;
+    Vec3 onSkin{};    // as the part of the step begins
+    Vec3 skinWent{};  // cm, since it was found
 };
 
 // Each contact of a step begins with the pressure (ClothContact::pushes) that the same two places ended the step before
@@ -700,7 +705,8 @@ private:
     };
 
     Scene m_scene;
-    Surroundings m_surroundings;  // the colliders of m_scene, where the steps so far have taken them
+    std::vector<Pose> m_waysOfStep;  // of each collider: what the whole step takes its points through
+    Surroundings m_surroundings;     // the colliders of m_scene, where the steps so far have taken them
     std::vector<JoinedPanels> m_cloths;
     std::vector<Place> m_places;  // of each panel of the rest shape
     ClothMotion m_unmoved;        // of the panels that do not move; the others have nothing there

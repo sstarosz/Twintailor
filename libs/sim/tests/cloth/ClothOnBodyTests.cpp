@@ -497,3 +497,54 @@ TEST_CASE("A body that stops moving leaves the cloth on it at rest",
     CHECK(farthestBetween(carried.onTheBox(), lay) < 0.01_cm);
     CHECK(carried.sheet.step(1).largestMove < 0.0001_cm);
 }
+
+TEST_CASE("No edge, rod or tip of a body that goes its way shows through the cloth on it, and the cloth goes with it",
+          "[body][sharp][friction]") {
+    const Vec3 top{12.13_cm, 50.0_cm, 12.07_cm};
+    // Slowly enough for friction, which gives 343 cm/s²: to the side, up, and round.
+    const auto smooth = [](double share) { return (1.0 - std::cos(std::numbers::pi * std::min(1.0, share))) / 2.0; };
+    const std::vector<std::pair<const char*, std::function<Pose(double)>>> ways{
+        {"to the side", [&](double share) { return Pose{.origin = {20.0_cm * smooth(share), 0, 0}}; }},
+        {"up", [&](double share) { return Pose{.origin = {0, 20.0_cm * smooth(share), 0}}; }},
+        {"round", [&](double share) {
+             const Turn turn = Turn::about({0, 1, 0}, smooth(share));
+             return Pose{.turn = turn, .origin = top - turn(top)};
+         }}};
+    for (const SharpBody& body :
+         {boxUnder("a box", top, 10.0_cm), boxUnder("an upright plate", top, 0.4_cm), rodUnder("a rod", top, 0.5_cm)}) {
+        for (const auto& [way, poseAt] : ways) {
+            CAPTURE(body.what, way);
+            Sheets one({{.height = 50.8_cm, .side = 24.0_cm}});
+            one.environment.air.density = 0.0;
+            one.environment.ground.enabled = false;
+            one.environment.colliders = {colliderOf(body.surface)};
+            one.begin();
+            one.step(90);
+            const auto asTheBodyHasIt = [&] {
+                std::vector<Vec3> at = one.at(0);
+                for (Vec3& each : at) {
+                    each = one.environment.colliders[0].pose.back()(each);
+                }
+                return at;
+            };
+            const std::vector<Vec3> lay = asTheBodyHasIt();
+            SharpBody gone = body;
+            gone.distance = [&](Vec3 at) { return body.distance(one.environment.colliders[0].pose.back()(at)); };
+            double lowest = std::numeric_limits<double>::infinity();
+            for (int i = 1; i <= 90; ++i) {
+                one.environment.colliders[0].pose = poseAt(i / 60.0);
+                one.world.apply({one.world.scene().restShape, one.environment});
+                one.step(1);
+                lowest = std::min(lowest, nearestPlace(one, 0, gone));
+            }
+            CHECK(lowest > 0.0_cm);
+            // What lies on the body, and does not hang and swing.
+            const std::vector<Vec3> now = asTheBodyHasIt();
+            double farthest = 0.0;
+            for (std::size_t k = 0; k < lay.size(); ++k) {
+                farthest = std::max(farthest, lay[k].y > top.y ? length(now[k] - lay[k]) : 0.0);
+            }
+            CHECK(farthest < 0.5_cm);
+        }
+    }
+}

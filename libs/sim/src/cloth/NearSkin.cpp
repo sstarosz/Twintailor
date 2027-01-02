@@ -87,8 +87,13 @@ bool comesThrough(const OverSkin& over,
 std::span<const OverSkin> NearSkin::find(const ClothSurface& cloth,
                                          std::span<const std::uint8_t> sidesByTriangle,
                                          const sim::DistanceField& body,
-                                         double seenFrom) {
+                                         double seenFrom,
+                                         const Pose& stands,
+                                         const Pose& arrives) {
     m_found.clear();
+    // All is looked at as the body has it: seen from there the skin stands still.
+    const Pose toBody = stands.back();
+    const Pose toBodyThen = arrives.back();
     const sim::Skin& skin = body.skin();
     for (uint32_t t = 0; t < cloth.triangles.size(); ++t) {
         const std::array<uint32_t, 3>& corners = cloth.triangles[t];
@@ -96,8 +101,9 @@ std::span<const OverSkin> NearSkin::find(const ClothSurface& cloth,
         std::array<Vec3, 3> moves{};
         double farthestMove = 0.0;
         for (std::size_t k = 0; k < 3; ++k) {
-            at[k] = cloth.positions[corners[k]];
-            moves[k] = cloth.movesUntilNextSearch[corners[k]];
+            const Vec3 position = cloth.positions[corners[k]];
+            at[k] = toBody(position);
+            moves[k] = toBodyThen(position + cloth.movesUntilNextSearch[corners[k]]) - at[k];
             farthestMove = std::max(farthestMove, length(moves[k]));
         }
         const Vec3 middle = (at[0] + at[1] + at[2]) * (1.0 / 3.0);
@@ -133,6 +139,8 @@ std::span<const OverSkin> NearSkin::find(const ClothSurface& cloth,
             }
             if (over->height - std::max(0.0, sinks) <= seenFrom && (over->height >= 0.0 || comesThrough(*over, particlesFace, around))) {
                 over->feature = feature;
+                over->outward = stands.turn(over->outward);
+                over->onSkin = stands(over->onSkin);
                 m_found.push_back(*over);
             }
         };

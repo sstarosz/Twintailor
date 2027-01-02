@@ -1054,7 +1054,7 @@ void eachSurfaceSeen(const PlaceOf& placeOf,
         if (!collider.enabled || !collider.geometry) {
             continue;
         }
-        if (const sim::Contact skin = collider.geometry->nearestSkin(collider.pose.back()(from));
+        if (const sim::Contact skin = collider.geometry->nearestSkin(collider.pose.back()(placeOf(i)));
             skin.distance < collider.geometry->band()) {
             see(SeenSurface{skin.distance, collider.pose.turn(skin.outward), collider.clearance, collider.friction, i});
         }
@@ -1948,10 +1948,11 @@ Bounds3 boxOf(const Collider& collider) {
     return inSpace;
 }
 
+// For colliders that came to where they stand in the environment by these ways.
 Reach reachOf(const JoinedPanels& cloth,
-              const Surroundings& around,
+              const Environment& environment,
+              std::span<const Pose> waysOfColliders,
               double deltaTime) {
-    const Environment& environment = around.environment;
     // No particle comes further in a step than twice the way of the fastest one that also falls freely.
     const double mostFall = 2.0 * (cloth.fastestSpeed + length(environment.gravity) * deltaTime) * deltaTime;
     double mostWay = 0.0_cm;  // that a skin comes towards the cloth in the part
@@ -1963,9 +1964,9 @@ Reach reachOf(const JoinedPanels& cloth,
         }
         const Bounds3 skin = boxOf(each);
         double way = 0.0_cm;
-        if (around.moves(i)) {
+        if (waysOfColliders[i] != Pose{}) {
             // No point of the box has a longer way than one of its corners.
-            const Pose back = around.waysOfColliders[i].back();
+            const Pose back = waysOfColliders[i].back();
             for (const double x : {skin.min.x, skin.max.x}) {
                 for (const double y : {skin.min.y, skin.max.y}) {
                     for (const double z : {skin.min.z, skin.max.z}) {
@@ -2031,7 +2032,7 @@ void beginPart(JoinedPanels& cloth,
         cloth.positions[*cloth.inHand] = began + (*handAt - began) * (static_cast<double>(p + 1) / parts);
     }
     addTime(stepInOut, StepPart::WeightAndAir, clock);
-    const Reach reach = reachOf(cloth, around, settings.deltaTime);
+    const Reach reach = reachOf(cloth, around.environment, around.waysOfColliders, settings.deltaTime);
     if (reach.planes) {
         const bool someAreUnder =
             findNearestPlanes(cloth.stretch.nearestPlanes, from, cloth.positions, cloth.velocitiesBefore, cloth.broughtOut.leavesBy, around,
@@ -2238,6 +2239,22 @@ void solvePart(std::span<JoinedPanels> cloths,
     }
 }
 
+// The edge or corner of a body that cloth lies on goes where the part takes the body, and the cloth has slid over it by as much
+// less. O(1).
+void goWithSkin(ClothContact& contactInOut,
+                const Surroundings& around) {
+    if (contactInOut.collider == ClothContact::ofNoBody || !around.moves(contactInOut.collider)) {
+        return;
+    }
+    const Pose& way = around.waysOfColliders[contactInOut.collider];
+    const Vec3 went = way(contactInOut.onSkin) - contactInOut.onSkin;
+    contactInOut.onSkin = contactInOut.onSkin + went;
+    contactInOut.skinWent = contactInOut.skinWent + went;
+    contactInOut.fromBToA = way.turn(contactInOut.fromBToA);
+    contactInOut.slid = way.turn(contactInOut.slid) - went;
+    contactInOut.passesUntil = contactInOut.thickness + dot(contactInOut.fromBToA, contactInOut.onSkin);
+}
+
 // A part of a step for the cloths of a group: where their speed, their weight and the air take them (JoinedPanels::
 // positions), and what keeping their lengths moves them by from there (Stretch::moves), with the particles that reach the
 // floor held on it and the cloth that is on cloth held off it. Nothing is moved by the solve yet: the group proposes.
@@ -2256,15 +2273,19 @@ void proposePart(std::span<JoinedPanels> cloths,
         beginPart(cloths[which], p, parts, part, around, settings, handAt, stepInOut, clock);
     }
     for (ClothContact& contact : contacts) {
+        goWithSkin(contact, around);
         contact.stiffness = contact.stiffnessBelowMost = settings.clothPushesBack / easeOf(contact, cloths);
         contact.thinnerBy = thinnerBetweenSkins(contact, cloths);
         if (contact.passesAt) {
-            double began = 0.0;
+            Vec3 at{};
             for (std::size_t i = 0; i < contact.shares.size(); ++i) {
                 if (contact.cloths[i] != ClothContact::doesNotMove) {
-                    began += contact.shares[i] * dot(contact.fromBToA, asPartBegan(cloths[contact.cloths[i]], p)[contact.particles[i]]);
+                    at = at + asPartBegan(cloths[contact.cloths[i]], p)[contact.particles[i]] * contact.shares[i];
                 }
             }
+            // On a skin that goes, how fast the cloth comes out is how fast it goes otherwise than the skin.
+            const double began =
+                dot(contact.fromBToA, contact.collider == ClothContact::ofNoBody ? at : around.takenAlong(at, contact.collider));
             contact.thicknessLessUnmoved = std::min(contact.passesUntil, began + *contact.passesAt * part);
         }
     }
@@ -3638,6 +3659,11 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
         }
     }
     auto clock = std::chrono::steady_clock::now();
+    m_waysOfStep.resize(m_scene.environment.colliders.size());
+    for (std::size_t i = 0; i < m_waysOfStep.size(); ++i) {
+        const Pose &stands = m_surroundings.environment.colliders[i].pose, &arrives = m_scene.environment.colliders[i].pose;
+        m_waysOfStep[i] = arrives == stands ? Pose{} : arrives.after(stands.back());
+    }
     makeContacts(settings, diagnostics);
     addTime(diagnostics, StepPart::ClothOnCloth, clock);
     // All cloths take the step in the same parts, as many as the one that needs the most: so every cloth is at the same
@@ -3650,14 +3676,14 @@ Diagnostics SimulationWorld::step(const SolverSettings& settings) {
     }
     const double part = settings.deltaTime / parts;
     for (int p = 0; p < parts; ++p) {
+        if (p > 0 && contactsSlidAway()) {
+            findContactsAgain(p, parts, settings, diagnostics);
+        }
         for (uint32_t i = 0; i < m_surroundings.waysOfColliders.size(); ++i) {
             Pose& pose = m_surroundings.environment.colliders[i].pose;
             const Pose ends = between(pose, m_scene.environment.colliders[i].pose, 1.0 / (parts - p));
             m_surroundings.waysOfColliders[i] = ends == pose ? Pose{} : ends.after(pose.back());
             pose = ends;
-        }
-        if (p > 0 && contactsSlidAway()) {
-            findContactsAgain(p, parts, settings, diagnostics);
         }
         for (const ClothsTogether& group : m_groups) {
             proposePart(m_cloths, std::span(m_clothsByGroup).subspan(group.firstCloth, group.cloths),
@@ -3865,11 +3891,12 @@ double SimulationWorld::slowedBesideHeld(const ClothContact& contact) const {
 void SimulationWorld::keepSkinUnder(uint32_t which,
                                     uint32_t collider,
                                     const SolverSettings& settings) {
-    const Collider& body = m_scene.environment.colliders[collider];
+    const Collider& body = m_surroundings.environment.colliders[collider];
     const JoinedPanels& cloth = m_cloths[which];
     const double thickest = std::ranges::max(cloth.thicknessOfPanel);
     for (const OverSkin& over :
-         m_nearSkin.find(m_surfaces[which], m_nearCloth.sidesByTriangle(which), *body.geometry, std::min(thickest, body.clearance))) {
+         m_nearSkin.find(m_surfaces[which], m_nearCloth.sidesByTriangle(which), *body.geometry, std::min(thickest, body.clearance),
+                         body.pose, m_scene.environment.colliders[collider].pose)) {
         const bool isSide = over.kind == OverSkin::Kind::SideOverEdge;
         const double thickness = cloth.thicknessOfPanel[cloth.panelOfTriangle[isSide ? over.feature / 3 : over.feature]];
         const double apart = std::min(thickness / 2.0, body.clearance);
@@ -3878,7 +3905,9 @@ void SimulationWorld::keepSkinUnder(uint32_t which,
                              .thickness = apart,
                              // What it is over is left out: it is known again on the next edge that it comes to.
                              .places = {which, static_cast<uint32_t>(m_surfaces.size()) + collider, over.feature, 0},
-                             .kind = NearPair::Kind::SideAndSide};
+                             .kind = NearPair::Kind::SideAndSide,
+                             .collider = collider,
+                             .onSkin = over.onSkin};
         contact.cloths.fill(ClothContact::doesNotMove);
         contact.shares.back() = -1.0;  // the skin
         double sharesThatMove = 0.0;
@@ -4039,7 +4068,7 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
     for (uint32_t which = 0; which < cloths; ++which) {
         for (uint32_t collider = 0; collider < m_scene.environment.colliders.size(); ++collider) {
             const Collider& body = m_scene.environment.colliders[collider];
-            if (reachOf(m_cloths[which], m_scene.environment, settings.deltaTime).planes && body.enabled && body.geometry) {
+            if (reachOf(m_cloths[which], m_scene.environment, m_waysOfStep, settings.deltaTime).planes && body.enabled && body.geometry) {
                 keepSkinUnder(which, collider, settings);
             }
         }
@@ -4461,7 +4490,7 @@ void SimulationWorld::findCrossedCloth(Diagnostics& stepInOut) {
 // slides at 3 m a second or more begins to ripple, until a ripple stops it. O(contacts).
 bool SimulationWorld::contactsSlidAway() const {
     return std::ranges::any_of(m_contacts, [&](const ClothContact& contact) {
-        Vec3 slid;
+        Vec3 slid = contact.skinWent * -1.0;
         for (std::size_t i = 0; i < contact.shares.size(); ++i) {
             if (contact.cloths[i] != ClothContact::doesNotMove) {
                 const JoinedPanels& cloth = m_cloths[contact.cloths[i]];
