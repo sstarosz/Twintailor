@@ -485,12 +485,17 @@ private:
             }
         }
     }
+    // Cloth that waits is not in the world yet: nothing touches it, and cloth that is where it waits goes through nothing.
+    bool isExcluded(std::size_t panel) const { return m_now->restShape->panels[panel].mobility == cloth::Mobility::Excluded; }
     Moment now() const {
         Moment made{.time = seconds(), .points = {}, .raised = m_raised, .hand = m_held, .crossing = {}};
         for (const cloth::PanelMotion& panel : m_now->motion.panels) {
             made.points.insert(made.points.end(), panel.positions.begin(), panel.positions.end());
         }
         for (const auto& [one, other] : sim::testing::crossingPairs(m_mesh, positions())) {
+            if (isExcluded(one.panel) || isExcluded(other.panel)) {
+                continue;
+            }
             for (const auto& of : {one, other}) {
                 made.crossing.push_back(m_firstTriangle[of.panel] + of.triangle);
             }
