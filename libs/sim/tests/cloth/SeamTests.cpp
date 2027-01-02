@@ -805,6 +805,22 @@ TEST_CASE("a step asks for no memory while cloth lies on cloth, on the floor or 
         CHECK(last.pairsNear > 0);
         CHECK(after == before);
     }
+    {
+        CAPTURE("on the sharp edges of a body");
+        // A tent of two slopes, its ridge along z.
+        BodySurface tent{.points = {{5, 50, -5}, {5, 50, 15}, {-1, 40, -5}, {-1, 40, 15}, {11, 40, -5}, {11, 40, 15}},
+                         .triangles = {{0, 2, 1}, {1, 2, 3}, {0, 1, 4}, {1, 5, 4}, {0, 4, 2}, {1, 3, 5}, {2, 4, 3}, {3, 4, 5}}};
+        cloth::tests::Sheets on({sheet(51.0_cm)});
+        on.environment.ground.enabled = false;
+        on.environment.colliders = {{.geometry = sim::bodyFrom(tent).field}};
+        on.begin();
+        on.step(55);
+        const long before = asked;
+        const Diagnostics last = on.step(12);
+        const long after = asked;
+        CHECK(last.contactsPressing > 0);
+        CHECK(after == before);
+    }
     CAPTURE("under the floor, brought out a little each step");
     cloth::tests::Sheets under({sheet(-20.0_cm)});
     under.environment.ground.enabled = true;

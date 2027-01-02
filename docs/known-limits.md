@@ -555,8 +555,16 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
 - Cloth that starts inside an arm can end through itself once it is off: a sheet rolled up at 12 of 60 particle distances, one in
   loose folds at 9, a flat one at 3, a pleated one at 8. Sleeves that are too tight never did.
 - The avatar's skin can show through the cloth until every seam is nearly shut, 0.3 to 0.6 seconds after Play; after that planes keep
-  it under. They follow the body to about half a centimetre, so a detail finer than that (a fingertip, a sharp corner) can
-  still show, and so can skin in a fold of cloth pressed hard against the body. Among the samples, about
+  it under. An edge, a corner or a thin rod of the body between the particles is held under the cloth too. What of it can still
+  show:
+  - For one or two steps as cloth lands, up to 1 mm, and up to 2 mm where it flies at the body at 3 m/s and more.
+  - A wire 4 mm thick or thinner that cloth flies at with 10 m/s and with 2 cm between its particles: it can stay halfway through.
+    With 1 cm it does not.
+  - A wire or a plate that is through the cloth at Play, deeper than about 1 cm. Its two sides are as near, so no side is the right
+    one. It stays so, or the cloth falls off. Cloth that is no more than 5 mm over its edge comes out.
+  - The rim of a body that is open, and an edge where three of its triangles meet: they are not taken for edges. Close the body
+    before it is read.
+  Skin can also show in a fold of cloth pressed hard against the body. Among the samples, about
   ten triangles do at the thumbs, inside the cuffs, of each of the Fitted shirt, the Fitted shirt and trousers and the School
   uniform, and one of the Thigh-high stockings. The planes do not
   free cloth that was caught between the arm and the side.

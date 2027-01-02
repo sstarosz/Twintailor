@@ -10,6 +10,7 @@ twintailor_library(sim
         src/Mesh.cpp
         src/Normals.cpp
         src/ObjRead.cpp
+        src/Skin.cpp
         src/SpotsBefore.cpp
         src/Spread.cpp
         src/Step.cpp
@@ -19,6 +20,7 @@ twintailor_library(sim
         src/cloth/CrossedCloth.cpp
         src/cloth/Material.cpp
         src/cloth/NearCloth.cpp
+        src/cloth/NearSkin.cpp
         src/cloth/Protection.cpp
         src/cloth/SimulationWorld.cpp
     DEPENDS twintailor::core

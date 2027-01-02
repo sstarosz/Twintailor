@@ -19,7 +19,7 @@ twintailor_unit_tests(sim HAS_SLOW SOURCES
 
 # The new solver's, a program of their own: SeamTests.cpp counts what the program asks operator new for, and Memory.cpp
 # gives it back. TODO(refactor/solver): the tests above are of the old solver and do not build until it is gone.
-add_executable(twintailor_cloth_tests cloth/ClothFrictionTests.cpp cloth/ClothOnBodyTests.cpp cloth/ClothOnClothTests.cpp cloth/ClothProtectionTests.cpp cloth/CrossedClothTests.cpp cloth/NearClothTests.cpp cloth/SeamTests.cpp ${PROJECT_SOURCE_DIR}/tests/support/Memory.cpp)
+add_executable(twintailor_cloth_tests SkinTests.cpp cloth/ClothFrictionTests.cpp cloth/ClothOnBodyTests.cpp cloth/ClothOnClothTests.cpp cloth/ClothProtectionTests.cpp cloth/CrossedClothTests.cpp cloth/NearClothTests.cpp cloth/NearSkinTests.cpp cloth/SeamTests.cpp ${PROJECT_SOURCE_DIR}/tests/support/Memory.cpp)
 target_link_libraries(twintailor_cloth_tests PRIVATE twintailor::sim Catch2::Catch2WithMain)
 target_include_directories(twintailor_cloth_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
 twintailor_warnings(twintailor_cloth_tests)

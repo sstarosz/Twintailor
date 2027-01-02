@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <numbers>
 #include <vector>
@@ -58,6 +59,79 @@ BodySurface twoArms(double height,
         }
     }
     return both;
+}
+
+struct SharpBody {
+    const char* what;
+    BodySurface surface;
+    std::function<double(Vec3)> distance;  // cm, from it, and under 0 inside
+};
+
+// A box as long as the cloth, its highest face at 50 cm, with this much cloth to both sides of it.
+SharpBody boxUnder(const char* what,
+                   Vec3 middleOfTop,
+                   double wide) {
+    const Vec3 half{wide / 2.0, 10.0_cm, 20.0_cm};
+    const Vec3 middle = middleOfTop - Vec3{0, half.y, 0};
+    return {what, box(middle - half, middle + half), [=](Vec3 at) {
+                const Vec3 over{std::abs(at.x - middle.x) - half.x, std::abs(at.y - middle.y) - half.y, std::abs(at.z - middle.z) - half.z};
+                return length(Vec3{std::max(over.x, 0.0), std::max(over.y, 0.0), std::max(over.z, 0.0)}) +
+                       std::min(0.0, std::max({over.x, over.y, over.z}));
+            }};
+}
+
+// A lying rod, turned so that it lies along no row of particles.
+SharpBody rodUnder(const char* what,
+                   Vec3 top,
+                   double radius) {
+    const Vec3 along{19.86_cm, 0.0_cm, 2.39_cm};
+    const Vec3 from = top - Vec3{0, radius, 0} - along;
+    const Vec3 whole = along * 2.0;
+    return {what, twintailor::tests::limb(from, from + whole, radius, radius, 24), [=](Vec3 at) {
+                const double share = std::clamp(dot(at - from, whole) / dot(whole, whole), 0.0, 1.0);
+                return length(at - from - whole * share) - radius;
+            }};
+}
+
+SharpBody coneUnder(const char* what,
+                    Vec3 tip,
+                    double radius) {
+    constexpr double high = 12.0_cm;
+    constexpr uint32_t around = 24;
+    SharpBody cone{.what = what, .surface = {}, .distance = [=](Vec3 at) {
+                       const double down = tip.y - at.y;
+                       const double out = std::hypot(at.x - tip.x, at.z - tip.z);
+                       const double slope = std::hypot(radius, high);
+                       const double past = (out * radius + down * high) / slope;
+                       return past < 0.0 ? std::hypot(out, down) : std::max((out * high - down * radius) / slope, down - high);
+                   }};
+    cone.surface.points = {tip, tip - Vec3{0, high, 0}};
+    for (uint32_t i = 0; i < around; ++i) {
+        const double turned = 2.0 * std::numbers::pi * i / around;
+        cone.surface.points.push_back(tip + Vec3{radius * std::cos(turned), -high, radius * std::sin(turned)});
+        const uint32_t one = 2 + i;
+        const uint32_t next = 2 + (i + 1) % around;
+        cone.surface.triangles.push_back({0, next, one});
+        cone.surface.triangles.push_back({1, one, next});
+    }
+    return cone;
+}
+
+// cm, of the place anywhere on a sheet's triangles that is nearest to the body; under 0 inside.
+double nearestPlace(const Sheets& sheets,
+                    std::size_t sheet,
+                    const SharpBody& body) {
+    constexpr int apart = 10;
+    double nearest = std::numeric_limits<double>::infinity();
+    const std::vector<Vec3> at = sheets.at(sheet);
+    for (const auto& [a, b, c] : sheets.restShape.panels[sheet].mesh->triangles) {
+        for (int i = 0; i <= apart; ++i) {
+            for (int j = 0; i + j <= apart; ++j) {
+                nearest = std::min(nearest, body.distance((at[a] * i + at[b] * j + at[c] * (apart - i - j)) * (1.0 / apart)));
+            }
+        }
+    }
+    return nearest;
 }
 
 // How often a side of a triangle goes through another triangle.
@@ -236,4 +310,84 @@ TEST_CASE("A body that the cloth does not come near changes nothing of it",
         return one.at(0);
     };
     CHECK(falls({}) == falls({colliderOf(ball({60, 50, 10}, 10.0_cm))}));
+}
+
+TEST_CASE("No edge, rod or tip of the body shows through the cloth on it, whatever its particle distance",
+          "[body][sharp]") {
+    const Vec3 top{12.13_cm, 50.0_cm, 12.07_cm};  // over no particle
+    const std::vector<SharpBody> bodies{boxUnder("a box", top, 10.0_cm),         boxUnder("an upright plate", top, 0.4_cm),
+                                        rodUnder("a rod", top, 0.5_cm),          rodUnder("a wire", top, 0.2_cm),
+                                        coneUnder("a narrow cone", top, 2.0_cm), coneUnder("a wide cone", top, 5.0_cm)};
+    for (const double particleDistance : {2.0_cm, 1.0_cm}) {
+        for (const SharpBody& body : bodies) {
+            CAPTURE(particleDistance, body.what);
+            Sheets one({{.height = 50.8_cm, .side = 24.0_cm, .particleDistance = particleDistance}});
+            one.environment.ground.enabled = false;
+            one.environment.colliders = {colliderOf(body.surface)};
+            one.begin();
+            // It lands, its corners fall, and it hangs.
+            for (int i = 0; i < 60; ++i) {
+                one.step(1);
+                const double nearest = nearestPlace(one, 0, body);
+                CAPTURE(i);
+                CHECK(nearest > (i > 30 ? 0.0_cm : -0.06_cm));
+            }
+            CHECK(one.heightOf(0) > 38.0_cm);
+        }
+    }
+}
+
+TEST_CASE("Cloth lies still on a sharp edge",
+          "[body][sharp]") {
+    Sheets one({{.height = 50.8_cm, .side = 24.0_cm}});
+    const SharpBody body = boxUnder("a box", {12.13_cm, 50.0_cm, 12.07_cm}, 10.0_cm);
+    one.environment.ground.enabled = false;
+    one.environment.colliders = {colliderOf(body.surface)};
+    one.begin();
+    one.step(240);
+    const std::vector<Vec3> before = one.at(0);
+    one.step(60);
+    const std::vector<Vec3> after = one.at(0);
+    double farthest = 0.0;
+    for (std::size_t k = 0; k < before.size(); ++k) {
+        farthest = std::max(farthest, length(after[k] - before[k]));
+    }
+    CHECK(farthest < 0.05_cm);
+    CHECK(nearestPlace(one, 0, body) > 0.0_cm);
+}
+
+TEST_CASE("Three layers on an edge or a rod stay outside it and do not go through each other",
+          "[body][sharp]") {
+    const Vec3 top{12.13_cm, 50.0_cm, 12.07_cm};
+    for (const SharpBody& body : {boxUnder("a box", top, 10.0_cm), rodUnder("a rod", top, 0.5_cm)}) {
+        CAPTURE(body.what);
+        Sheets three({{.height = 50.8_cm, .side = 24.0_cm}, {.height = 51.2_cm, .side = 24.0_cm}, {.height = 51.6_cm, .side = 24.0_cm}});
+        three.environment.ground.enabled = false;
+        three.environment.colliders = {colliderOf(body.surface)};
+        three.begin();
+        three.step(90);
+        for (std::size_t sheet = 0; sheet < 3; ++sheet) {
+            CHECK(nearestPlace(three, sheet, body) > 0.0_cm);
+        }
+        CHECK(crossings(three) == 0);
+    }
+}
+
+TEST_CASE("A rod that rises carries the cloth and does not come through it",
+          "[body][sharp]") {
+    const auto rodAt = [](double height) { return rodUnder("a rod", {12.13_cm, height, 12.07_cm}, 0.5_cm); };
+    Sheets one({{.height = 50.8_cm, .side = 24.0_cm}});
+    one.environment.ground.enabled = false;
+    one.environment.colliders = {colliderOf(rodAt(50.0_cm).surface)};
+    one.begin();
+    one.step(60);
+    constexpr double speed = 10.0_cm_per_s;
+    for (int i = 1; i <= 60; ++i) {
+        const SharpBody body = rodAt(50.0_cm + speed * i / 60.0);
+        one.environment.colliders = {colliderOf(body.surface)};
+        one.world.apply({std::make_shared<const ClothRestShape>(one.restShape), one.environment});
+        one.step(1);
+        CAPTURE(i);
+        CHECK(nearestPlace(one, 0, body) > 0.0_cm);
+    }
 }

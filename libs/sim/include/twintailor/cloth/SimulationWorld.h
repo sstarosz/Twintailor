@@ -16,6 +16,7 @@
 #include "twintailor/cloth/CrossedCloth.h"
 #include "twintailor/cloth/Material.h"
 #include "twintailor/cloth/NearCloth.h"
+#include "twintailor/cloth/NearSkin.h"
 #include "twintailor/cloth/Protection.h"
 #include "twintailor/cloth/Scene.h"
 
@@ -420,6 +421,7 @@ struct StretchSolve {
 // them, and are pushed apart by no more than that takes. The same for cloth on itself, on another panel and on another garment.
 struct ClothContact {
     static constexpr uint32_t doesNotMove = 0xffffffff;
+    static constexpr double leastThatMoves = 0.01;              // of a place, by particles that are free to move
     std::array<uint32_t, NearPair::mostParticles> cloths{};     // of each particle: in SimulationWorld's cloths, or doesNotMove
     std::array<uint32_t, NearPair::mostParticles> particles{};  // as NearPair's
     std::array<double, NearPair::mostParticles> shares{};       // as NearPair's, those of B under 0
@@ -695,6 +697,7 @@ private:
     std::vector<Pin> m_pins;
     // Its surfaces are the cloths, and after them the panels that do not move but are there, in their order.
     NearCloth m_nearCloth;
+    NearSkin m_nearSkin;
     Protection m_protection;
     CrossedCloth m_crossed;
     // Cloth that is through nothing stays so (Protection). It is looked for where the cloth was laid, or its seams became
@@ -781,6 +784,10 @@ private:
     void findPairsThatSayTheSame();
     void makeContacts(const SolverSettings& settings,
                       Diagnostics& stepInOut);
+    void keepSkinUnder(uint32_t which,
+                       uint32_t collider,
+                       const SolverSettings& settings);
+    double slowedBesideHeld(const ClothContact& contact) const;
     Place placeOf(PanelId panel) const;
 };
 

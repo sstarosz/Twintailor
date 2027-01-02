@@ -119,6 +119,8 @@ public:
     struct TriangleOf {
         uint32_t surface = 0, triangle = 0;
     };
+    // Of each triangle of a surface, a bit for each of its sides: each side of the mesh has its bit at one triangle only.
+    std::span<const std::uint8_t> sidesByTriangle(std::size_t surface) const { return m_known[surface].sidesItIsFirstOf; }
     std::size_t trianglesThatMeet() const { return m_met.size(); }
     std::array<TriangleOf, 2> meeting(std::size_t which) const {
         const Item &one = m_items[m_met[which].one], &other = m_items[m_met[which].other];

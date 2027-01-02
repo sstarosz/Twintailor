@@ -1051,7 +1051,7 @@ void eachSurfaceSeen(Vec3 from,
         if (!collider.enabled || !collider.geometry) {
             continue;
         }
-        if (const sim::Contact skin = collider.geometry->contact(from); skin.distance < collider.geometry->band()) {
+        if (const sim::Contact skin = collider.geometry->nearestSkin(from); skin.distance < collider.geometry->band()) {
             see(SeenSurface{skin.distance, skin.outward, collider.clearance, collider.friction});
         }
     }
@@ -3758,6 +3758,70 @@ std::size_t PressureFromBefore::pressOn(std::span<const ClothContact> before,
     return goOn;
 }
 
+// A place of cloth that is brought somewhere near particles that are held has its others as on a lever: they would go many times as
+// far as it goes. So it goes by this part of the speed, which lets none of them go faster than that. O(1).
+double SimulationWorld::slowedBesideHeld(const ClothContact& contact) const {
+    double most = 0.0;
+    double squares = 0.0;
+    for (std::size_t i = 0; i < contact.shares.size(); ++i) {
+        if (contact.cloths[i] != ClothContact::doesNotMove && m_cloths[contact.cloths[i]].inverseMasses[contact.particles[i]] > 0.0) {
+            most = std::max(most, std::abs(contact.shares[i]));
+            squares += contact.shares[i] * contact.shares[i];
+        }
+    }
+    return std::min(1.0, most > 0.0 ? squares / most : 0.0);
+}
+
+// Where an edge or a corner of a body is under a cloth between its particles, the cloth presses on it as on other cloth, with half
+// of its thickness between: the skin has none. So much is enough for no skin to show; the particles keep more (Collider::clearance).
+// Skin that comes through is let out no faster than cloth that starts in the body comes out.
+// O(triangles) where the cloth can reach the body, and nothing where it cannot.
+void SimulationWorld::keepSkinUnder(uint32_t which,
+                                    uint32_t collider,
+                                    const SolverSettings& settings) {
+    const Collider& body = m_scene.environment.colliders[collider];
+    const JoinedPanels& cloth = m_cloths[which];
+    const double thickest = std::ranges::max(cloth.thicknessOfPanel);
+    for (const OverSkin& over :
+         m_nearSkin.find(m_surfaces[which], m_nearCloth.sidesByTriangle(which), *body.geometry, std::min(thickest, body.clearance))) {
+        const bool isSide = over.kind == OverSkin::Kind::SideOverEdge;
+        const double thickness = cloth.thicknessOfPanel[cloth.panelOfTriangle[isSide ? over.feature / 3 : over.feature]];
+        const double apart = std::min(thickness / 2.0, body.clearance);
+        ClothContact contact{.fromBToA = over.outward,
+                             .thicknessLessUnmoved = apart + dot(over.outward, over.onSkin),
+                             .thickness = apart,
+                             // What it is over is left out: it is known again on the next edge that it comes to.
+                             .places = {which, static_cast<uint32_t>(m_surfaces.size()) + collider, over.feature, 0},
+                             .kind = NearPair::Kind::SideAndSide};
+        contact.cloths.fill(ClothContact::doesNotMove);
+        contact.shares.back() = -1.0;  // the skin
+        double sharesThatMove = 0.0;
+        double friction = 0.0;
+        bool drawn = false;
+        for (std::size_t i = 0; i < over.particles.size(); ++i) {
+            const uint32_t k = over.particles[i];
+            contact.cloths[i] = which;
+            contact.particles[i] = k;
+            contact.shares[i] = over.shares[i];
+            sharesThatMove += cloth.inverseMasses[k] > 0.0 ? over.shares[i] : 0.0;
+            friction += over.shares[i] * cloth.frictions[k];
+            drawn = drawn || (over.shares[i] > 0.0 && cloth.drawn[k] != 0);
+        }
+        const bool leavesByTheOtherSide = !cloth.broughtOut.leavesBy.empty() && std::ranges::any_of(over.particles, [&](uint32_t k) {
+            return dot(cloth.broughtOut.leavesBy[k], over.outward) < 0.0;
+        });
+        if (sharesThatMove < ClothContact::leastThatMoves || leavesByTheOtherSide) {
+            continue;
+        }
+        contact.passesAt = settings.comesOutAt * slowedBesideHeld(contact);
+        contact.passesUntil = contact.thicknessLessUnmoved;
+        contact.friction = drawn ? 0.0 : std::sqrt(friction * body.friction);
+        const std::span<const Vec3> at = m_surfaces[which].positions;
+        contact.holdsFor = length(at[over.particles[1]] - at[over.particles[0]]);
+        m_contacts.push_back(contact);
+    }
+}
+
 // The pairs of the last search become the contacts of this step, each with the pressure it ended the step before with
 // where it is known again (SolverSettings::pressureBegins), and the cloths that have one between them a group
 // that is solved together. Which way a contact presses, and where on its triangle or its sides, stays as the search found
@@ -3826,22 +3890,11 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
         }
         // A place that only fixed particles carry can't give way. One that they nearly carry can, but the free particle beside
         // it would be thrown for it: a hundred times as far as the place is to go.
-        constexpr double leastThatMoves = 0.01;
-        if (sharesThatMove < leastThatMoves) {
+        if (sharesThatMove < ClothContact::leastThatMoves) {
             return;
         }
         if (passesAt) {
-            // A place near particles that are held has its others as on a lever: they would go many times as far as it goes. So
-            // it goes as fast as lets none of them go faster than that.
-            double most = 0.0, squares = 0.0;
-            for (std::size_t i = 0; i < contact.shares.size(); ++i) {
-                if (contact.cloths[i] != ClothContact::doesNotMove &&
-                    m_cloths[contact.cloths[i]].inverseMasses[contact.particles[i]] > 0.0) {
-                    most = std::max(most, std::abs(contact.shares[i]));
-                    squares += contact.shares[i] * contact.shares[i];
-                }
-            }
-            contact.passesAt = *passesAt * std::min(1.0, most > 0.0 ? squares / most : 0.0);
+            contact.passesAt = *passesAt * slowedBesideHeld(contact);
             contact.passesUntil = contact.thicknessLessUnmoved;
             contact.mostPushes = mostPushes;
             drawn = true;
@@ -3894,6 +3947,14 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
                    (line.isLetBe ? settings.letBeStretchesAtMost : settings.comesApartStretchesAtMost) *
                        std::min(holdsOf(pair.surfaceA), holdsOf(pair.surfaceB)) * std::max(line.length, settings.seamMeets) /
                        static_cast<double>(line.places));
+    }
+    for (uint32_t which = 0; which < cloths; ++which) {
+        for (uint32_t collider = 0; collider < m_scene.environment.colliders.size(); ++collider) {
+            const Collider& body = m_scene.environment.colliders[collider];
+            if (reachOf(m_cloths[which], m_scene.environment, settings.deltaTime).planes && body.enabled && body.geometry) {
+                keepSkinUnder(which, collider, settings);
+            }
+        }
     }
     if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
         stepInOut.contactsKnownAgain = m_pressureFromBefore.pressOn(m_contactsBefore, m_contacts);
