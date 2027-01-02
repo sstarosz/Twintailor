@@ -732,7 +732,7 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
     comes from the length of a step: with steps and their parts as short as 1/960 s it is off after 15 to 16. In one part of a step cloth goes
     several millimetres past the edge, still pressed on the way it was pressed as the part began. Round a bar it slides and holds
     within 5 % of the right answer.
-    While a seam of the cloth is still being shut it lets go later, after 24 to 49 steps.
+    Where a cloth whose seam is still being shut lies over its own edge, it lets go later, after 24 to 49 steps.
   - Round cloth is a ring of flat pieces. A sleeve that fits closely over another brakes where the particles are so far apart that
     those pieces stand farther from round than the two sleeves are from each other: with half a millimetre of room round an arm of
     4 cm it slides 0.9 of the right way with 0.7 cm between particles, 0.6 with 1 cm, and hangs with 2 cm.
