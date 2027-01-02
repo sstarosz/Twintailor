@@ -1825,27 +1825,13 @@ void moveBySolve(JoinedPanels& cloth,
     }
 }
 
-// Whether the straight way from p to q goes through a triangle, or through a side or a corner of it. O(1).
-bool goesThrough(Vec3 p,
-                 Vec3 q,
-                 Vec3 a,
-                 Vec3 b,
-                 Vec3 c) {
-    const Vec3 normal = cross(b - a, c - a);
-    const double over = dot(normal, p - a), under = dot(normal, q - a);
-    if (over * under > 0.0 || over == under) {
-        return false;
-    }
-    const Vec3 at = p + (q - p) * (over / (over - under));
-    return dot(cross(b - a, at - a), normal) >= 0.0 && dot(cross(c - b, at - b), normal) >= 0.0 && dot(cross(a - c, at - c), normal) >= 0.0;
-}
-
 // Cloth that is sewn to itself folds away between the two points. Where it folds in several places at once, some of it
 // comes to lie between them: then a thread that pulls on holds it there, and the harder it pulls the less the cloth can
 // slip out. So such a thread is drawn in slowly (SolverSettings::seamClosesOverItsFold), and the fold goes on turning to one
 // side (beginFolds). It does not let go: the cloth would fall, wave round the thread, and be caught again. Only where its
 // ends are nearly together it does for a moment, for the cloth between them to slip out.
-// Other cloth does not stop a thread: it is not of the fold, and would be waited for in vain.
+// Other cloth does not slow a thread down: it is not of the fold, and would be waited for in vain. The thread lies over it
+// (ThreadsOverCloth).
 // O(open stitches x triangles of their folds).
 std::size_t findCaught(JoinedPanels& cloth) {
     std::size_t caught = 0;
@@ -1855,13 +1841,19 @@ std::size_t findCaught(JoinedPanels& cloth) {
             const auto& [a, b, c] = cloth.triangles[triangle];
             const auto isAnEnd = [&](uint32_t corner) { return corner == stitch.a || corner == stitch.b; };
             return !isAnEnd(a) && !isAnEnd(b) && !isAnEnd(c) &&
-                   goesThrough(p, q, cloth.positions[a], cloth.positions[b], cloth.positions[c]);
+                   shareOfWayThrough(p, q, {cloth.positions[a], cloth.positions[b], cloth.positions[c]});
         };
         stitch.foldIsCaught =
             std::ranges::any_of(std::span(cloth.trianglesOfFolds).subspan(stitch.firstOfFold, stitch.trianglesOfFold), isBetween);
         caught += stitch.foldIsCaught ? 1 : 0;
     }
     return caught;
+}
+
+// The seam in the middle of a fold shuts first. Pulled before that, the cloth on both sides of it crumples.
+bool waitsForSeam(const OpenStitch& stitch,
+                  const JoinedPanels& cloth) {
+    return stitch.waitsForThatSeam && !cloth.seamSides[stitch.throughSeamSide].bends;
 }
 
 // The thread of each open stitch is drawn in for the next part of the step, and pulls as hard as it is longer then than
@@ -1879,14 +1871,12 @@ void drawThreads(JoinedPanels& cloth,
     for (OpenStitch& stitch : cloth.openStitches | std::views::take(cloth.closing)) {
         const Vec3 between = positions[stitch.b] - positions[stitch.a];
         const double apart = length(between);
-        const double mostPull = stitch.mostPull * settings.seamStretchesAtMost;
+        const double mostPull = stitch.mostPull * settings.seamStretchesAtMost * stitch.pullsStraight;
         const double mostLonger = mostPull / stitch.stiffness;
         stitch.caughtNearShutFor =
             stitch.foldIsCaught && apart < settings.foldNearlyShut * stitch.clothBetween ? stitch.caughtNearShutFor + seconds : 0.0;
-        // The seam in the middle of a fold shuts first. Pulled before that, the cloth on both sides of it crumples.
-        const bool waitsForSeam = stitch.waitsForThatSeam && !cloth.seamSides[stitch.throughSeamSide].bends;
         const bool slipsOut = stitch.caughtNearShutFor > 0.0 && stitch.caughtNearShutFor < settings.foldSlipsOutFor;
-        if (waitsForSeam || slipsOut) {
+        if (waitsForSeam(stitch, cloth) || slipsOut) {
             stitch.threadLength = apart;
             stitch.pull = {};
             stitch.drawnInWhole = false;
@@ -3506,6 +3496,7 @@ void SimulationWorld::prepare(ClothMotion motion) {
         cloth.stretch.heldByContact.assign(count, {});
         cloth.stretch.nearestPlanes.resize(count);
         cloth.stretch.onPlanes.reserve(count);
+        cloth.stretch.inContact.reserve(count);
         cloth.stretch.strained.resize(cloth.triangles.size());
         cloth.broughtOut.leavesBy.reserve(count);
         cloth.broughtOut.nearest.reserve(count);
@@ -3950,10 +3941,33 @@ void SimulationWorld::keepSkinUnder(uint32_t which,
     }
 }
 
+// How the threads that are drawn in lie over other cloth, where the last search found all of it.
+// O(open stitches + ThreadsOverCloth::find).
+void SimulationWorld::layThreadsOverCloth() {
+    m_endsOfThreads.clear();
+    m_drawnInOf.clear();
+    for (uint32_t c = 0; c < m_cloths.size(); ++c) {
+        JoinedPanels& cloth = m_cloths[c];
+        for (uint32_t i = 0; i < cloth.closing; ++i) {
+            OpenStitch& stitch = cloth.openStitches[i];
+            stitch.pullsStraight = 1.0;
+            if (!waitsForSeam(stitch, cloth)) {
+                m_endsOfThreads.push_back({.surface = c, .from = stitch.a, .to = stitch.b});
+                m_drawnInOf.push_back({c, i});
+            }
+        }
+    }
+    m_threadsOverCloth.find(m_surfaces, m_nearCloth, m_endsOfThreads);
+    for (std::size_t thread = 0; thread < m_drawnInOf.size(); ++thread) {
+        const auto& [cloth, stitch] = m_drawnInOf[thread];
+        m_cloths[cloth].openStitches[stitch].pullsStraight = m_threadsOverCloth.pullsStraight(thread);
+    }
+}
+
 // The pairs of the last search become the contacts of this step, each with the pressure it ended the step before with
 // where it is known again (SolverSettings::pressureBegins), and the cloths that have one between them a group
 // that is solved together. Which way a contact presses, and where on its triangle or its sides, stays as the search found
-// it until the next search.
+// it until the next search. A thread that is bent over other cloth presses on it, and the cloth on its ends.
 // No contact between two places that a thread of an open seam draws together: there the cloths are to meet.
 // O(pairs x log contacts that pressed + cloths), and O(open stitches x log) for the threads.
 void SimulationWorld::makeContacts(const SolverSettings& settings,
@@ -4088,6 +4102,28 @@ void SimulationWorld::makeContacts(const SolverSettings& settings,
             }
         }
     }
+    layThreadsOverCloth();
+    for (const ThreadBend& bend : m_threadsOverCloth.bends()) {
+        const auto& [which, number] = m_drawnInOf[bend.thread];
+        const JoinedPanels& cloth = m_cloths[which];
+        const OpenStitch& stitch = cloth.openStitches[number];
+        const Vec3 between = m_surfaces[which].positions[stitch.b] - m_surfaces[which].positions[stitch.a];
+        const double comesTogether = dot(between, cloth.velocities[stitch.a] - cloth.velocities[stitch.b]) / length(between);
+        // The thread has no thickness of its own. No side of a triangle has such a high number as it is given.
+        const NearPair threadAndCrest{.kind = NearPair::Kind::SideAndSide,
+                                      .surfaceA = which,
+                                      .surfaceB = bend.surface,
+                                      .particles = {stitch.a, stitch.b, bend.particle, bend.besideIt},
+                                      .shares = {1.0 - bend.shareOfWay, bend.shareOfWay, 1.0, 0.0},
+                                      .featureA = ~stitch.a,
+                                      .featureB = bend.particle,
+                                      .fromBToA = bend.outward,
+                                      .thickness = thicknessThere(bend.surface, bend.particle) / 2.0};
+        // The crest gives way as fast as the thread is drawn in (drawThreads).
+        addContact(threadAndCrest, std::max(settings.seamClosesAt, comesTogether + settings.seamGathers * settings.deltaTime),
+                   bend.sharesOfPull * stitch.mostPull * settings.seamStretchesAtMost);
+    }
+    stepInOut.threadsOverCloth = m_threadsOverCloth.threadsBent();
     if (settings.pressureBegins == SolverSettings::PressureBegins::AsItEnded) {
         stepInOut.contactsKnownAgain = m_pressureFromBefore.pressOn(m_contactsBefore, m_contacts);
     }
@@ -4432,7 +4468,12 @@ double SimulationWorld::farthestFromForeseen(int p,
 
 // All that a step keeps for each pair has as much room as the pairs have: it asks for memory only when they did. O(cloths).
 void SimulationWorld::makeRoomForNearCloth() {
-    const std::size_t pairs = m_nearCloth.pairs().capacity() + m_crossed.places().size();
+    constexpr std::size_t bendsOfAThread = 4;
+    std::size_t bends = 0;
+    for (const JoinedPanels& cloth : m_cloths) {
+        bends += bendsOfAThread * cloth.openStitches.size();
+    }
+    const std::size_t pairs = m_nearCloth.pairs().capacity() + m_crossed.places().size() + bends;
     m_contacts.reserve(pairs);
     m_contactsBefore.reserve(pairs);
     m_pressureFromBefore.makeRoom(pairs);

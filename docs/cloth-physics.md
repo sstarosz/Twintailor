@@ -92,6 +92,9 @@ It becomes a set-up when its turn comes, and its line then goes.
 
 | Set up | Right answer | From |
 | --- | --- | --- |
+| Two sheets sewn together over a fold of a third that stands between their edges, 1 to 4 cm high, loose and held | loose, it is pressed down and the seam shuts over it; held, the edges climb over it; nothing goes through it, and all comes to rest | belts sewn over a loose tube, 2 January 2027 |
+| The same with so little free cloth that the edges cannot meet over the fold, and then more | the edges lie still on both sides of the fold, and shut once they reach; today the seam's two ends tremble | belts sewn over a loose tube, 2 January 2027 |
+| A belt sewn over a tube 1.3 and 1.5 times as wide, from 32 starts that differ by a ten-thousandth | it shuts and all lies still in every one; today a fold of the tube goes on moving in 9 of 64 | belts sewn over a loose tube, 2 January 2027 |
 | A strip is stuck through the middle of a hung sheet, a longer part on one side | it comes out on the longer side and falls to the floor | the repair of crossed cloth, 1 January 2027 |
 | Two sheets, each held at two opposite edges, go through each other | they cannot come apart: they lie still, hardly stretched | the repair of crossed cloth, 1 January 2027 |
 | Those two, and beside them a sheet whose lower part is behind another with an arm in the way; then the arm is gone | the second comes apart as soon as it can; the first lies still all the time | each crossing by itself, 1 January 2027 |

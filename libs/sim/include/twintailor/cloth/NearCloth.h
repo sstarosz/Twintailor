@@ -82,6 +82,12 @@ std::array<double, 3> nearestOnTriangle(Vec3 place,
                                         Vec3 b,
                                         Vec3 c);
 
+// Where the straight way from `from` to `to` goes through a triangle, or through a side or a corner of it: after which share
+// of it. O(1).
+std::optional<double> shareOfWayThrough(Vec3 from,
+                                        Vec3 to,
+                                        const std::array<Vec3, 3>& corners);
+
 class NearCloth {
 public:
     static constexpr float nothingNear = std::numeric_limits<float>::infinity();
@@ -137,6 +143,19 @@ public:
     // Of each particle of a surface, in cm: the room between it and the nearest cloth of any of its pairs, less the
     // thickness. Under 0 where they are nearer than the thickness.
     std::span<const float> roomOfParticles(std::size_t surface) const { return m_rooms[surface]; }
+    // Of each particle of a surface: the way its cloth faces there, 1 long.
+    std::span<const Vec3> facing(std::size_t surface) const { return m_facing[surface]; }
+
+    struct TriangleBetween {
+        uint32_t surface = 0, triangle = 0;
+        double shareOfWay = 0.0;
+        double thickness = 0.0;  // cm, of its fabric
+    };
+    // The triangles that the straight way between two places goes through, where the last search found them: those of one
+    // surface after the other, and of each from the first place to the second. They are there until the next call.
+    // O(log triangles) for a short way.
+    std::span<const TriangleBetween> trianglesBetween(Vec3 from,
+                                                      Vec3 to);
 
 private:
     struct Box {
@@ -235,6 +254,8 @@ private:
     std::vector<Two> m_met;
     std::size_t m_metOutsideOpenCloth = 0;
     std::vector<PairToProtect> m_pairsToProtect;
+    std::vector<uint32_t> m_nodesToDo;
+    std::vector<TriangleBetween> m_between;
     std::array<double, stages> m_milliseconds{};
 
     bool know(std::span<const ClothSurface> surfaces);

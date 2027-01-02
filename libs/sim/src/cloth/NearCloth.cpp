@@ -85,6 +85,22 @@ bool meet(const Vec3& lowA,
 
 }  // namespace
 
+std::optional<double> shareOfWayThrough(Vec3 from,
+                                        Vec3 to,
+                                        const std::array<Vec3, 3>& corners) {
+    const auto& [a, b, c] = corners;
+    const Vec3 normal = cross(b - a, c - a);
+    const double over = dot(normal, from - a), under = dot(normal, to - a);
+    if (over * under > 0.0 || over == under) {
+        return std::nullopt;
+    }
+    const double share = over / (over - under);
+    const Vec3 at = from + (to - from) * share;
+    const bool isInside =
+        dot(cross(b - a, at - a), normal) >= 0.0 && dot(cross(c - b, at - b), normal) >= 0.0 && dot(cross(a - c, at - c), normal) >= 0.0;
+    return isInside ? std::optional(share) : std::nullopt;
+}
+
 // Ericson, Real-Time Collision Detection, 5.1.5.
 std::array<double, 3> nearestOnTriangle(Vec3 place,
                                         Vec3 a,
@@ -931,6 +947,35 @@ void NearCloth::find(std::span<const ClothSurface> surfaces,
         measureToProtect(m_items[first], m_items[second], beyondThickness);
     }
     done(Stage::Measuring);
+}
+
+std::span<const NearCloth::TriangleBetween> NearCloth::trianglesBetween(Vec3 from,
+                                                                        Vec3 to) {
+    const Vec3 low{std::min(from.x, to.x), std::min(from.y, to.y), std::min(from.z, to.z)};
+    const Vec3 high{std::max(from.x, to.x), std::max(from.y, to.y), std::max(from.z, to.z)};
+    m_between.clear();
+    m_nodesToDo.assign(m_roots.begin(), m_roots.end());
+    while (!m_nodesToDo.empty()) {
+        const Node& node = m_nodes[m_nodesToDo.back()];
+        m_nodesToDo.pop_back();
+        if (!meet(node.box.low, node.box.high, low, high)) {
+            continue;
+        }
+        if (node.left != 0) {
+            m_nodesToDo.push_back(node.right);
+            m_nodesToDo.push_back(node.left);
+            continue;
+        }
+        for (const uint32_t which : std::span(m_order).subspan(node.first, node.count)) {
+            const Item& item = m_items[which];
+            if (const auto share = shareOfWayThrough(from, to, item.at)) {
+                m_between.push_back(
+                    {.surface = item.surface, .triangle = item.triangle, .shareOfWay = *share, .thickness = item.thickness});
+            }
+        }
+    }
+    std::ranges::sort(m_between, {}, [](const TriangleBetween& each) { return std::tuple{each.surface, each.shareOfWay, each.triangle}; });
+    return m_between;
 }
 
 void NearCloth::leaveOutWhatPasses(const CrossedCloth& crossed) {

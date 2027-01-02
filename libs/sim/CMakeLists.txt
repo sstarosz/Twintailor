@@ -23,6 +23,7 @@ twintailor_library(sim
         src/cloth/NearSkin.cpp
         src/cloth/Protection.cpp
         src/cloth/SimulationWorld.cpp
+        src/cloth/ThreadsOverCloth.cpp
     DEPENDS twintailor::core
     PRIVATE_DEPENDS CDT::CDT Threads::Threads
 )

@@ -718,6 +718,16 @@ The limits are grouped by [module](architecture.md#modules), whose codes are als
     snatches away while its seam closes.
   - Cloth that lies in its own fold while a seam closes slows the seam down: cloth of a five-hundredth of a cotton's stiffness takes
     up to 2 seconds, and about 1 start in 4 more than one.
+  - Other cloth that stands in a fold between the two edges is pressed down by the seam's threads, and the edges shut over it.
+    Where the edges cannot reach over the fold, they stay apart and go through nothing, but they do not lie still: with a fold
+    3 cm high that nothing moves and 1 cm of free cloth on each side of it, the cloth at the seam's two ends jumps by up to
+    6 mm a step for as long as it is held so, and its middle by less than 0.1 mm. Time steps 8 times as fine do not change that.
+    What a thread pulls a fold along by, towards one of the edges, is left out.
+  - Loose cloth in sharp folds can go on moving beside a seam that is shut: a tube 1.3 or 1.5 times as wide as the belt sewn
+    over it keeps a fold that moves at 5 to 32 cm a second in 9 of 64 starts. Which way two places press on each other is asked
+    once a step, and their pressures are not settled after the 12 rounds there are (`SolverSettings::mostPressureRounds`); with
+    40 rounds it lay still in the 4 starts that were tried, and the steps took longer.
+  - A band sewn 1 cm shorter than the way round a tube shuts, and then slides 5.6 cm down on it.
   - An edge gathered onto a shorter one is taken up along the seam itself, over 2 cm: the folds right at the seam are finer than the
     particles show, and the cloth there is drawn smaller than it was cut. What it is drawn in by at the seam is about two fifths of
     that from 0.5 to 1 cm beside it, a quarter to 1.5 cm and a tenth to 2 cm. Farther down it is as it was cut. How hard a fabric is

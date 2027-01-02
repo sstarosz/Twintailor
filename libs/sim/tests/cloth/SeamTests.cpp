@@ -400,6 +400,98 @@ TEST_CASE("cloth between two edges that begin nearer than a seam needs to shut i
     }
 }
 
+namespace {
+
+// Two sheets lie on a third, on the floor, and are to be sewn together along their edges 2 cm from each other. Between
+// those stands a fold of the third.
+struct SewnOverAFold {
+    static constexpr double high = 3.0_cm;
+    cloth::tests::Sheets sheets{{cloth::tests::Sheet{.side = 14.0_cm, .particleDistance = 1.0_cm, .meshed = cloth::tests::Meshed::InRows},
+                                 cloth::tests::Sheet{.side = 8.0_cm, .particleDistance = 1.0_cm, .meshed = cloth::tests::Meshed::InRows},
+                                 cloth::tests::Sheet{.side = 8.0_cm, .particleDistance = 1.0_cm, .meshed = cloth::tests::Meshed::InRows}},
+                                cloth::tests::Laid::Exactly};
+
+    SewnOverAFold() {
+        sheets.environment.ground.enabled = true;
+        for (Vec3& at : sheets.start.panels[0].positions) {
+            // From its middle 3 cm down on both sides, and then out along the floor.
+            const double fromMiddle = at.x - 7.0_cm, side = fromMiddle < 0.0 ? -1.0 : 1.0, down = std::min(std::abs(fromMiddle), high);
+            at = {side * (std::min(down, 0.1_cm) + std::abs(fromMiddle) - down), 0.1_cm + high - down, at.z - 7.0_cm};
+        }
+        for (const std::size_t sheet : {1U, 2U}) {
+            for (Vec3& at : sheets.start.panels[sheet].positions) {
+                at = {sheet == 1 ? at.x - 9.0_cm : at.x + 1.0_cm, 0.3_cm, at.z - 4.0_cm};
+            }
+        }
+        for (uint32_t a = 0; a < sheets.start.panels[1].positions.size(); ++a) {
+            for (uint32_t b = 0; b < sheets.start.panels[2].positions.size(); ++b) {
+                if (std::abs(length(sheets.start.panels[1].positions[a] - sheets.start.panels[2].positions[b]) - 2.0_cm) < 1e-6) {
+                    sheets.restShape.stitches.push_back({1, a, 2, b, {}});
+                }
+            }
+        }
+        sheets.begin();
+    }
+};
+
+}  // namespace
+
+TEST_CASE("a seam that closes over a fold of other cloth presses it down and shuts over it, and all lies still") {
+    SewnOverAFold over;
+    REQUIRE(over.sheets.restShape.stitches.size() == 9);
+    CHECK(over.sheets.step(1).threadsOverCloth == 9);
+    const Diagnostics last = over.sheets.step(119);
+    CHECK(last.stitchesShut == 9);
+    CHECK(last.crossingLines == 0);
+    CHECK(last.threadsOverCloth == 0);
+    CHECK(last.largestMove < 0.01_cm);
+    // The fold is under the two sheets that are sewn: nothing of it stands between their edges any more.
+    const ClothMotion now = over.sheets.world.snapshot()->motion;
+    for (const Stitch& stitch : over.sheets.restShape.stitches) {
+        const Vec3 sewn = now.panels[1].positions[stitch.pointA];
+        for (const Vec3 each : now.panels[0].positions) {
+            CHECK((std::hypot(each.x - sewn.x, each.z - sewn.z) > 0.5_cm || each.y < sewn.y));
+        }
+    }
+}
+
+TEST_CASE("a seam over a fold that nothing moves lifts its edges over it") {
+    SewnOverAFold over;
+    over.sheets.restShape.panels[0].mobility = Mobility::Frozen;
+    over.sheets.begin();
+    const Diagnostics last = over.sheets.step(120);
+    CHECK(last.stitchesShut == 9);
+    CHECK(last.crossingLines == 0);
+    CHECK(last.largestMove < 0.01_cm);
+    const ClothMotion now = over.sheets.world.snapshot()->motion;
+    for (const Stitch& stitch : over.sheets.restShape.stitches) {
+        CHECK(now.panels[1].positions[stitch.pointA].y > SewnOverAFold::high - 0.5_cm);
+    }
+}
+
+TEST_CASE("a seam that can't reach over a fold goes through nothing, and shuts once it can") {
+    // Of the two sheets only the 1 cm beside the seam is free: half as long again, it ends far below the crest.
+    SewnOverAFold over;
+    over.sheets.restShape.panels[0].mobility = Mobility::Frozen;
+    over.sheets.begin();
+    for (const std::size_t sheet : {1U, 2U}) {
+        for (uint32_t i = 0; i < over.sheets.start.panels[sheet].positions.size(); ++i) {
+            if (std::abs(over.sheets.start.panels[sheet].positions[i].x) > 1.9_cm) {
+                over.sheets.world.pin({over.sheets.start.panels[sheet].id, i});
+            }
+        }
+    }
+    const Diagnostics held = over.sheets.step(120);
+    CHECK(held.stitchesShut == 0);
+    CHECK(held.crossingLines == 0);
+    over.sheets.start = over.sheets.world.snapshot()->motion;
+    over.sheets.begin();
+    const Diagnostics last = over.sheets.step(120);
+    CHECK(last.stitchesShut == 9);
+    CHECK(last.crossingLines == 0);
+    CHECK(last.largestMove < 0.01_cm);
+}
+
 TEST_CASE("a seam's fold turns the cloth to its side before the seam is shut") {
     double lowerGoes = 0.0;
     for (const double fold : {90.0, -90.0}) {
@@ -773,6 +865,20 @@ TEST_CASE("a step asks for no memory, while seams close and when they are shut")
     const long after = asked;
     REQUIRE(last.stitchesShut == cloth.restShape.stitches.size());
     REQUIRE(after == before);
+}
+
+TEST_CASE("a step asks for no memory while threads press a fold of other cloth down") {
+    // The second time nothing is more than it was before.
+    SewnOverAFold over;
+    over.sheets.step(6);
+    over.sheets.begin();
+    over.sheets.step(1);
+    const long before = asked;
+    const Diagnostics taken = over.sheets.step(1);
+    over.sheets.step(3);
+    const long after = asked;
+    CHECK(taken.threadsOverCloth > 0);
+    CHECK(after == before);
 }
 
 TEST_CASE("a step asks for no memory while cloth lies on cloth, on the floor or under it") {

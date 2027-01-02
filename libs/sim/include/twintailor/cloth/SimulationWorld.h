@@ -19,6 +19,7 @@
 #include "twintailor/cloth/NearSkin.h"
 #include "twintailor/cloth/Protection.h"
 #include "twintailor/cloth/Scene.h"
+#include "twintailor/cloth/ThreadsOverCloth.h"
 
 namespace twintailor::cloth {
 
@@ -261,15 +262,16 @@ struct Diagnostics {
     // The farthest that any of those left a particle from where the equations put it, as near as the preconditioner
     // can tell. SolverSettings::lengthTolerance is what a solve that ends by itself leaves.
     double farthestOffAtLimit = 0.0_cm;
-    std::size_t broughtOut = 0;       // particles that began the step under the floor or inside the avatar: their planes bring them out
-    std::size_t crossingLines = 0;    // along which cloth goes through cloth after the step
-    std::size_t placesToPass = 0;     // of cloth on the wrong side of other cloth
-    std::size_t squeezed = 0;         // particles held between two parts of the skin after the step (Plane::betweenSkins)
-    std::size_t stitchesClosing = 0;  // whose thread pulls, after the step
-    std::size_t foldsToBegin = 0;     // of those closing: between them the cloth lies flat still (SolverSettings::foldAsCut)
-    std::size_t foldsCaught = 0;      // of those closing: the cloth of their own fold lies between them, and they close slowly
-    std::size_t stitchesWaiting = 0;  // between cloth that nothing moves
-    std::size_t stitchesShut = 0;     // whose particles are one: nothing of the step is for them
+    std::size_t broughtOut = 0;        // particles that began the step under the floor or inside the avatar: their planes bring them out
+    std::size_t crossingLines = 0;     // along which cloth goes through cloth after the step
+    std::size_t placesToPass = 0;      // of cloth on the wrong side of other cloth
+    std::size_t squeezed = 0;          // particles held between two parts of the skin after the step (Plane::betweenSkins)
+    std::size_t stitchesClosing = 0;   // whose thread pulls, after the step
+    std::size_t foldsToBegin = 0;      // of those closing: between them the cloth lies flat still (SolverSettings::foldAsCut)
+    std::size_t foldsCaught = 0;       // of those closing: the cloth of their own fold lies between them, and they close slowly
+    std::size_t threadsOverCloth = 0;  // of those closing: other cloth stands between their ends, and their threads press it down
+    std::size_t stitchesWaiting = 0;   // between cloth that nothing moves
+    std::size_t stitchesShut = 0;      // whose particles are one: nothing of the step is for them
     // Of those closing: near enough to shut, and open because cloth would go through cloth as their two particles become one.
     std::size_t stitchesWithClothBetween = 0;
     // Cloth near cloth after the step (NearCloth): the pairs that were measured because their boxes met, those of them
@@ -443,8 +445,9 @@ struct ClothContact {
     double pressure = 0.0;                 // g cm: what presses them apart, times the square of a small step's time
     bool isNew = true;                     // it has not taken part in a part of a step yet
     bool presses = false;                  // in the solve that runs
-    // For cloth that is on the wrong side of the other (PlacesToPass), else nothing and without end: how fast the two go past each
-    // other at least, until they are as far apart as they need, and how hard they are pushed at most.
+    // For cloth that is on the wrong side of the other (PlacesToPass), and cloth that a thread presses down (ThreadBend), else
+    // nothing and without end: how fast the two go past each other at least, until they are as far apart as they need, and how
+    // hard they are pushed at most.
     std::optional<double> passesAt{};  // cm/s
     double passesUntil = 0.0_cm;       // as thicknessLessUnmoved, which then is what this part of the step is to reach
     double mostPushes = std::numeric_limits<double>::infinity();  // dyn
@@ -524,6 +527,7 @@ struct OpenStitch {
     double flatFor = 0.0_s;            // how long that cloth lies flat while the thread pulls
     double drawnFlatTo = 0.0_cm;       // how near the thread draws them while it does; 0: as near as it can
     bool drawnInWhole = false;
+    double pullsStraight = 1.0;  // of its pull, what draws its ends straight together: less where it lies over cloth (ThreadsOverCloth)
     // As a part of the step begins.
     Vec3 between{};                              // from a to b, once it is drawn in whole
     Vec3 fromAToB{};                             // 1 long
@@ -726,6 +730,7 @@ private:
     NearSkin m_nearSkin;
     Protection m_protection;
     CrossedCloth m_crossed;
+    ThreadsOverCloth m_threadsOverCloth;
     // Cloth that is through nothing stays so (Protection). It is looked for where the cloth was laid, or its seams became
     // one, and until none is found.
     bool m_mayBeCrossed = true;
@@ -746,7 +751,9 @@ private:
     std::vector<uint32_t> m_clothsByGroup, m_groupOfCloth;
     std::vector<uint32_t> m_nextContactOfGroup;  // while the contacts are put in order, by the cloth a group is named by
     PressureFromBefore m_pressureFromBefore;
-    std::vector<std::array<uint32_t, 3>> m_threads;  // cloth and the two particles of each open stitch, sorted
+    std::vector<std::array<uint32_t, 3>> m_threads;    // cloth and the two particles of each open stitch, sorted
+    std::vector<ThreadEnds> m_endsOfThreads;           // of the open stitches that are drawn in
+    std::vector<std::array<uint32_t, 2>> m_drawnInOf;  // and for each of those: its cloth, and which of its openStitches
     std::vector<ClothSurface> m_surfaces;
     std::vector<uint32_t> m_unmovedSurfaces;                                  // panels of the rest shape
     std::vector<std::vector<std::array<Vec2, 3>>> m_unmovedCornersInPattern;  // of each of those, of its triangles
@@ -809,6 +816,7 @@ private:
     std::vector<uint32_t> m_firstOfPoint, m_firstNearestOfPoint, m_nextNearestOfPoint;
     std::vector<std::uint8_t> m_pairSaysTheSame;  // of each pair of the search: another one stands for this touch
     void findPairsThatSayTheSame();
+    void layThreadsOverCloth();
     void makeContacts(const SolverSettings& settings,
                       Diagnostics& stepInOut);
     void keepSkinUnder(uint32_t which,
